@@ -17,116 +17,14 @@ from mapping.config import Config
 from mapping.custom_types import XY, XYZ, VisitedBase, Waypoint
 from mapping.utils.grid import Grid
 from mapping.utils.pose import drone_xy_takeoff
-
-
-def _is_duplicate(
-    estimated: XY,
-    visited: Sequence[VisitedBase],
-    radius: float,
-) -> bool:
-    """
-    Check if an estimated detection position is within a
-    given radius of any visited base.
-    """
-    est_x, est_y = estimated
-    for base in visited:
-        dist = math.hypot(est_x - base["x"], est_y - base["y"])
-        if dist <= radius:
-            return True
-    return False
-
-
-def meters_per_pixel(altitude: float, cfg: Config) -> tuple[float, float]:
-    """
-    Calculate the real-world distance (in meters) represented by a single pixel.
-    """
-    cover_w = 2.0 * altitude * math.tan(math.radians(cfg.camera_fov_h / 2.0))
-    cover_h = 2.0 * altitude * math.tan(math.radians(cfg.camera_fov_v / 2.0))
-    return (cover_w / cfg.camera_width), (cover_h / cfg.camera_height)
-
-
-def detection_to_takeoff(
-    detection: Detection,
-    drone_x: float,
-    drone_y: float,
-    altitude: float,
-    cfg: Config,
-) -> XY:
-    """
-    Convert a detection's pixel center to physical coordinates in the takeoff frame.
-    Considers ENU coordinates.
-    """
-    px, py = detection.center
-    offset_x = px - cfg.image_center_x
-    offset_y = py - cfg.image_center_y
-    mpp_x, mpp_y = meters_per_pixel(altitude, cfg)
-    return (
-        drone_x - offset_y * mpp_y,  # NOTE: verify
-        drone_y - offset_x * mpp_x,
-    )
-
-
-def _confirm_detections(
-    handler: ImageHandler,
-    detector: Detector,
-    cfg: Config,
-) -> tuple[Optional[list[Detection]], Optional[object], Optional[object]]:
-    """
-    Capture and confirm object detections over multiple consecutive frames.
-    """
-    for i in range(cfg.detect_warmup_frames):
-        frame = handler.take_photo()
-        yasmin.YASMIN_LOG_INFO(
-            f"Warmup frame discarded {i + 1}/{cfg.detect_warmup_frames}"
-            + (" (no frame)" if frame is None else "")
-        )
-
-    confirm = 0
-    latest: list[Detection] = []
-    last_frame = None
-    last_result = None
-    deadline = time.time() + cfg.detect_confirm_timeout
-
-    while time.time() < deadline:
-        frame = handler.take_photo()
-        if frame is None:
-            yasmin.YASMIN_LOG_INFO("No frame during confirm (confirm reset)")
-            confirm = 0
-            latest = []
-            last_result = None
-            continue
-
-        result: DetectionResult = detector.detect(frame, conf=cfg.yolo_conf)
-        detections: list[Detection] = result.detections
-        if not detections:
-            yasmin.YASMIN_LOG_INFO(
-                f"NO DETECTION (confirm reset {confirm}/{cfg.detect_confirm_frames})"
-            )
-            confirm = 0
-            latest = []
-            last_result = None
-            continue
-
-        confirm += 1
-        latest = detections
-        last_frame = frame
-        last_result = result
-        yasmin.YASMIN_LOG_INFO(
-            f"DETECTION CONFIRMED {confirm}/{cfg.detect_confirm_frames} "
-            f"(n={len(detections)}, "
-            f"best_conf={max(d.confidence for d in detections):.2f})"
-        )
-        if confirm >= cfg.detect_confirm_frames:
-            return latest, last_frame, last_result
-
-    yasmin.YASMIN_LOG_INFO(
-        f"Detection not confirmed within {cfg.detect_confirm_timeout:.1f}s "
-        f"(last streak {confirm}/{cfg.detect_confirm_frames})"
-    )
-    return None, last_frame, last_result
+from mapping.utils.detection_functions import is_duplicate, detection_to_takeoff, confirm_detections
 
 
 class NavigateToWaypoint(State):
+    """
+    Navigates through the waypoints of the grid, following the lawnmowing
+    path for the arena.
+    """
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, "ALL_COMPLETE", ABORT])
 
@@ -159,6 +57,7 @@ class NavigateToWaypoint(State):
             blackboard.set("current_target_waypoint", target)
 
         try:
+            ok: bool = False
             if target is not None:
                 yasmin.YASMIN_LOG_INFO(
                     f"Navigate: reaching wp[{target['index']:02}] "
@@ -194,6 +93,13 @@ class NavigateToWaypoint(State):
 
 
 class CaptureAndDetect(State):
+    """
+    Runs the detection model to detect any available bases to land,
+    excludes the takeoff base and the already visited ones.
+
+    If there are more than 2 bases the state saves the position to revisit it
+    after the takeoff from one of the bases.
+    """
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, "DETECTION_FOUND", ABORT])
 
@@ -210,7 +116,7 @@ class CaptureAndDetect(State):
 
         try:
             handler.open()
-            detections, frame, det_result = _confirm_detections(handler, detector, cfg)
+            detections, frame, det_result = confirm_detections(handler, detector, cfg)
 
             if detections is None:
                 return SUCCEED
@@ -234,7 +140,7 @@ class CaptureAndDetect(State):
             valid = []  # Detection object and its estimate position
             for det in ordered:
                 est = detection_to_takeoff(det, drone_x, drone_y, altitude, cfg)
-                if _is_duplicate(est, visited, cfg.duplicate_radius):
+                if is_duplicate(est, visited, cfg.duplicate_radius):
                     continue
                 valid.append((det, est))
                 yasmin.YASMIN_LOG_INFO(
@@ -260,6 +166,7 @@ class CaptureAndDetect(State):
 
             chosen, (est_x, est_y) = valid[0]
             blackboard.set("current_detection", chosen)
+            blackboard.set("current_detection_xy", (est_x, est_y))  # NEW: world anchor for CenterOnDetection
             blackboard.set("return_to_waypoint", len(valid) > 1)
             yasmin.YASMIN_LOG_INFO(
                 f"CaptureAndDetect: DETECTION FOUND! Current detection: est=({est_x}, {est_y})"
@@ -270,8 +177,3 @@ class CaptureAndDetect(State):
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"CaptureAndDetect failed: {e}")
             return ABORT
-        finally:
-            try:
-                handler.close()
-            except Exception:
-                pass

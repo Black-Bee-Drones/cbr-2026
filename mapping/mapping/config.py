@@ -12,9 +12,9 @@ class Config:
     grid_spacing: float = 1.25
     grid_start_offset: tuple[float, float] = (-0.75, 0.5)
 
-    controler_p_xy = 0.221
-    controler_i_xy = 0.048
-    controler_d_xy = 0.029
+    controler_p_xy = 0.41
+    controler_i_xy = 0.0
+    controler_d_xy = 0.0
     controler_output_limits_xy = (-0.44, 0.44)
     controler_integral_limits = (-0.10, 0.10)
 
@@ -29,7 +29,7 @@ class Config:
     takeoff_precision: float = 0.2
     landing_altitude: float = 0.8
 
-    duplicate_radius: float = 1.4
+    duplicate_radius: float = 1.2
 
     model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/mapping/share/models/best.pt"
     yolo_conf: float = 0.65
@@ -39,9 +39,11 @@ class Config:
     detect_confirm_frames: int = 2
     detect_confirm_timeout: float = 5.0
 
+    max_lost_frames: int = 10
+
     saved_frames_dir = "/home/jetson/ros2_ws/mapping_frames"
 
-    centering_vel_min: float = 0.06
+    centering_vel_min: float = 0.1
     centering_vel_max: float = 0.21
     centering_timeout: float = 35.0
     precision_landing_timeout: float = 50.0
@@ -82,7 +84,7 @@ class Config:
     camera_fov_v: float = 43.3
     image_center_x: float = 320.0
     image_center_y: float = 240.0
-    image_offset_x: float = 0.08  # NOTE: Update later
+    image_offset_x: float = 0.08  # NOTE: Offset from where the camera is
 
 
 @dataclass(frozen=True)

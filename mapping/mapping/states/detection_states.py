@@ -1,7 +1,6 @@
 import math
 import time
 
-import cv2
 import numpy as np
 import yasmin
 from nectar.ai import DetectionResult, Detector
@@ -14,142 +13,21 @@ from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 from mapping import FrameSaver
 from mapping.config import Config
 from mapping.custom_types import XY, XYZ, VisitedBase
-
-
-def pixel_to_takeoff_frame(altitude: float, drone_pose: tuple, yaw, config: Config):
-    # Function to get the relative position from takeoff
-    # Copiando do Marco do indoor imav
-    u = config.image_center_x
-    v = config.image_center_y
-    x_drone, y_drone = (
-        drone_pose  # TODO: criar dps um utils pra colocar essas funcoes (ppm, pttf)
+from mapping.utils.pose import drone_xy_takeoff
+from mapping.utils.detection_functions import (
+    pixel_to_takeoff_frame, ppm, draw_telemetry_overlay, is_duplicate, meters_per_pixel, detection_to_takeoff
     )
-    altitude = altitude
-
-    width = config.camera_width
-    height = config.camera_height
-
-    hfov = math.radians(config.camera_fov_h)  # graus -> radianos
-    vfov = math.radians(config.camera_fov_v)
-
-    du_px = u - (width / 2.0)
-    dv_px = (height / 2.0) - v
-
-    dx_cam = dv_px * (math.tan(vfov / 2.0) * altitude) / (height / 2.0)
-    dy_cam = du_px * (math.tan(hfov / 2.0) * altitude) / (width / 2.0)
-
-    dx_world = dx_cam * math.cos(yaw) - dy_cam * math.sin(yaw)
-    dy_world = dx_cam * math.sin(yaw) + dy_cam * math.cos(yaw)
-    return (x_drone + dx_world, y_drone + dy_world)
-
-
-def ppm(altitude: float, fov_deg: float, width: float):
-    # PIXEL PER METER CALCULATION
-    half_fov_rad = math.radians(fov_deg / 2.0)
-    return width / (2.0 * max(altitude, 0.1) * math.tan(half_fov_rad))
-
-
-def draw_telemetry_overlay(
-    img: np.ndarray, t: dict, out_limit: float = 0.44, arrow_px: int = 80
-) -> np.ndarray:
-    """Returns a copy of `img` with the centering telemetry drawn on it.
-
-    Keys in `t`: phase, alt, found, target_x, target_y, err_x_px, err_y_px,
-    err_x_m, err_y_m, out_x, out_y, out_z
-    """
-    out = img.copy()
-    h, w = out.shape[:2]
-    cx, cy = w // 2, h // 2  # setpoint = center of the camera
-
-    yellow = (0, 255, 255)
-    red = (0, 0, 255)
-    cyan = (255, 255, 0)
-    magenta = (255, 0, 255)
-    white = (255, 255, 255)
-
-    # setpoint (camera center)
-    cv2.drawMarker(out, (cx, cy), yellow, cv2.MARKER_CROSS, 30, 2)
-    cv2.circle(out, (cx, cy), 6, yellow, 1)
-
-    # base position + error vector (camera center -> bounding box center)
-    if t["found"]:
-        tx, ty = int(round(t["target_x"])), int(round(t["target_y"]))
-        cv2.circle(out, (tx, ty), 8, red, 2)
-        cv2.arrowedLine(out, (cx, cy), (tx, ty), red, 2, tipLength=0.15)
-        cv2.line(out, (cx, cy), (tx, cy), cyan, 1)  # x error
-        cv2.line(out, (tx, cy), (tx, ty), cyan, 1)  # y error
-
-    # PID output arrow (image-x <- pid_x, image-y <- pid_y)
-    lim = max(out_limit, 1e-6)
-    ax = int(np.clip(t["out_x"] / lim, -1.0, 1.0) * arrow_px)
-    ay = int(np.clip(t["out_y"] / lim, -1.0, 1.0) * arrow_px)
-    cv2.arrowedLine(out, (cx, cy), (cx + ax, cy + ay), magenta, 3, tipLength=0.25)
-
-    # text panel
-    scale = max(0.45, h / 1000.0)
-    thick = 1 if scale < 0.8 else 2
-    line_h = int(28 * scale) + 4
-    lines = [
-        f"phase {t['phase']} | alt {t['alt']:.2f} m",
-        "base: FOUND" if t["found"] else "base: NOT FOUND",
-        f"setpoint: ({cx},{cy}) px  err=0",
-        (
-            f"base: ({t['target_x']:.0f},{t['target_y']:.0f}) px"
-            if t["found"]
-            else "base: --"
-        ),
-        f"err px: x={t['err_x_px']:+.1f} y={t['err_y_px']:+.1f}",
-        f"err m : x={t['err_x_m']:+.3f} y={t['err_y_m']:+.3f}",
-        f"pid out: x={t['out_x']:+.3f} y={t['out_y']:+.3f} z={t['out_z']:+.2f}",
-    ]
-    pad = 6
-    panel_w = (
-        max(
-            cv2.getTextSize(s, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)[0][0]
-            for s in lines
-        )
-        + 2 * pad
-    )
-    panel_h = line_h * len(lines) + pad
-    panel_w = min(panel_w, w)
-    panel_h = min(panel_h, h)
-    roi = out[0:panel_h, 0:panel_w]
-    out[0:panel_h, 0:panel_w] = cv2.addWeighted(roi, 0.4, np.zeros_like(roi), 0.6, 0)
-    for i, s in enumerate(lines):
-        cv2.putText(
-            out,
-            s,
-            (pad, line_h * (i + 1) - 4),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            scale,
-            white,
-            thick,
-            cv2.LINE_AA,
-        )
-
-    # legend (bottom-left)
-    for i, (name, col) in enumerate(
-        [("setpoint", yellow), ("error", red), ("pid out", magenta)]
-    ):
-        y = h - 10 - i * line_h
-        cv2.rectangle(out, (pad, y - int(14 * scale)), (pad + 14, y), col, -1)
-        cv2.putText(
-            out,
-            name,
-            (pad + 22, y),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            scale,
-            white,
-            thick,
-            cv2.LINE_AA,
-        )
-    return out
 
 
 class CenterOnDetection(State):
+    """
+    Drone descends while centering on the base that was first
+    marked on the CaptureAndDetect state.
+    """
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
         self._saver: FrameSaver | None = None
+        self._anchor: XY | None = None
 
     def execute(self, blackboard: Blackboard) -> str:
         drone: MavlinkDrone = blackboard.get("drone")
@@ -165,6 +43,8 @@ class CenterOnDetection(State):
         try:
             self.pid_x.reset()
             self.pid_y.reset()
+
+            self._anchor = blackboard.get("current_detection_xy")
 
             handler.open()
             if cfg.save_debug_frames:
@@ -197,39 +77,53 @@ class CenterOnDetection(State):
                 pass
             return ABORT
         finally:
+            self._anchor = None
             if self._saver is not None:
                 self._saver.stop()
                 self._saver = None
-            try:
-                handler.close()
-            except Exception:
-                pass
 
     def _pick(
         self,
+        blackboard: Blackboard,
         drone: MavlinkDrone,
-        detector: Detector,
-        handler: ImageHandler,
         cfg: Config,
         result: DetectionResult,
     ) -> tuple:  # Returns a tuple of x and y of the closest detection
-        center_dist = float("inf")  # Infinite number to be replaced
+        visited = blackboard.get("visited_bases")
+        alt = drone.get_altitude(source=AltitudeSource.VISION)
+        drone_x, drone_y = drone.position.position.x, drone.position.position.y
 
-        closer_x = cfg.image_center_x
-        closer_y = cfg.image_center_y
+        best = None
+        best_est = None
+        best_dist = float("inf") #Infinite number
 
         for base in result.filter_by_class("base"):
-            dist = math.hypot(
-                abs(base.center[0] - cfg.image_center_x),
-                abs(base.center[1] - cfg.image_center_y),
-            )
-            # Distance to the center of the image
-            if dist < center_dist:
-                center_dist = dist
-                closer_x = base.center[0]
-                closer_y = base.center[1]
+            est = detection_to_takeoff(base, drone_x, drone_y, alt, cfg)
+            if is_duplicate(est, visited, cfg.duplicate_radius):
+                yasmin.YASMIN_LOG_INFO(
+                    f"Ignoring base at ({est[0]:.2f}, {est[1]:.2f}): already visited/takeoff"
+                )
+                continue
 
-        return (closer_x, closer_y)
+            if self._anchor is not None:
+                dist = math.hypot(est[0] - self._anchor[0], est[1] - self._anchor[1])
+                if dist > cfg.duplicate_radius:
+                    continue
+            else:
+                dist = math.hypot(
+                    base.center[0] - cfg.image_center_x,
+                    base.center[1] - cfg.image_center_y,
+                )
+            
+            if dist < best_dist:
+                best_dist = dist
+                best = base.center
+                best_est = est
+
+        if best_est is not None:
+            self._anchor = best_est
+
+        return best
 
     def _phase1(
         self,
@@ -255,19 +149,29 @@ class CenterOnDetection(State):
             result = detector.detect(frame)
 
             h, w = cfg.camera_height, cfg.camera_width
-            target_x, target_y = self._pick(drone, detector, handler, cfg, result)
+            target = self._pick(blackboard, drone, cfg, result)
+            if target is None:
+                lost += 1
+                drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+                if lost > cfg.max_lost_frames:
+                    yasmin.YASMIN_LOG_ERROR("No valid base in view")
+                    return False
+                continue
+            lost = 0
+            target_x, target_y = target
 
-            erro_x_pixel = target_x - w / 2
-            erro_y_pixel = target_y - h / 2
+            erro_x_pixel = target_x - w // 2
+            erro_y_pixel = target_y - h // 2
 
             erro_x = (
-                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
-                + cfg.image_offset_x
+                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
+                #offset because the camera is not centered in the drone
             )
+
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
 
-            output_x = self.pid_x.update(erro_x)
-            output_y = self.pid_y.update(erro_y)
+            output_y = self.pid_y.update(erro_x)
+            output_x = self.pid_x.update(erro_y)
             output_z = 0.0
 
             self._save_detection(
@@ -317,50 +221,57 @@ class CenterOnDetection(State):
         handler: ImageHandler,
         cfg: Config,
     ) -> bool:
-        yasmin.YASMIN_LOG_INFO(f"Center Phase 2Threshold: {cfg.center_threshold} ->")
+        yasmin.YASMIN_LOG_INFO(f"Center Phase 2 Threshold: {cfg.center_threshold} ->")
 
         start = time.time()
+
+        output_x, output_y, output_z = 0.0, 0.0, 0.0
 
         while time.time() - start < cfg.precision_landing_timeout:
             alt = drone.get_altitude()
             frame = handler.take_photo()
             result = detector.detect(frame)
 
-            h, w = cfg.camera_height, cfg.camera_width
-            target_x, target_y = self._pick(drone, detector, handler, cfg, result)
+            if (len(result) == 0 and alt>cfg.landing_altitude): #NOTE: When the drone loses detection (Melhorar aq)
+                yasmin.YASMIN_LOG_ERROR("LOST DETECTION IN PHASE 1...")
+                drone.move_velocity(
+                    vx=output_x, vy=output_y, vz=output_z, vyaw=0.0
+                    #Should continue to the direction of the base
+                )
+                continue
 
-            erro_x_pixel = target_x - w / 2
-            erro_y_pixel = target_y - h / 2
+            h, w = cfg.camera_height, cfg.camera_width
+            target = self._pick(blackboard, drone, cfg, result)
+            if target is None:
+                lost += 1
+                drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+                if lost > cfg.max_lost_frames:
+                    yasmin.YASMIN_LOG_ERROR("No valid base in view")
+                    return False
+                continue
+            lost = 0
+            target_x, target_y = target
+
+            erro_x_pixel = target_x - w // 2
+            erro_y_pixel = target_y - h // 2
 
             erro_x = (
-                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
-                + cfg.image_offset_x
+                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
             )
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
             erro_z = drone.get_altitude() - cfg.landing_altitude
 
-            output_x = self.pid_x.update(erro_x)
-            output_y = self.pid_y.update(erro_y)
-            if alt > cfg.center_alt:
-                output_z = (
-                    -0.5
-                    if (
-                        abs(erro_x) <= cfg.center_threshold
-                        and abs(erro_y) <= cfg.center_threshold
-                        and erro_z >= 0
-                    )
-                    else 0.0
+            output_y = self.pid_y.update(erro_x)
+            output_x = self.pid_x.update(erro_y)
+            output_z = (
+                -0.3
+                if (
+                    abs(erro_x) <= cfg.center_threshold
+                    and abs(erro_y) <= cfg.center_threshold
+                    and erro_z >= 0
                 )
-            else:
-                output_z = (
-                    -0.5
-                    if (
-                        abs(erro_x) <= cfg.center_threshold
-                        and abs(erro_y) <= cfg.center_threshold
-                        and erro_z >= 0
-                    )
-                    else 0.0
-                )
+                else 0.0
+            )
 
             self._save_detection(
                 frame,
@@ -392,6 +303,8 @@ class CenterOnDetection(State):
 
             if alt <= cfg.landing_altitude:
                 yasmin.YASMIN_LOG_INFO("Phase 2 Successfull!")
+                blackboard.set("current_detection", None)
+                blackboard.set("current_detection_xy", None)
                 return True
 
         drone.move_velocity(0.0, 0.0, 0.0, 0.0)
@@ -415,6 +328,11 @@ class CenterOnDetection(State):
 
 
 class LandAndWait(State):
+    """
+    Lands and saves the position as a visited base, such as in which waypoint
+    it was spotted.
+    """
+
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
 
