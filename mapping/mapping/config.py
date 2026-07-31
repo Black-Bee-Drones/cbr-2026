@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Tuple
+
+
+@dataclass(frozen=True)
+class Config:
+    bases: int = 6
+
+    search_area_width: float = 5.0
+    search_area_height: float = 5.0
+    grid_spacing: float = 1.25
+    grid_pattern_type: str = "COLUMNS"
+    grid_primary_direction: str = "BACKWARD"
+    grid_transition_direction: str = "LEFT"
+    grid_start_offset: Tuple[float, float] = (-0.5, 0.75)
+
+    search_alt: float = 2.4
+    center_alt: float = 1.2
+    altitude_tolerance: float = 0.1
+    position_tolerance: float = 0.14
+    search_timeout: float = 60.0
+    takeoff_timeout: float = 40.0
+    takeoff_max_retries: int = 5
+
+    duplicate_radius: float = 0.75
+
+    model_source: str = ""
+    yolo_conf: float = 0.65
+    yolo_imgsz: int = 640
+
+    detect_warmup_frames: int = 2
+    detect_confirm_frames: int = 4
+    detect_confirm_timeout: float = 2.5
+
+    centering_p_gain: float = 0.00031
+    centering_vel_min: float = 0.06
+    centering_vel_max: float = 0.21
+    centering_timeout: float = 35.0
+    center_threshold_px: float = 40.0
+    center_phase2_threshold_px: float = 100.0
+    center_confirm_frames: int = 5
+    center_log_period: float = 0.25
+    descend_kp: float = 0.16
+    descend_vel_min: float = 0.10
+    descend_vel_max: float = 0.30
+    land_wait_time: float = 5.0
+
+    # image-y → body-x, -image-x → body-y
+    image_to_body_x_sign: float = 1.0
+    image_to_body_y_sign: float = 1.0
+
+    pre_center_precision: float = 0.15
+    pre_center_timeout: float = 10.0
+
+    save_debug_frames: bool = True
+    publish_mission_frames: bool = False
+    mission_frame_jpeg_quality: int = 85
+    overlay_every_n: int = 1
+
+    drone_type: str = "mavlink"
+    connection_string: str = "udp:127.0.0.1:14551"
+    expect_lidar: bool = True
+    vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
+
+    image_source: str = "imx219"
+    camera_width: int = 1640
+    camera_height: int = 1232
+    camera_flip: int = 2
+    camera_fov_h: float = 62.2
+    camera_fov_v: float = 48.8
+    image_center_x: float = 820.0
+    image_center_y: float = 616.0
+    image_offset_y: float = 189.0
+
+
+@dataclass(frozen=True)
+class SITLConfig(Config):
+    """ArduPilot SITL + Gazebo vision."""
+
+    drone_type: str = "mavlink"
+    connection_string: str = "tcp:127.0.0.1:5762"
+    expect_lidar: bool = False
+    vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
+    image_source: str = "/down_camera"
+    camera_width: int = 640
+    camera_height: int = 480
+    image_center_x: float = 320.0
+    image_center_y: float = 240.0
+    image_offset_y: float = 0.0
+    camera_fov_h: float = 87.0
+    camera_fov_v: float = 58.0
+
+    centering_p_gain: float = 0.0012
+    centering_vel_min: float = 0.04
+    centering_vel_max: float = 0.38
+    center_threshold_px: float = 24.0
+    # Keep ≤ Phase1 residual so XY still corrects while descending.
+    center_phase2_threshold_px: float = 16.0
+    center_confirm_frames: int = 5
+    descend_kp: float = 0.35
+    descend_vel_min: float = 0.12
+    descend_vel_max: float = 0.35
+    pre_center_precision: float = 0.20
+    pre_center_timeout: float = 20.0
+    image_to_body_x_sign: float = -1.0
+    center_alt: float = 1.2
+    # Lighter I/O while SITL + Gazebo already stress the laptop.
+    overlay_every_n: int = 2
+    mission_frame_jpeg_quality: int = 70
+
+
+CONFIG_PROFILES = {
+    "default": Config,
+    "sitl": SITLConfig,
+}
