@@ -4,7 +4,7 @@ import math
 from typing import List, Optional, Sequence, Tuple
 
 from mapping.config import Config
-from mapping.types import DetectionDict, Point2, XY
+from mapping.custom_types import DetectionDict, Point2, XY
 
 
 def meters_per_pixel(altitude: float, cfg: Config) -> Tuple[float, float]:

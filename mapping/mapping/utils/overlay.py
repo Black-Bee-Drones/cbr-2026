@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from mapping.config import Config
-from mapping.types import DetectionDict
+from mapping.custom_types import DetectionDict
 
 COLOR_AIM = (255, 220, 0)
 COLOR_ERR = (0, 210, 255)

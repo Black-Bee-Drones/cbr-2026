@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
-import sys
-from dataclasses import replace
-
 import rclpy
 import yasmin
 from yasmin import StateMachine
@@ -14,7 +10,7 @@ from yasmin_ros.yasmin_node import YasminNode
 
 import nectar
 
-from mapping.config import CONFIG_PROFILES, Config
+from .config import CONFIG_PROFILES, Config
 from mapping.states import (
     CaptureAndDetect,
     CenterOnDetection,
@@ -91,61 +87,17 @@ class CBRPhase1StateMachine(StateMachine):
         self.add_state("END", End(), transitions={SUCCEED: SUCCEED})
 
 
-def _parse_args(argv: list[str] | None):
-    parser = argparse.ArgumentParser(description="CBR 2026 Phase 1 Mapping")
-    parser.add_argument(
-        "--config",
-        default="default",
-        choices=list(CONFIG_PROFILES.keys()),
-    )
-    parser.add_argument("--bases", type=int, default=None)
-    parser.add_argument("--search-alt", type=float, default=None)
-    parser.add_argument("--center-alt", type=float, default=None)
-    parser.add_argument("--duplicate-radius", type=float, default=None)
-    parser.add_argument("--grid-spacing", type=float, default=None)
-    parser.add_argument("--model", type=str, default=None)
-    parser.add_argument("--conf", type=float, default=None)
-    parser.add_argument("--camera", type=str, default=None)
-    return parser.parse_known_args(argv)
-
-
-def _apply_overrides(cfg: Config, args: argparse.Namespace) -> Config:
-    updates: dict = {}
-    if args.bases is not None:
-        updates["bases"] = args.bases
-    if args.search_alt is not None:
-        updates["search_alt"] = args.search_alt
-    if args.center_alt is not None:
-        updates["center_alt"] = args.center_alt
-    if args.duplicate_radius is not None:
-        updates["duplicate_radius"] = args.duplicate_radius
-    if args.grid_spacing is not None:
-        updates["grid_spacing"] = args.grid_spacing
-    if args.model is not None:
-        updates["model_source"] = args.model
-    if args.conf is not None:
-        updates["yolo_conf"] = args.conf
-    if args.camera is not None:
-        updates["image_source"] = args.camera
-    return replace(cfg, **updates) if updates else cfg
-
-
-def main(args: list[str] | None = None) -> None:
-    input_args = args if args is not None else sys.argv[1:]
-    parsed, remaining = _parse_args(input_args)
-
-    rclpy.init(args=[sys.argv[0]] + remaining)
+def main() -> None:
+    rclpy.init()
     set_ros_loggers()
     nectar.use_executor(YasminNode.get_instance()._executor)
 
-    profile = CONFIG_PROFILES[parsed.config]
-    config = profile() if isinstance(profile, type) else profile
-    config = _apply_overrides(config, parsed)
+    config = CONFIG_PROFILES["sitl"]
 
     sm = None
     try:
         yasmin.YASMIN_LOG_INFO(
-            f"Phase 1 Mapping config={parsed.config} bases={config.bases}"
+            f"Phase 1 Mapping config={config}"
         )
         sm = CBRPhase1StateMachine(config)
         outcome = sm()

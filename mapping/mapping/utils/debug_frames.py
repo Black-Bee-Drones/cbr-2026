@@ -9,7 +9,7 @@ from typing import Any, Optional, Sequence
 import numpy as np
 
 from mapping.config import Config
-from mapping.types import DetectionDict
+from mapping.custom_types import DetectionDict
 from mapping.utils.frame_sink import DEFAULT_SAVE_ROOT, get_or_create_sink
 from mapping.utils.overlay import draw_capture, draw_center_p1, draw_center_p2
 

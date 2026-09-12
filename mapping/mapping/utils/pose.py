@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from mapping.types import XY, XYZ
+from mapping.custom_types import XY, XYZ
 from nectar.control.vehicle.drone import VehicleDrone
 
 
