@@ -11,18 +11,16 @@ class Config:
     search_area_width: float = 5.0
     search_area_height: float = 5.0
     grid_spacing: float = 1.25
-    grid_pattern_type: str = "COLUMNS"
-    grid_primary_direction: str = "BACKWARD"
-    grid_transition_direction: str = "LEFT"
     grid_start_offset: Tuple[float, float] = (-0.5, 0.75)
 
     search_alt: float = 2.4
-    center_alt: float = 1.2
+    center_alt: float = 1.4
     altitude_tolerance: float = 0.1
     position_tolerance: float = 0.14
     search_timeout: float = 60.0
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
+    landing_altitude: float = 0.8
 
     duplicate_radius: float = 0.75
 
@@ -34,12 +32,20 @@ class Config:
     detect_confirm_frames: int = 4
     detect_confirm_timeout: float = 2.5
 
-    centering_p_gain: float = 0.00031
+    controler_p_xy: float = 0.00031
+    controler_i_xy: float = 0.0
+    controler_d_xy:float = 0.0
+    controler_output_limits_xy = (-0.44, 0.44)
+    controler_integral_limits_xy = (-0.10, 0.10)
+
     centering_vel_min: float = 0.06
     centering_vel_max: float = 0.21
     centering_timeout: float = 35.0
-    center_threshold_px: float = 40.0
-    center_phase2_threshold_px: float = 100.0
+    precision_landing_timeout: float = 50.0
+
+    center_threshold_px: float = 60.0
+    center_phase2_threshold_px: float = 50.0
+    
     center_confirm_frames: int = 5
     center_log_period: float = 0.25
     descend_kp: float = 0.16
@@ -68,7 +74,7 @@ class Config:
     camera_width: int = 1640
     camera_height: int = 1232
     camera_flip: int = 2
-    camera_fov_h: float = 62.2
+    camera_fov_h: float = 62.2 #NOTE: Change this later
     camera_fov_v: float = 48.8
     image_center_x: float = 820.0
     image_center_y: float = 616.0
