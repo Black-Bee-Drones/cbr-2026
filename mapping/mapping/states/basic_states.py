@@ -98,6 +98,9 @@ def _make_camera(cfg) -> ImageHandler:
 
 
 class Initialize(State):
+    """
+    State machine node responsible for system initialization.
+    """
     def __init__(self, config: Config) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
         self.config: Config = config
@@ -106,8 +109,8 @@ class Initialize(State):
         cfg: Config = self.config
         try:
             blackboard["config"] = cfg
-
             blackboard["drone"] = _make_drone(cfg)
+            blackboard["image_handler"] = _make_camera(cfg)
 
             detector = Detector(
                 _resolve_model(cfg),
@@ -119,28 +122,35 @@ class Initialize(State):
             )
             blackboard["detector"] = detector
 
-            blackboard["image_handler"] = _make_camera(cfg)
-
+            empty_visits: List[VisitedBase] = []
             blackboard["current_target_waypoint"] = None
             blackboard["current_detection"] = None
-
+            blackboard["return_to_waypoint"] = False
             blackboard["grid"] = None
             blackboard["takeoff_xyz"] = None
             blackboard["takeoff_yaw"] = None
             # Home TAKEOFF origin; restored after re-takeoff (takeoff() re-stamps).
-            blackboard["takeoff_position"] = None
-            blackboard["visited_bases"] = []
-            blackboard["max_bases_to_visit"] = cfg.bases
-            blackboard["ignored_bases"] = []
+            blackboard["nectar_takeoff_pose"] = None
+            blackboard["visited_bases"] = empty_visits
 
+            yasmin.YASMIN_LOG_INFO(f"Initialized: search_alt={cfg.search_alt}")
             return SUCCEED
         except Exception as e:
-            yasmin.YASMIN_LOG_ERROR(f"Initialize: {e}")
+            yasmin.YASMIN_LOG_ERROR(f"Initialize failed: {e}")
             return ABORT
 
 
-        
 class Takeoff(State):
+    """
+    Manages the physical takeoff and prepares the navigation grid.
+
+    Captures the drone's takeoff origin and saves it to the blackboard
+    (`nectar_takeoff_pose`). In a re-takeoff scenario, restores it
+    to keep the coordinate consistent.
+
+    Generates the search `Grid` instance on the blackboard, locking in
+    the current XYZ position and Yaw as the starting reference.
+    """
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
 
@@ -151,16 +161,21 @@ class Takeoff(State):
 
         drone: VehicleDrone = blackboard["drone"]
         cfg: Config = blackboard["config"]
+
         try:
-            ok = drone.takeoff(altitude=cfg.takeoff_altitude,
-                          max_retries=cfg.takeoff_max_retries, 
-                          timeout=cfg.takeoff_timeout,
-                          precision=cfg.takeoff_precision
-                          )
+            ok = drone.takeoff(
+                altitude=cfg.takeoff_altitude,
+                max_retries=cfg.takeoff_max_retries,
+                timeout=cfg.takeoff_timeout,
+                precision=cfg.takeoff_precision
+            )
 
             if not ok:
-                yasmin.YASMIN_LOG_ERROR("Takeoff failed")
+                yasmin.YASMIN_LOG_ERROR(
+                    f"Takeoff failed after {cfg.takeoff_max_retries} attempts"
+                )
                 return ABORT
+
             drone.move_to(
                 x=0.0,
                 y=0.0,
@@ -174,7 +189,7 @@ class Takeoff(State):
             drone.move_velocity(0.0, 0.0, 0.0, 0.0)
             drone.delay(1.0)
 
-            saved = blackboard["takeoff_position"]
+            saved = blackboard["nectar_takeoff_pose"]
             if saved is None:
                 captured = _capture_nectar_takeoff(drone)
                 if captured is None:
@@ -182,7 +197,7 @@ class Takeoff(State):
                         "Takeoff: could not capture nectar TAKEOFF origin"
                     )
                     return ABORT
-                blackboard["takeoff_position"] = captured
+                blackboard["nectar_takeoff_pose"] = captured
                 yasmin.YASMIN_LOG_INFO(
                     f"Saved home TAKEOFF origin "
                     f"({captured.position.x:.2f}, {captured.position.y:.2f}, "
@@ -209,7 +224,6 @@ class Takeoff(State):
                     initial_position=(0.0, 0.0),
                     start_offset=cfg.grid_start_offset,
                 )
-
                 blackboard["grid"] = grid
 
             yasmin.YASMIN_LOG_INFO(f"Takeoff complete at {cfg.search_alt}m")
@@ -219,69 +233,60 @@ class Takeoff(State):
             return ABORT
 
 
-
 class ReturnToLaunch(State):
+    """
+    State machine node triggering the Return to Launch (RTL) sequence.
+    """
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
-        self.drone: VehicleDrone
 
     def execute(self, blackboard: Blackboard) -> str:
         if "drone" not in blackboard or blackboard["drone"] is None:
             yasmin.YASMIN_LOG_ERROR("RTL: drone missing on blackboard")
             return ABORT
 
-        self.drone: VehicleDrone = blackboard["drone"]
+        drone: VehicleDrone = blackboard["drone"]
         cfg: Config = blackboard["config"]
         visited: List[VisitedBase] = blackboard["visited_bases"]
-        max_bases: int = blackboard["max_bases_to_visit"]
-        grid: Optional[Grid] = blackboard["grid"]
 
-        progress = ""
-        if grid is not None:
-            progress = (
-                f", waypoints={grid.num_visited()}/{grid.num_waypoints()}"
-            )
         yasmin.YASMIN_LOG_INFO(
-            f"RTL: bases={len(visited)}/{max_bases}{progress}"
+            f"RTL: bases={len(visited)}/{cfg.bases}"
         )
 
         try:
-            self.drone = blackboard["drone"]
-            yasmin.YASMIN_LOG_INFO(f"Returning to launch at {self.drone.get_altitude()}m...")
-            self.drone.rtl(
-                altitude=cfg.search_alt,
-                land=True,
-            )
-            self.drone.delay(2.0)
+            drone.rtl(altitude=cfg.search_alt, land=True)
             return SUCCEED
-
-
         except Exception as e:
-            yasmin.YASMIN_LOG_ERROR(f"ReturnToLaunch: {e}")
+            yasmin.YASMIN_LOG_ERROR(f"RTL failed: {e}")
             return ABORT
+
 
 class End(State):
+    """
+    Final state machine node for system cleanup and safe shutdown.
+    """
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, ABORT])
-
-        self.drone : VehicleDrone 
+        super().__init__(outcomes=[SUCCEED])
 
     def execute(self, blackboard: Blackboard) -> str:
+        cfg: Config = blackboard["config"]
 
-        if "drone" not in blackboard or blackboard["drone"] is None:
-            yasmin.YASMIN_LOG_ERROR("End: drone missing on blackboard")
-            return ABORT
+        if "drone" in blackboard and blackboard["drone"] is not None:
+            drone: VehicleDrone = blackboard["drone"]
+            if drone.is_armed:
+                try:
+                    drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+                    drone.land()
+                except Exception as e:
+                    yasmin.YASMIN_LOG_ERROR(f"Cleanup land failed: {e}")
 
-        self.drone = blackboard["drone"]
+        if "image_handler" in blackboard and blackboard["image_handler"] is not None:
+            handler: ImageHandler = blackboard["image_handler"]
+            try:
+                handler.close()
+            except Exception:
+                pass
 
-        try:
-            yasmin.YASMIN_LOG_INFO("Landing...")
-            self.drone.land()
-            self.drone.delay(3.0)
-            yasmin.YASMIN_LOG_INFO("Landed successfully.")
-
-            return SUCCEED
-
-        except Exception as e:
-            yasmin.YASMIN_LOG_ERROR(f"End: {e}")
-            return ABORT
+        visited: List[VisitedBase] = blackboard["visited_bases"]
+        yasmin.YASMIN_LOG_INFO(f"Done: bases={len(visited)}/{cfg.bases}")
+        return SUCCEED

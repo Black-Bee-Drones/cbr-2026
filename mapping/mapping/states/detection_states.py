@@ -16,9 +16,9 @@ from mapping.custom_types import VisitedBase, XY, XYZ
 def pixel_to_takeoff_frame(altitude: float, drone_pose: Tuple, yaw, config: Config):
     #Function to get the relative position from takeoff
     #Copiando do Marco do indoor imav
-    u = config.image_center_x
-    v = config.image_center_y
-    x_drone, y_drone = drone_pose
+    u = config.image_center_x       #TODO moço tem que colocar o trem da detecção aqui
+    v = config.image_center_y       #TODO adicionar pixel point (ponto em px detectado)
+    x_drone, y_drone = drone_pose   #TODO criar dps um utils pra colocar essas funcoes (ppm, pttf)
     altitude = altitude
 
     width = config.camera_width
@@ -71,7 +71,7 @@ class CenterOnDetection(State):
             integral_limits=controler_integral_limits,
         )
 
-    def execute(self, blackboard: Blackboard) -> str:   
+    def execute(self, blackboard: Blackboard) -> str:
         required = ("drone", "detector", "image_handler", "config")
         if not all(k in blackboard and blackboard[k] is not None for k in required):
             yasmin.YASMIN_LOG_ERROR("Center: missing blackboard resources")
@@ -202,17 +202,17 @@ class CenterOnDetection(State):
             result = detector.detect(frame)
 
             #TODO: rodar função para salvar os frames anotados
-            
+
             h, w = result.image.shape[:2]
             target_x, target_y = self._pick(drone, detector, handler, cfg, result)
-             
+
             erro_x_pixel = target_x - w/2
             erro_y_pixel = target_y - h/2
-             
+
             erro_x = erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
             erro_z = drone.get_altitude() - cfg.landing_altitude
-                    
+
             output_x = self.pid_x.update(erro_x)
             output_y = self.pid_y.update(erro_y)
             if (alt > cfg.center_alt):

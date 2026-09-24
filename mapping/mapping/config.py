@@ -45,7 +45,7 @@ class Config:
 
     center_threshold_px: float = 60.0
     center_phase2_threshold_px: float = 50.0
-    
+
     center_confirm_frames: int = 5
     center_log_period: float = 0.25
     descend_kp: float = 0.16

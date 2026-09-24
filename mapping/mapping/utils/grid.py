@@ -1,73 +1,104 @@
 from __future__ import annotations
-from typing import Dict, List, Tuple
-
+from typing import Dict, List, Tuple, Optional
+from mapping.custom_types import Waypoint
 
 class Grid:
+    """
+    Generates a standard waypoint grid for drone/vehicle navigation.
+
+    The class initializes a rectangular search area and automatically calculates
+    a zigzag (lawnmower pattern) route. The waypoint generation occurs upon
+    instantiation.
+    """
     def __init__(
         self,
         search_width: float = 5.0,
         search_height: float = 5.0,
         grid_spacing: float = 1.25,
-        initial_position: Tuple[float, float] = (0.0, 0.0),
         start_offset: Tuple[float, float] = (0.0, 0.0),
-        points: int = 5,
     ) -> None:
         self.search_width = search_width
         self.search_height = search_height
         self.grid_spacing = grid_spacing
-        self.initial_position = initial_position
-        self.start_offset = start_offset
-        self.points_per_column = points
-        self.visited = set()
-        self._waypoints = self.generate()
         self._current_index = 0
-        self._initial_position = initial_position
         self._start_offset = start_offset
+        self._waypoints = self.generate()
 
-    def generate(self) -> List[Dict[str, float]]:
-        waypoints = []
-        next_index = 0
-        num_columns = int(self.search_width)
+    def generate(self) -> List[Waypoint]:
+        """
+        Calculates and builds the sequential list of waypoints for area scanning.
 
-        for column in range(int(num_columns)):
-            x_size =  self._start_offset[0] + self._initial_position[0] + column * self.grid_spacing
-            is_even = column % 2 == 0
-            if is_even:
-                row_indices = range(self.points_per_column)  
+        The algorithm distributes the points across the grid based on the defined
+        spacing. The path direction inverts at each column change to create a
+        continuous zigzag path.
+
+        Returns
+        -------
+        List[Waypoint]:
+            A sequential list where each element represents a single waypoint in
+            the path, ordered from start to finish (zero-indexed).
+        """
+        waypoints: List[Waypoint] = []
+
+        grid_col = int(self.search_width/self.grid_spacing)
+        grid_row = int(self.search_height/self.grid_spacing)
+
+        n_waypoints = grid_col*grid_row
+
+        for wp in range(n_waypoints):
+            col = wp//grid_row
+            if (col%2 == 0):
+                row = (wp%grid_row)
             else:
-                row_indices = reversed(range(self.points_per_column))
+                row = (grid_row-1) - (wp%grid_row)
 
-            for row in row_indices:
-                y_size = self._start_offset[1] + self._initial_position[1] + row * self.grid_spacing
-                waypoints.append({"x": x_size, "y": y_size, "Index": next_index, "visited": False})
-            next_index += 1
+            x_wp = self.start_offset[1] + self.grid_spacing*col
+            y_wp = self.start_offset[0] + self.grid_spacing*row
+
+            waypoints.append({
+                "x": x_wp,
+                "y": y_wp,
+                "index": wp,
+                "visited": False,
+                "row": row,
+                "column": col,
+            })
         return waypoints
-    
-    def check_validation(self):
-        if self._current_index < len(self._waypoints):
-            return self._waypoints[self._current_index]
-        else:
-            return None
 
-
-    def next_waypoint(self):
-        self.mark_visited_waypoint()
+    def go_to_next(self) -> None:
+        """
+        Advances to the next waypoint in the path.
+        Marks the current waypoint as visited before incrementing the index.
+        """
+        self._mark_visited_waypoint()
         self._current_index += 1
 
+    def get_waypoint(self) -> Optional[Waypoint]:
+        """
+        Returns the next waypoint in the path.
 
-    def mark_visited_waypoint(self):
+        Returns
+        -------
+        Optional[Waypoint]
+            The next waypoint in the sequence, or None if the end of the
+            path has been reached.
+        """
+        if (self._current_index < len(self._waypoints)):
+            return self._waypoints[self._current_index]
+        return None
+
+    def _mark_visited_waypoint(self) -> None:
+        """
+        Marks the waypoint at the current index as visited.
+        """
         if  0 <= self._current_index < len(self._waypoints):
             self._waypoints[self._current_index]["visited"] = True
-            self.visited.add(self._current_index)
 
+# def test():
+#     grid = Grid()
+#     grid.generate()
+#     for wp in grid.waypoints:
+#         print(f"[{wp['index']}] x= {wp['x']}; y={wp['y']}")
 
-    def is_complete(self) -> bool:
-        return self._current_index >= len(self._waypoints)
-
-    def num_waypoints(self) -> int:
-        return len(self._waypoints)
-
-    def num_visited(self) -> int:
-        return len(self.visited)
-
-        
+# if __name__ == "__main__":
+#     test()
