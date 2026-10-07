@@ -30,7 +30,7 @@ def _is_duplicate(
     """
     est_x, est_y = estimated
     for base in visited:
-        dist = math.hypot(est_x-base.x, est_y-base.y)
+        dist = math.hypot(est_x-base["x"], est_y-base["y"])
         if dist <= radius:
             return True
     return False
@@ -113,7 +113,7 @@ def _confirm_detections(
         yasmin.YASMIN_LOG_INFO(
             f"Detection confirm {confirm}/{cfg.detect_confirm_frames} "
             f"(n={len(detections)}, "
-            f"best_conf={max(d['confidence'] for d in detections):.2f})"
+            f"best_conf={max(d.confidence for d in detections):.2f})"
         )
         if confirm >= cfg.detect_confirm_frames:
             return latest, last_frame, last_result
@@ -165,8 +165,8 @@ class NavigateToWaypoint(State):
 
         try:
             ok: bool = drone.move_to(
-                x=target["x"],
-                y=target["y"],
+                x=target["y"],
+                y=target["x"],
                 z=cfg.search_alt,
                 reference=MoveReference.TAKEOFF,
                 altitude_source=AltitudeSource.VISION,
@@ -178,7 +178,7 @@ class NavigateToWaypoint(State):
 
             if not ok:
                 yasmin.YASMIN_LOG_ERROR(
-                    f"Navigate: failed to reach waypoint {target['Index']} "
+                    f"Navigate: failed to reach waypoint {target['index']} "
                     f"at ({target['x']:.2f}, {target['y']:.2f})"
                 )
                 return ABORT
@@ -235,12 +235,12 @@ class CaptureAndDetect(State):
             ordered = sorted(
                 detections,
                 key=lambda d: (
-                    -d["center"][1] if moving_forward else d["center"[1]],
-                    -d["center"][0],
+                    -d.center[1] if moving_forward else d.center[1],
+                    -d.center[0],
                 )
             )
 
-            valid: List[(Detection, XY)] = []  # Detection object and its estimate position
+            valid = []  # Detection object and its estimate position
             for det in ordered:
                 est = detection_to_takeoff(det, drone_x, drone_y, altitude, cfg)
                 if _is_duplicate(est, visited, cfg.duplicate_radius):

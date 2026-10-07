@@ -16,8 +16,8 @@ from mapping.custom_types import VisitedBase, XY, XYZ
 def pixel_to_takeoff_frame(altitude: float, drone_pose: Tuple, yaw, config: Config):
     #Function to get the relative position from takeoff
     #Copiando do Marco do indoor imav
-    u = config.image_center_x       #TODO moço tem que colocar o trem da detecção aqui
-    v = config.image_center_y       #TODO adicionar pixel point (ponto em px detectado)
+    u = config.image_center_x
+    v = config.image_center_y
     x_drone, y_drone = drone_pose   #TODO criar dps um utils pra colocar essas funcoes (ppm, pttf)
     altitude = altitude
 
@@ -49,9 +49,9 @@ class CenterOnDetection(State):
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
 
-        controler_p_xy = 0.210
-        controler_i_xy = 0.0012
-        controler_d_xy = 0.0
+        controler_p_xy = 0.240
+        controler_i_xy = 0.095
+        controler_d_xy = 0.009
         controler_output_limits_xy = (-0.44, 0.44)
         controler_integral_limits = (-0.10, 0.10)
 
@@ -124,6 +124,9 @@ class CenterOnDetection(State):
               cfg: Config, result: DetectionResult) -> Tuple: #Returns a tuple of x and y of the closest detection
         center_dist = float("inf") #Infinite number to be replaced
 
+        closer_x = cfg.image_center_x
+        closer_y = cfg.image_center_y
+
         for base in result.filter_by_class("base"):
             dist = math.hypot(abs(base.center[1]-cfg.image_center_x), abs(base.center[0]-cfg.image_center_y))
             #Distance to the center of the image
@@ -153,7 +156,7 @@ class CenterOnDetection(State):
 
             #TODO: rodar função para guardar os frames anotados
 
-            h, w = result.image.shape[:2]
+            h, w = cfg.camera_height, cfg.camera_width
             target_x, target_y = self._pick(drone, detector, handler, cfg, result)
 
             erro_x_pixel = target_x - w/2
@@ -203,7 +206,7 @@ class CenterOnDetection(State):
 
             #TODO: rodar função para salvar os frames anotados
 
-            h, w = result.image.shape[:2]
+            h, w = cfg.camera_height, cfg.camera_width
             target_x, target_y = self._pick(drone, detector, handler, cfg, result)
 
             erro_x_pixel = target_x - w/2
@@ -216,9 +219,9 @@ class CenterOnDetection(State):
             output_x = self.pid_x.update(erro_x)
             output_y = self.pid_y.update(erro_y)
             if (alt > cfg.center_alt):
-                output_z = -0.3 if (abs(erro_x_pixel)<=cfg.center_threshold_px and abs(erro_y_pixel)<=cfg.center_threshold_px and erro_z >= 0) else 0.0
+                output_z = -0.4 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z >= 0) else 0.0
             else:
-                output_z = -0.3 if (abs(erro_x_pixel)<=cfg.center_phase2_threshold_px and abs(erro_y_pixel)<=cfg.center_phase2_threshold_px and erro_z>=0) else 0.0
+                output_z = -0.4 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z>=0) else 0.0
 
             yasmin.YASMIN_LOG_INFO(f"Detection at: error_x={erro_x:.2f},"
                                    f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"

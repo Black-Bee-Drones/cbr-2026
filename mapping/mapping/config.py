@@ -11,26 +11,28 @@ class Config:
     search_area_width: float = 5.0
     search_area_height: float = 5.0
     grid_spacing: float = 1.25
-    grid_start_offset: Tuple[float, float] = (-0.5, 0.75)
+    grid_start_offset: Tuple[float, float] = (0.5, -0.75)
 
     search_alt: float = 2.4
     center_alt: float = 1.4
     altitude_tolerance: float = 0.1
     position_tolerance: float = 0.14
     search_timeout: float = 60.0
+    takeoff_altitude: float = 2.4
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
+    takeoff_precision: float = 0.2
     landing_altitude: float = 0.8
 
-    duplicate_radius: float = 0.75
+    duplicate_radius: float = 1.4
 
     model_source: str = ""
     yolo_conf: float = 0.65
     yolo_imgsz: int = 640
 
-    detect_warmup_frames: int = 2
-    detect_confirm_frames: int = 4
-    detect_confirm_timeout: float = 2.5
+    detect_warmup_frames: int = 1
+    detect_confirm_frames: int = 2
+    detect_confirm_timeout: float = 5.0
 
     controler_p_xy: float = 0.00031
     controler_i_xy: float = 0.0
@@ -43,10 +45,11 @@ class Config:
     centering_timeout: float = 35.0
     precision_landing_timeout: float = 50.0
 
-    center_threshold_px: float = 60.0
-    center_phase2_threshold_px: float = 50.0
+    center_threshold_px: float = 70.0
+    center_phase2_threshold_px: float = 60.0
+    center_threshold: float = 0.19
 
-    center_confirm_frames: int = 5
+    center_confirm_frames: int = 3
     center_log_period: float = 0.25
     descend_kp: float = 0.16
     descend_vel_min: float = 0.10

@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
 from mapping.custom_types import Waypoint
+from mapping.config import Config as cfg
 
 class Grid:
     """
@@ -21,7 +22,7 @@ class Grid:
         self.search_height = search_height
         self.grid_spacing = grid_spacing
         self._current_index = 0
-        self._start_offset = start_offset
+        self.start_offset = start_offset
         self._waypoints = self.generate()
 
     def generate(self) -> List[Waypoint]:
@@ -52,8 +53,8 @@ class Grid:
             else:
                 row = (grid_row-1) - (wp%grid_row)
 
-            x_wp = self.start_offset[1] + self.grid_spacing*col
-            y_wp = self.start_offset[0] + self.grid_spacing*row
+            x_wp = self.start_offset[0] + self.grid_spacing*col
+            y_wp = self.start_offset[1] - self.grid_spacing*row
 
             waypoints.append({
                 "x": x_wp,
@@ -95,9 +96,9 @@ class Grid:
             self._waypoints[self._current_index]["visited"] = True
 
 # def test():
-#     grid = Grid()
+#     grid = Grid(start_offset=cfg.grid_start_offset)
 #     grid.generate()
-#     for wp in grid.waypoints:
+#     for wp in grid._waypoints:
 #         print(f"[{wp['index']}] x= {wp['x']}; y={wp['y']}")
 
 # if __name__ == "__main__":

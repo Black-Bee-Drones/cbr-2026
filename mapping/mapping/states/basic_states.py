@@ -132,6 +132,15 @@ class Initialize(State):
             # Home TAKEOFF origin; restored after re-takeoff (takeoff() re-stamps).
             blackboard["nectar_takeoff_pose"] = None
             blackboard["visited_bases"] = empty_visits
+            blackboard["max_bases_to_visit"] = cfg.bases
+
+            home: VisitedBase = {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0,
+                "timestamp": time.time(),
+            }
+            blackboard["visited_bases"] = [home]
 
             yasmin.YASMIN_LOG_INFO(f"Initialized: search_alt={cfg.search_alt}")
             return SUCCEED
@@ -177,8 +186,8 @@ class Takeoff(State):
                 return ABORT
 
             drone.move_to(
-                x=0.0,
-                y=0.0,
+                #x=0.0,
+                #y=0.0,
                 z=cfg.search_alt,
                 reference=MoveReference.TAKEOFF,
                 altitude_source=AltitudeSource.VISION,
@@ -221,7 +230,6 @@ class Takeoff(State):
                     search_width=cfg.search_area_width,
                     search_height=cfg.search_area_height,
                     grid_spacing=cfg.grid_spacing,
-                    initial_position=(0.0, 0.0),
                     start_offset=cfg.grid_start_offset,
                 )
                 blackboard["grid"] = grid
