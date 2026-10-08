@@ -21,9 +21,13 @@ class Config():
     image_offset_y: float = 189.0
 
     # --- Detector
-    model_source: str = ""
-    yolo_conf: float = 0.65
     yolo_imgsz: int = 640
+    # Landing bases
+    land_model_source: str = ""
+    land_yolo_conf: float = 0.65
+    # Package
+    pkg_model_source: str = ""
+    pkg_yolo_conf: float = 0.65
 
     # --- PID
     pid_kp: float = 0.0
