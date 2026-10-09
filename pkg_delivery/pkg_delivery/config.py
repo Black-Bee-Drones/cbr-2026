@@ -6,6 +6,7 @@ class Config():
     # --- Drone
     drone_type: Literal["mavlink", "mavros"] = "mavlink"
     connection_string: str = "udp:127.0.0.1:14551"
+    battery_connection_string: str = "udp:127.0.0.1:1455x"
     expect_lidar: bool = True
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
@@ -34,3 +35,4 @@ class Config():
     pid_ki: float = 0.0
     pid_kd: float = 0.0
 
+    takeoff_height: float = 3.0
