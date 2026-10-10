@@ -1,0 +1,5 @@
+# ROS 2 dependencies (rclpy, yasmin, yasmin_ros) are managed by the ROS workspace.
+djitellopy
+mediapipe
+opencv-python
+ultralytics
