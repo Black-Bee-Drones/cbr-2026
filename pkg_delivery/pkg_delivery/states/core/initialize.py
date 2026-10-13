@@ -1,12 +1,14 @@
-import types
-from typing import Optional, Union
-from traceback import print_exc
+from concurrent.futures import ThreadPoolExecutor
+import queue
+import threading
+from datetime import datetime
+from typing import Optional, Final
+from traceback import format_exc
 import pathlib
 
 from nectar.vision.camera.handler import ImageHandler
 from nectar.vision.camera.factory import (
     ROSConfig,
-    ROSDepthConfig,
     IMX219Config,
 )
 
@@ -15,39 +17,127 @@ from pkg_delivery.battery_telemetry import VoltageMonitor
 
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
+from yasmin_ros.yasmin_node import YasminNode
+
+import cv2
+import numpy as np
 
 from nectar.control.vehicle.drone import VehicleDrone
 from nectar.control import (
     MavlinkConfig,
     MavrosConfig,
-    AltitudeSource,
-    MavrosDrone,
-    MavlinkDrone,
     PoseSource,
     DroneFactory
 )
 
-from nectar.ai import DetectionResult, Detector
+from nectar.ai import Detector
+
+_JPEG_QUALITY: Final = 80
+
 
 class Initialize(State):
+    """
+    Subsystem initialization state for the Yasmin state machine.
+
+    Loads the computer vision models (YOLO) in parallel through a
+    ThreadPoolExecutor, creates the drone interface, the camera handler and
+    the battery telemetry, and starts the asynchronous debug image saver.
+
+    Parameters
+    ----------
+    config : Config
+        Instance holding the global mission and vehicle configuration.
+
+    Attributes
+    ----------
+    config : Config
+        System configuration provided to the constructor.
+    blackboard : Optional[Blackboard]
+        Yasmin Blackboard instance used to share data between states.
+    _save_dirs : set of str
+        Debug folders that have already been created on disk.
+    _save_q : Optional[queue.Queue]
+        Thread-safe queue used to enqueue images to be saved without blocking.
+    _save_thread : Optional[threading.Thread]
+        Background thread dedicated to writing images to disk.
+    _debug_root : Optional[pathlib.Path]
+        Root directory where the visual logs of the current run are stored.
+    """
+
     def __init__(self, config: Config):
+        """
+        Initialize the `Initialize` state.
+
+        Parameters
+        ----------
+        config : Config
+            Global system configuration.
+        """
         super().__init__(outcomes=[SUCCEED, CANCEL])
         self.config: Config = config
+        self.blackboard: Optional[Blackboard] = None
+        self._save_dirs: set[str] = set()
+        self._save_q: Optional[queue.Queue] = None
+        self._save_thread: Optional[threading.Thread] = None
+        self._debug_root: Optional[pathlib.Path] = None
 
     def execute(self, blackboard: Blackboard) -> str:
+        """
+        Run the concurrent initialization of all system components.
+
+        Parameters
+        ----------
+        blackboard : Blackboard
+            Shared data board of the state machine.
+
+        Returns
+        -------
+        str
+            State outcome: `SUCCEED` if every component was initialized
+            correctly, or `CANCEL` if any exception was raised.
+        """
         try:
-            blackboard.set("drone", self._make_drone())
-            blackboard.set("camera", self._make_camera())
-            blackboard.set("battery", VoltageMonitor())
-            blackboard.set("base_detector", self._load_detector("base_detector", self.config.land_model_source, self.config.land_yolo_conf))
-            blackboard.set("pkg_detector", self._load_detector("pkg_detector", self.config.pkg_model_source, self.config.pkg_yolo_conf))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_pkg = pool.submit(
+                    self._load_detector, 'package', self.config.pkg_model_source, self.config.pkg_yolo_conf
+                )
+                fut_land = pool.submit(
+                    self._load_detector, 'land', self.config.land_model_source, self.config.land_yolo_conf
+                )
+
+                self.blackboard = blackboard
+                self._start_debug_handler()
+
+                blackboard.set("config", self.config)
+                blackboard.set("drone", self._make_drone())
+                blackboard.set("camera", self._make_camera())
+                blackboard.set("battery", VoltageMonitor())
+
+                blackboard.set("pkg_detector", fut_pkg.result())
+                blackboard.set("land_detector", fut_land.result())
             return SUCCEED
 
-        except Exception as e:
-            print_exc()
+        except Exception:
+            YASMIN_LOG_ERROR(format_exc())
+            self._stop_debug_handler()
             return CANCEL
 
     def _make_drone(self) -> VehicleDrone:
+        """
+        Create the drone interface according to the configured drone type.
+
+        Returns
+        -------
+        VehicleDrone
+            Concrete drone control interface.
+
+        Raises
+        ------
+        ValueError
+            If the configured drone type is unknown or unsupported.
+        TypeError
+            If the object built by the factory is not a `VehicleDrone`.
+        """
         match self.config.drone_type:
             case "mavlink":
                 drone_config = MavlinkConfig(
@@ -65,15 +155,23 @@ class Initialize(State):
                     start_driver=False,
                 )
             case _:
-                raise ValueError(f"Drone type {self.config.drone_type} not availabe")
+                raise ValueError(f"Drone type {self.config.drone_type} not available")
 
         drone = DroneFactory.create(self.config.drone_type, drone_config)
 
         if not isinstance(drone, VehicleDrone):
             raise TypeError(f"Expected VehicleDrone for drone_type={self.config.drone_type!r}")
-        return drone 
+        return drone
 
     def _make_camera(self) -> ImageHandler:
+        """
+        Create the camera handler according to the configured image source.
+
+        Returns
+        -------
+        ImageHandler
+            Object responsible for capturing and providing image frames.
+        """
         if self.config.image_source.startswith("/"):
             return ImageHandler(
                 self.config.image_source,
@@ -93,7 +191,29 @@ class Initialize(State):
 
     @staticmethod
     def _load_detector(label: str, source: str, conf: float) -> Detector:
-        YASMIN_LOG_INFO(f'Load Detector({label})...')
+        """
+        Load and initialize a YOLO object detection model.
+
+        Parameters
+        ----------
+        label : str
+            Human-readable detector identifier (e.g. 'package', 'land').
+        source : str
+            Path to the model file (.pt, .engine, etc.).
+        conf : float
+            Confidence threshold used for detections.
+
+        Returns
+        -------
+        Detector
+            Loaded computer vision detector.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the given path is absolute and the model file does not exist.
+        """
+        YASMIN_LOG_INFO(f'Loading Detector({label})...')
         if source and pathlib.Path(source).is_absolute() and not pathlib.Path(source).is_file():
             raise FileNotFoundError(
                 f'{label} model does not exist at {source}. '
@@ -101,5 +221,113 @@ class Initialize(State):
             )
         detector = Detector(model_source=source, confidence_threshold=conf)
         detector.load()
-        YASMIN_LOG_INFO(f'successful start Detector({label})!')
+        YASMIN_LOG_INFO(f'Detector({label}) loaded successfully!')
         return detector
+
+    def _start_debug_handler(self) -> None:
+        """
+        Start the asynchronous debug image saving infrastructure.
+
+        Creates a timestamped directory on disk, sets up the FIFO queue and
+        starts the worker thread that writes images without blocking the
+        state machine.
+        """
+        self._stop_debug_handler()
+        self._save_dirs.clear()
+
+        start = datetime.now()
+        debug_root = (
+            pathlib.Path.home()
+            / 'ros2_ws'
+            / 'imav26-indoor'
+            / start.strftime('%Y-%m-%d_%H-%M-%S')
+        )
+        debug_root.mkdir(parents=True, exist_ok=True)
+        self._debug_root = debug_root
+
+        def save_worker(q: queue.Queue) -> None:
+            """
+            Consume the image queue and write each frame to disk.
+
+            Parameters
+            ----------
+            q : queue.Queue
+                Thread-safe queue holding (path, image) tuples. A `None`
+                item signals the worker to exit.
+            """
+            while True:
+                try:
+                    item = q.get()
+                    if item is None:
+                        return
+                    path, image = item
+                    success = cv2.imwrite(str(path), image, [int(cv2.IMWRITE_JPEG_QUALITY), _JPEG_QUALITY])
+                    if not success:
+                        YASMIN_LOG_ERROR(f"OpenCV I/O failure while writing frame: {path}")
+                except Exception as e:
+                    YASMIN_LOG_ERROR(f"Exception in image saving thread: {e}")
+
+        save_q: queue.Queue = queue.Queue(maxsize=24)
+        self._save_q = save_q
+
+        save_thread = threading.Thread(target=save_worker, args=(save_q,), daemon=True)
+        self._save_thread = save_thread
+        save_thread.start()
+
+        if self.blackboard is not None:
+            self.blackboard.set('debug_root', self._debug_root)
+            self.blackboard.set('save_jpg', self._save_jpg)
+            self.blackboard.set('stop_debug_handler', self._stop_debug_handler)
+
+    def _stop_debug_handler(self) -> None:
+        """
+        Signal the saving thread to stop and wait for it to finish.
+
+        Puts a `None` sentinel in the queue so the worker leaves its loop,
+        then joins the thread with a safety timeout.
+        """
+        q = self._save_q
+        thread = self._save_thread
+
+        self._save_q = None
+        self._save_thread = None
+
+        if q is not None and thread is not None and thread.is_alive():
+            try:
+                q.put(None, timeout=1.0)
+            except queue.Full:
+                YASMIN_LOG_ERROR("Image queue is full; stopping saver thread without sentinel.")
+            thread.join(timeout=3.0)
+
+    def _save_jpg(self, folder: str, stem: str, image: np.ndarray) -> None:
+        """
+        Enqueue an image frame to be written to disk asynchronously.
+
+        Frames are silently dropped if the queue is full or if the debug
+        handler is not running.
+
+        Parameters
+        ----------
+        folder : str
+            Destination folder name inside the debug root directory.
+        stem : str
+            Prefix of the file name.
+        image : np.ndarray
+            Frame as a NumPy array (OpenCV BGR) to be saved.
+        """
+        q = self._save_q
+        debug_root = self._debug_root
+
+        if image is None or debug_root is None or q is None:
+            return
+
+        if folder not in self._save_dirs:
+            (debug_root / folder).mkdir(parents=True, exist_ok=True)
+            self._save_dirs.add(folder)
+
+        now = datetime.now()
+        path = debug_root / folder / now.strftime(f'{stem}-%Y-%m-%d_%H-%M-%S-%f.jpg')
+        try:
+            q.put_nowait((path, image.copy()))
+        except queue.Full:
+            pass
