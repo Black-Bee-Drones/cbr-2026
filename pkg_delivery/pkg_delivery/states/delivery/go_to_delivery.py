@@ -17,7 +17,7 @@ class GoToDelivery(State):
         drone.move_velocity()
 
         try:
-            current_base = blackboard.get("target_base")
+            current_base = blackboard.get("target_package")
             success = drone.move_to(
                 x=config.delivery_coords[current_base][0],
                 y=config.delivery_coords[current_base][1],
@@ -26,8 +26,7 @@ class GoToDelivery(State):
 
             if success:
                 next_base = min(3, (current_base + 1))
-                blackboard.set("target_base", next_base)
-
+                blackboard.set("target_package", next_base)
                 return SUCCEED
 
             YASMIN_LOG_INFO("Delivery navigation failed")

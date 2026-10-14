@@ -100,8 +100,8 @@ class Initialize(State):
                 fut_pkg = pool.submit(
                     self._load_detector, 'package', self.config.pkg_model_source, self.config.pkg_yolo_conf
                 )
-                fut_land = pool.submit(
-                    self._load_detector, 'land', self.config.land_model_source, self.config.land_yolo_conf
+                fut_base = pool.submit(
+                    self._load_detector, 'land', self.config.base_model_source, self.config.base_yolo_conf
                 )
 
                 self.blackboard = blackboard
@@ -113,9 +113,12 @@ class Initialize(State):
                 blackboard.set("battery", VoltageMonitor())
 
                 blackboard.set("pkg_detector", fut_pkg.result())
-                blackboard.set("land_detector", fut_land.result())
+                blackboard.set("base_detector", fut_base.result())
 
-                blackboard.set("target_base", 0)
+                blackboard.set("target_package", 0)
+
+                mapped_packages = [[0.0, 0.0] for _ in range(3)]
+                blackboard.set("mapped_packages", mapped_packages)
             return SUCCEED
 
         except Exception:

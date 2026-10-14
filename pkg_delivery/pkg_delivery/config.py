@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from pkg_delivery.states.recognition import map_packages
+
 @dataclass
 class Config():
     # --- Drone
@@ -24,8 +26,8 @@ class Config():
     # --- Detector
     yolo_imgsz: int = 640
     # Landing bases
-    land_model_source: str = ""
-    land_yolo_conf: float = 0.65
+    base_model_source: str = ""
+    base_yolo_conf: float = 0.65
     # Package
     pkg_model_source: str = ""
     pkg_yolo_conf: float = 0.65
@@ -35,13 +37,16 @@ class Config():
     pid_ki: float = 0.0
     pid_kd: float = 0.0
 
-    # --- Core States
+    # --- Core
     takeoff_height: float = 3.0
     rtl_height: float = 3.0
+    max_altitude: float = 5.0 # TODO: rever, n sei se é isso memo
 
-    # --- Go to Phase 4 Roof State
+    # --- Recognition
     roof_x: float = 0.0
     roof_y: float = 0.0
+
+    map_packages_min_dets_to_confirm: int = 3
 
     # --- Delivery Coordinates
     delivery_coords: list[tuple[float, float]] = [
@@ -49,3 +54,6 @@ class Config():
         (0.0, 0.0), # Second base
         (0.0, 0.0)  # Third base
     ]
+
+    # --- Timeouts (seconds)
+    map_packages_detection_timeout: float = 1.0
