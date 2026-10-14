@@ -331,3 +331,4 @@ class Initialize(State):
             q.put_nowait((path, image.copy()))
         except queue.Full:
             pass
+
