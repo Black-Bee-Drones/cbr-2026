@@ -35,5 +35,17 @@ class Config():
     pid_ki: float = 0.0
     pid_kd: float = 0.0
 
+    # --- Core States
     takeoff_height: float = 3.0
     rtl_height: float = 3.0
+
+    # --- Go to Phase 4 Roof State
+    roof_x: float = 0.0
+    roof_y: float = 0.0
+
+    # --- Delivery Coordinates
+    delivery_coords: list[tuple[float, float]] = [
+        (0.0, 0.0), # First base
+        (0.0, 0.0), # Second base
+        (0.0, 0.0)  # Third base
+    ]

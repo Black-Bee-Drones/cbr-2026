@@ -34,7 +34,6 @@ from nectar.ai import Detector
 
 _JPEG_QUALITY: Final = 80
 
-
 class Initialize(State):
     """
     Subsystem initialization state for the Yasmin state machine.
@@ -115,6 +114,8 @@ class Initialize(State):
 
                 blackboard.set("pkg_detector", fut_pkg.result())
                 blackboard.set("land_detector", fut_land.result())
+
+                blackboard.set("target_base", 0)
             return SUCCEED
 
         except Exception:
