@@ -36,3 +36,4 @@ class Config():
     pid_kd: float = 0.0
 
     takeoff_height: float = 3.0
+    rtl_height: float = 3.0
