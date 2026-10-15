@@ -1,3 +1,4 @@
+from math import radians, tan
 from time import time
 from traceback import format_exc
 from typing import Any, Union
@@ -37,16 +38,33 @@ class MapPackages(State):
                 if detected >= config.map_packages_min_dets_to_confirm:
                     break
 
-                if start_time - time() >= config.map_packages_detection_timeout:
+                if time() - start_time >= config.map_packages_detection_timeout:
                     timeout = True
 
             if timeout:
                 return TIMEOUT
 
-            # TODO: calculo da posição takeoff, considerar que
-            # o drone vai estar em cima da phase-4
-
-            mapped_packages = [[0.0, 0.0] for _ in range(3)] # Alterar quando resolver o TODO
+            meters_per_pixel_x = (
+                2 * config.takeoff_height * tan(radians(config.camera_fov_h / 2))
+                / config.camera_width
+            )
+            
+            meters_per_pixel_y = (
+                2 * config.takeoff_height * tan(radians(config.camera_fov_v / 2))
+                / config.camera_height
+            )
+            
+            drone_center_y = config.image_center_y + config.image_offset_y
+            
+            mapped_packages = []
+            for package_detections in zip(*detections_result):
+                center_x = sum(det.center[0] for det in package_detections) / detected
+                center_y = sum(det.center[1] for det in package_detections) / detected
+                mapped_packages.append([
+                    config.roof_x + (drone_center_y - center_y) * meters_per_pixel_y,
+                    config.roof_y - (center_x - config.image_center_x) * meters_per_pixel_x,
+                ])
+            
             blackboard.set("mapped_packages", mapped_packages)
 
             return SUCCEED
