@@ -57,3 +57,4 @@ class Config():
 
     # --- Timeouts (seconds)
     map_packages_detection_timeout: float = 1.0
+
