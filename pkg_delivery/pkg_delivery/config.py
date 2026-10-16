@@ -26,10 +26,10 @@ class Config():
     # --- Detector
     yolo_imgsz: int = 640
     # Landing bases
-    base_model_source: str = ""
+    base_model_source: str = "yolo26n.pt"
     base_yolo_conf: float = 0.65
     # Package
-    pkg_model_source: str = ""
+    pkg_model_source: str = "yolo26n-obb.pt"
     pkg_yolo_conf: float = 0.65
 
     # --- PID
