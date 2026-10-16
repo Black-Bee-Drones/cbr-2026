@@ -1,4 +1,72 @@
-from yasmin import State
+from math import radians, tan
+from time import time
+from traceback import format_exc
+from typing import Any, Union
 
-class DetectDeliveryBase(State): ...
+from pkg_delivery.config import Config
 
+from nectar.ai import DetectionResult, Detector
+from nectar.control import VehicleDrone
+from nectar.vision.camera.handler import ImageHandler
+from yasmin import YASMIN_LOG_ERROR, State, Blackboard
+from yasmin_ros.basic_outcomes import SUCCEED, CANCEL, TIMEOUT
+
+class DetectDeliveryBase(State):
+    def __init__(self) -> None:
+        super().__init__(outcomes=[SUCCEED, CANCEL, TIMEOUT])
+
+    def execute(self, blackboard: Blackboard) -> str:
+        try:
+            drone: VehicleDrone = blackboard.get("drone")
+            camera: ImageHandler = blackboard.get("camera")
+            config: Config = blackboard.get("config")
+            base_detector: Detector = blackboard.get("base_detector")
+
+            meters_per_pixel_x = (
+                2 * config.takeoff_height * tan(radians(config.camera_fov_h / 2))
+                / config.camera_width
+            )
+            meters_per_pixel_y = (
+                2 * config.takeoff_height * tan(radians(config.camera_fov_v / 2))
+                / config.camera_height
+            )
+            drone_center_y = config.image_center_y + config.image_offset_y
+
+            start_time = time()
+            timeout = False
+            detected = 0
+            detections_result = []
+
+            camera.image_processing_callback = lambda frame: base_detector.detect(frame, config.base_yolo_conf)
+
+            while not timeout:
+                detection: Union[DetectionResult, Any] = camera.take_photo()
+                if isinstance(detection, DetectionResult) and detection.detections:
+                    closest_base = min(
+                        detection.detections,
+                        key=lambda base: (
+                            ((base.center[0] - config.image_center_x) * meters_per_pixel_x) ** 2
+                            + ((base.center[1] - drone_center_y) * meters_per_pixel_y) ** 2
+                        ),
+                    )
+                    detected += 1
+                    detections_result.append(closest_base)
+
+                if detected >= config.map_packages_min_dets_to_confirm:
+                    break
+
+                if time() - start_time >= config.map_packages_detection_timeout:
+                    timeout = True
+
+            if timeout:
+                return TIMEOUT
+
+            center_x = sum(base.center[0] for base in detections_result) / detected
+            center_y = sum(base.center[1] for base in detections_result) / detected
+            blackboard.set("delivery_base_center", (center_x, center_y))
+
+            return SUCCEED
+
+        except Exception:
+            YASMIN_LOG_ERROR(format_exc())
+            return CANCEL
