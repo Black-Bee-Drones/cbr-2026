@@ -49,9 +49,9 @@ class CenterOnDetection(State):
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
 
-        controler_p_xy = 0.240
-        controler_i_xy = 0.095
-        controler_d_xy = 0.009
+        controler_p_xy = 0.221
+        controler_i_xy = 0.048
+        controler_d_xy = 0.029
         controler_output_limits_xy = (-0.44, 0.44)
         controler_integral_limits = (-0.10, 0.10)
 
@@ -181,7 +181,7 @@ class CenterOnDetection(State):
                 vyaw=0.0
             )
 
-            if (abs(erro_x_pixel) <= cfg.center_threshold_px and abs(erro_y_pixel) <= cfg.center_threshold_px):
+            if (abs(erro_x) <= cfg.center_threshold and abs(erro_y) <= cfg.center_threshold):
                     yasmin.YASMIN_LOG_INFO("Phase 1 successfull, changing into phase 2...")
                     return True
 
@@ -219,9 +219,9 @@ class CenterOnDetection(State):
             output_x = self.pid_x.update(erro_x)
             output_y = self.pid_y.update(erro_y)
             if (alt > cfg.center_alt):
-                output_z = -0.4 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z >= 0) else 0.0
+                output_z = -0.5 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z >= 0) else 0.0
             else:
-                output_z = -0.4 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z>=0) else 0.0
+                output_z = -0.5 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z>=0) else 0.0
 
             yasmin.YASMIN_LOG_INFO(f"Detection at: error_x={erro_x:.2f},"
                                    f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
@@ -256,7 +256,7 @@ class LandAndWait(State):
             yasmin.YASMIN_LOG_INFO("Landing...")
             if not drone.land():
                 return ABORT
-            drone.delay(8.0)
+            drone.delay(6.0)
 
             drone_x = drone.position.position.x
             drone_y = drone.position.position.y

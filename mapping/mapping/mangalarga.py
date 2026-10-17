@@ -92,7 +92,7 @@ def main() -> None:
     set_ros_loggers()
     nectar.use_executor(YasminNode.get_instance()._executor)
 
-    config = CONFIG_PROFILES["sitl"]
+    config = CONFIG_PROFILES["default"]
 
     sm = None
     try:

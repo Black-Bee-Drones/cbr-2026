@@ -95,11 +95,11 @@ class Grid:
         if  0 <= self._current_index < len(self._waypoints):
             self._waypoints[self._current_index]["visited"] = True
 
-# def test():
-#     grid = Grid(start_offset=cfg.grid_start_offset)
-#     grid.generate()
-#     for wp in grid._waypoints:
-#         print(f"[{wp['index']}] x= {wp['x']}; y={wp['y']}")
+def test():
+    grid = Grid(start_offset=cfg.grid_start_offset)
+    grid.generate()
+    for wp in grid._waypoints:
+        print(f"[{wp['index']}] x= {wp['x']}; y={wp['y']}")
 
-# if __name__ == "__main__":
-#     test()
+if __name__ == "__main__":
+    test()

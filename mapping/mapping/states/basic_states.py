@@ -18,7 +18,7 @@ from nectar.control import (
 )
 from nectar.control.vehicle.drone import VehicleDrone
 from nectar.control.vehicle.types import LocalTarget, Vec3
-from nectar.vision import ImageHandler, IMX219Config, ROSConfig
+from nectar.vision import ImageHandler, IMX219Config, ROSConfig, C920Config, OpenCVConfig
 from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
@@ -84,14 +84,12 @@ def _make_camera(cfg) -> ImageHandler:
             cfg.image_source,
             config=ROSConfig(topic=cfg.image_source),
         )
-    if cfg.image_source == "imx219":
+    if cfg.image_source == "c920":
         return ImageHandler(
-            "imx219",
-            config=IMX219Config(
-                sensor_id=0,
-                width=cfg.camera_width,
-                height=cfg.camera_height,
-                flip=cfg.camera_flip,
+            "c920",
+            config=C920Config( #NOTE: Confirm
+                name= "down_camera",
+                profile= 0,
             ),
         )
     return ImageHandler(cfg.image_source)
@@ -113,7 +111,7 @@ class Initialize(State):
             blackboard["image_handler"] = _make_camera(cfg)
 
             detector = Detector(
-                _resolve_model(cfg),
+                model_source=cfg.model_source,
                 confidence_threshold=cfg.yolo_conf,
             )
             detector.load()
@@ -185,16 +183,16 @@ class Takeoff(State):
                 )
                 return ABORT
 
-            drone.move_to(
+            #drone.move_to(
                 #x=0.0,
                 #y=0.0,
-                z=cfg.search_alt,
-                reference=MoveReference.TAKEOFF,
-                altitude_source=AltitudeSource.VISION,
-                method=NavigationMethod.PID,
-                precision=cfg.altitude_tolerance,
-                timeout=15.0,
-            )
+                #z=cfg.search_alt,
+                #reference=MoveReference.TAKEOFF,
+                #altitude_source=AltitudeSource.VISION,
+                #method=NavigationMethod.PID,
+                #precision=cfg.altitude_tolerance,
+                #timeout=15.0,
+            #)
             drone.move_velocity(0.0, 0.0, 0.0, 0.0)
             drone.delay(1.0)
 

@@ -6,7 +6,7 @@ from typing import Tuple
 
 @dataclass(frozen=True)
 class Config:
-    bases: int = 6
+    bases: int = 7
 
     search_area_width: float = 5.0
     search_area_height: float = 5.0
@@ -26,19 +26,13 @@ class Config:
 
     duplicate_radius: float = 1.4
 
-    model_source: str = ""
+    model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/mapping/share/models/best.pt"
     yolo_conf: float = 0.65
     yolo_imgsz: int = 640
 
     detect_warmup_frames: int = 1
     detect_confirm_frames: int = 2
     detect_confirm_timeout: float = 5.0
-
-    controler_p_xy: float = 0.00031
-    controler_i_xy: float = 0.0
-    controler_d_xy:float = 0.0
-    controler_output_limits_xy = (-0.44, 0.44)
-    controler_integral_limits_xy = (-0.10, 0.10)
 
     centering_vel_min: float = 0.06
     centering_vel_max: float = 0.21
@@ -47,7 +41,7 @@ class Config:
 
     center_threshold_px: float = 70.0
     center_phase2_threshold_px: float = 60.0
-    center_threshold: float = 0.19
+    center_threshold: float = 0.2
 
     center_confirm_frames: int = 3
     center_log_period: float = 0.25
@@ -73,15 +67,15 @@ class Config:
     expect_lidar: bool = True
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
-    image_source: str = "imx219"
-    camera_width: int = 1640
-    camera_height: int = 1232
+    image_source: str = "c920"
+    camera_width: int = 640
+    camera_height: int = 480
     camera_flip: int = 2
-    camera_fov_h: float = 62.2 #NOTE: Change this later
-    camera_fov_v: float = 48.8
-    image_center_x: float = 820.0
-    image_center_y: float = 616.0
-    image_offset_y: float = 189.0
+    camera_fov_h: float = 70.42
+    camera_fov_v: float = 43.3
+    image_center_x: float = 320.0
+    image_center_y: float = 240.0
+    image_offset_y: float = 0.08 #NOTE: Update later
 
 
 @dataclass(frozen=True)

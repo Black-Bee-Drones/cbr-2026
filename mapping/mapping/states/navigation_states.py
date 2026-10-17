@@ -54,14 +54,15 @@ def detection_to_takeoff(
 ) -> XY:
     """
     Convert a detection's pixel center to physical coordinates in the takeoff frame.
+    Considers ENU coordinates.
     """
     px, py = detection.center
     offset_x = px - cfg.image_center_x
-    offset_y = py - (cfg.image_center_y + cfg.image_offset_y)   #TODO: conferir offset
+    offset_y = py - cfg.image_center_y
     mpp_x, mpp_y = meters_per_pixel(altitude, cfg)
     return (
-        drone_x + cfg.image_to_body_x_sign * offset_y * mpp_y,
-        drone_y + cfg.image_to_body_y_sign * (-offset_x) * mpp_x,
+        drone_x - offset_y * mpp_y,
+        drone_y - offset_x * mpp_x,
     )
 
 
@@ -99,7 +100,7 @@ def _confirm_detections(
         detections: List[Detection] = result.detections
         if not detections:
             yasmin.YASMIN_LOG_INFO(
-                f"No detection (confirm reset {confirm}/{cfg.detect_confirm_frames})"
+                f"NO DETECTION (confirm reset {confirm}/{cfg.detect_confirm_frames})"
             )
             confirm = 0
             latest = []
@@ -111,7 +112,7 @@ def _confirm_detections(
         last_frame = frame
         last_result = result
         yasmin.YASMIN_LOG_INFO(
-            f"Detection confirm {confirm}/{cfg.detect_confirm_frames} "
+            f"DETECTION CONFIRMED {confirm}/{cfg.detect_confirm_frames} "
             f"(n={len(detections)}, "
             f"best_conf={max(d.confidence for d in detections):.2f})"
         )
@@ -247,19 +248,19 @@ class CaptureAndDetect(State):
                     continue
                 valid.append((det, est))
                 yasmin.YASMIN_LOG_INFO(
-                    f"Valid Base #{len(valid)}: est_pos=({est[0]:.2f}, {est[1]:.2f}) "
+                    f"[wp={waypoint["index"]}] VALID BASE #{len(valid)}: est_pos=({est[0]:.2f}, {est[1]:.2f}) "
                     f"conf= {det.confidence:.2f}"
                 )
 
             if len(ordered) > 1:
                 yasmin.YASMIN_LOG_INFO(
-                    f"Capture multi-det n={len(ordered)} "
+                    f"CAPTURE MULTI-DET n={len(ordered)} "
                     f"valid={len(valid)} at drone=({drone_x}, {drone_y})"
                 )
 
             if not valid:
                 yasmin.YASMIN_LOG_INFO(
-                    "All detections filtered as duplicates, continuing search"
+                    "ALL detections filtered as DUPLICATES, continuing search"
                 )
                 return SUCCEED
 
@@ -267,7 +268,7 @@ class CaptureAndDetect(State):
             blackboard["current_detection"] = chosen
             blackboard["return_to_waypoint"] = (len(valid) > 1)
             yasmin.YASMIN_LOG_INFO(
-                f"CaptureAndDetect: Detection found! Current detection: est=({est_x}, {est_y})"
+                f"CaptureAndDetect: DETECTION FOUND! Current detection: est=({est_x}, {est_y})"
             )
 
             return "DETECTION_FOUND"
