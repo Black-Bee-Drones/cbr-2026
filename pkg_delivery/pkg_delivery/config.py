@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import Literal
+from math import radians
 
 from pkg_delivery.states.recognition import map_packages
 
@@ -22,6 +23,19 @@ class Config():
     image_center_x: float = 820.0
     image_center_y: float = 616.0
     image_offset_y: float = 189.0
+    
+    # Copiado do config do IMAV - C920e subsituindo IMX
+    # camera_down_source: str = "opencv"
+    # camera_down_topic: str = "/down_camera"
+    # camera_down_is_compressed: bool = True
+    # camera_down_offset_x: float = 0.11
+    # camera_down_offset_y: float = 0.0
+    # camera_down_hfov: float = radians(86)
+    # camera_down_vfov: float = radians(47)
+    # camera_down_width: int = 640
+    # camera_down_height: int = 640
+    # camera_down_image_center_x: float = 320.0
+    # camera_down_image_center_y: float = 320.0
 
     # --- Detector
     yolo_imgsz: int = 640
@@ -29,6 +43,7 @@ class Config():
     base_model_source: str = "yolo26n.pt"
     base_yolo_conf: float = 0.65
     # Package
+    # returns a angle (radians) in [-π/4, 3π/4)
     pkg_model_source: str = "yolo26n-obb.pt"
     pkg_yolo_conf: float = 0.65
 
@@ -58,3 +73,24 @@ class Config():
     # --- Timeouts (seconds)
     map_packages_detection_timeout: float = 1.0
 
+    # --- Packages Constants - Detect Packages
+    controller_pkg_yaw_kp: float = 0.00069
+    controller_pkg_p_xy: float = 0.1067
+    controller_pkg_i_xy: float = 0.0
+    controller_pkg_d_xy: float = 0.0
+    pkg_output_limits: tuple[float] = (-0.17, 0.17) # captain's number
+    
+    pkg_detect_warmup_frames: int = 2
+
+    pkg_rejection_radius_max: float = 0.35  # Max radius (in meters) to accept a "valid" pkg detection
+    
+    pkg_center_threshold_px: float = 70.0
+    pkg_center_threshold: float = 0.18
+    pkg_center_yaw_tolerance_deg: float = 3.0   # degrees tolerance to consider the longitudinal axis aligned with the 19.5 cm face of the pkg
+
+    pkg_center_required_frames: int = 3
+    
+    # descend_kp: float = 0.16
+    # descend_vel_min: float = 0.10
+    # descend_vel_max: float = 0.30
+    # land_wait_time: float = 5.0
