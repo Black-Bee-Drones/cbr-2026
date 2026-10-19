@@ -50,7 +50,7 @@ class Goto_human(State):
                 if not results:
 
                     if self.blank_frames > BLANK_MAXIMUN:
-                        tello.move_forward(5)
+                        tello.move_forward(10)
                         self.blank_frames = 0
                     
                     self.blank_frames += 1
@@ -68,7 +68,7 @@ class Goto_human(State):
         except Exception as e:
 
             yasmin.YASMIN_LOG_ERROR(
-                f"ERRO DUE TO: {e}"
+                f"ERROR DUE TO: {e}"
             )
 
             return ABORT
@@ -93,19 +93,19 @@ class Goto_human(State):
                     yasmin.YASMIN_LOG_INFO("Tello alinhado em X")
                 
                 elif  cx < LIMIT_X_LEFT:
-                    tello.move_right(20)
+                    tello.move_right(15)
                     return
                 elif  cx > LIMIT_X_RIGHT:
-                    tello.move_left(20)
+                    tello.move_left(17)
                     return
 
                 if  LIMIT_Y_DOWN <= cy <= LIMIT_Y_UP:
                     yasmin.YASMIN_LOG_INFO("Tello alinhado em Y")
                 elif cy < LIMIT_Y_DOWN:
-                    tello.move_up(20)
+                    tello.move_up(15)
                     return
                 elif cy > LIMIT_Y_UP:
-                    tello.move_down(20)
+                    tello.move_down(17)
                     return
 
                 if h < FOREWARD_FAST_TRESHOLD:

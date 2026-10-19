@@ -16,7 +16,7 @@ class Takeoff(State):
             yasmin.YASMIN_LOG_ERROR("tello not available...")
             return ABORT
 
-        tello:DroneTello  = blackboard["tello"]
+        tello: DroneTello  = blackboard["tello"]
 
         try:
             yasmin.YASMIN_LOG_INFO("Starting TAKEOFF...")
