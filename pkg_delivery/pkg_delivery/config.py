@@ -14,7 +14,7 @@ class Config():
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
     # --- Camera
-    # Copiado do config do IMAV - C920e subsituindo IMX
+    # Yanked from IMAV repo - C920e replacing IMX
     # camera_down_source: str = "opencv"
     # camera_down_topic: str = "/down_camera"
     # camera_down_is_compressed: bool = True
@@ -63,6 +63,7 @@ class Config():
     map_packages_min_dets_to_confirm: int = 3
 
     # --- Delivery Coordinates
+    # TODO: argsparse to dynamicaly set delivery_coords trough CLI
     delivery_coords: list[tuple[float, float]] = [
         (0.0, 0.0), # First base
         (0.0, 0.0), # Second base
@@ -78,7 +79,7 @@ class Config():
     controller_pkg_p_xy: float = 0.1067
     controller_pkg_i_xy: float = 0.0
     controller_pkg_d_xy: float = 0.0
-    pkg_output_limits: tuple[float] = (-0.17, 0.17) # captain's number
+    pkg_output_limits: tuple[float, float] = (-0.17, 0.17) # captain's number
 
     pkg_detect_warmup_frames: int = 2
 
@@ -97,4 +98,30 @@ class Config():
 
     # --- Thresholds
     precision_rtl_center_threshold_xy_sqrd: float = 0.0324
+
+    # --- PID
+    # PrecisionRTL
+    precision_rtl_pidx_kp: float = 0.1065
+    precision_rtl_pidx_kd: float = 0.0
+    precision_rtl_pidx_ki: float = 0.0
+    precision_rtl_pidx_setpoint: float = 0.0
+    precision_rtl_pidx_output_limits: tuple[float, float] = (-1.0, 1.0)
+    precision_rtl_pidx_integral_limits: tuple[float, float] = (-1.0, 1.0)
+    precision_rtl_pidx_output_deadband: float = 0.0
+
+    precision_rtl_pidy_kp: float = 0.1065
+    precision_rtl_pidy_kd: float = 0.0
+    precision_rtl_pidy_ki: float = 0.0
+    precision_rtl_pidy_setpoint: float = 0.0
+    precision_rtl_pidy_output_limits: tuple[float, float] = (-1.0, 1.0)
+    precision_rtl_pidy_integral_limits: tuple[float, float] = (-1.0, 1.0)
+    precision_rtl_pidy_output_deadband: float = 0.0
+
+    precision_rtl_pidw_kp: float = 0.0
+    precision_rtl_pidw_kd: float = 0.0
+    precision_rtl_pidw_ki: float = 0.0
+    precision_rtl_pidw_setpoint: float = 0.0
+    precision_rtl_pidw_output_limits: tuple[float, float] = (-1.0, 1.0)
+    precision_rtl_pidw_integral_limits: tuple[float, float] = (-1.0, 1.0)
+    precision_rtl_pidw_output_deadband: float = 0.0
 

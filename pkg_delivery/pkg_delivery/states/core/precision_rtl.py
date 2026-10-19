@@ -24,14 +24,12 @@ class PrecisionRTL(State):
 
         pid_x: PIDController = blackboard.get("precision_rtl_pidx")
         pid_y: PIDController = blackboard.get("precision_rtl_pidy")
-        pid_z: PIDController = blackboard.get("precision_rtl_pidz")
         pid_w: PIDController = blackboard.get("precision_rtl_pidw")
 
         self.start_state = self.node.get_clock().now()
 
         pid_x.reset()
         pid_y.reset()
-        pid_z.reset()
         pid_w.reset()
 
         lost_count = 0

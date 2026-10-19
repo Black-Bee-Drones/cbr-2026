@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import queue
 import threading
 from datetime import datetime
-from typing import Optional, Final
+from typing import Optional, Final, Literal
 from traceback import format_exc
 import pathlib
 
@@ -97,6 +97,7 @@ class Initialize(State):
             correctly, or `CANCEL` if any exception was raised.
         """
         try:
+            config = self.config
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_pkg = pool.submit(
                     self._load_detector, 'package', self.config.pkg_model_source, self.config.pkg_yolo_conf
@@ -121,10 +122,11 @@ class Initialize(State):
                 mapped_packages = [[0.0, 0.0] for _ in range(3)]
                 blackboard.set("mapped_packages", mapped_packages)
 
-                precision_rtl_pidx: PIDController
-                precision_rtl_pidy: PIDController
-                precision_rtl_pidz: PIDController
-                precision_rtl_pidw: PIDController
+                pidx, pidy, pidz, pidw = self._build_pid("p_rtl")
+                blackboard.set("precision_rtl_pidx", pidx)
+                blackboard.set("precision_rtl_pidy", pidy)
+                blackboard.set("precision_rtl_pidz", pidz)
+                blackboard.set("precision_rtl_pidw", pidw)
 
             return SUCCEED
 
@@ -195,7 +197,6 @@ class Initialize(State):
                     sensor_id=0,
                     width=self.config.camera_width,
                     height=self.config.camera_height,
-                    flip=self.config.camera_flip,
                 ),
             )
         return ImageHandler(self.config.image_source)
@@ -342,4 +343,50 @@ class Initialize(State):
             q.put_nowait((path, image.copy()))
         except queue.Full:
             pass
+
+    def _build_pid(self, state:Literal["p_rtl"]) -> list[PIDController]:
+        pids:list[PIDController] = []
+        config = self.config
+        match state:
+            case "p_rtl":
+                pids.append(PIDController(
+                    kp=config.precision_rtl_pidx_kp,
+                    kd=config.precision_rtl_pidx_kd,
+                    ki=config.precision_rtl_pidx_ki,
+                    setpoint=config.precision_rtl_pidx_setpoint,
+                    output_limits=config.precision_rtl_pidx_output_limits,
+                    integral_limits=config.precision_rtl_pidx_integral_limits,
+                    output_deadband=config.precision_rtl_pidx_output_deadband
+                ))
+
+                pids.append(PIDController(
+                    kp=config.precision_rtl_pidy_kp,
+                    kd=config.precision_rtl_pidy_kd,
+                    ki=config.precision_rtl_pidy_ki,
+                    setpoint=config.precision_rtl_pidy_setpoint,
+                    output_limits=config.precision_rtl_pidy_output_limits,
+                    integral_limits=config.precision_rtl_pidy_integral_limits,
+                    output_deadband=config.precision_rtl_pidy_output_deadband
+                ))
+
+                pids.append(PIDController(
+                    kp=config.precision_rtl_pidz_kp,
+                    kd=config.precision_rtl_pidz_kd,
+                    ki=config.precision_rtl_pidz_ki,
+                    setpoint=config.precision_rtl_pidz_setpoint,
+                    output_limits=config.precision_rtl_pidz_output_limits,
+                    integral_limits=config.precision_rtl_pidz_integral_limits,
+                    output_deadband=config.precision_rtl_pidz_output_deadband
+                ))
+
+                pids.append(PIDController(
+                    kd=config.precision_rtl_pidw_kd,
+                    ki=config.precision_rtl_pidw_ki,
+                    setpoint=config.precision_rtl_pidw_setpoint,
+                    output_limits=config.precision_rtl_pidw_output_limits,
+                    integral_limits=config.precision_rtl_pidw_integral_limits,
+                    output_deadband=config.precision_rtl_pidw_output_deadband
+                ))
+
+        return pids
 
