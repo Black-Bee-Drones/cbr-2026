@@ -122,10 +122,9 @@ class Initialize(State):
                 mapped_packages = [[0.0, 0.0] for _ in range(3)]
                 blackboard.set("mapped_packages", mapped_packages)
 
-                pidx, pidy, pidz, pidw = self._build_pid("p_rtl")
+                pidx, pidy, pidw = self._build_pid("p_rtl")
                 blackboard.set("precision_rtl_pidx", pidx)
                 blackboard.set("precision_rtl_pidy", pidy)
-                blackboard.set("precision_rtl_pidz", pidz)
                 blackboard.set("precision_rtl_pidw", pidw)
 
             return SUCCEED
@@ -367,16 +366,6 @@ class Initialize(State):
                     output_limits=config.precision_rtl_pidy_output_limits,
                     integral_limits=config.precision_rtl_pidy_integral_limits,
                     output_deadband=config.precision_rtl_pidy_output_deadband
-                ))
-
-                pids.append(PIDController(
-                    kp=config.precision_rtl_pidz_kp,
-                    kd=config.precision_rtl_pidz_kd,
-                    ki=config.precision_rtl_pidz_ki,
-                    setpoint=config.precision_rtl_pidz_setpoint,
-                    output_limits=config.precision_rtl_pidz_output_limits,
-                    integral_limits=config.precision_rtl_pidz_integral_limits,
-                    output_deadband=config.precision_rtl_pidz_output_deadband
                 ))
 
                 pids.append(PIDController(
