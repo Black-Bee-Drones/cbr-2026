@@ -1,5 +1,7 @@
 import math
 import time
+import cv2
+import numpy as np
 from traceback import format_exc
 from typing import Optional, Tuple
 
@@ -24,11 +26,13 @@ class DetectPackage(State):
         super().__init__(outcomes=[SUCCEED, CANCEL, ABORT])
 
     def execute(self, blackboard: Blackboard) -> str:
-        required = ("drone", "target_package", "mapped_packages", "config", "pkg_detector", "camera")
+        required = ("drone", "target_package", "mapped_packages", "config", "camera")
         if not all(k in blackboard and blackboard[k] is not None for k in required):
             yasmin.YASMIN_LOG_ERROR("DetectPackage: Recursos faltando no blackboard.")
             return ABORT
 
+        blackboard.set("active_detector", "pkg")
+        
         drone: VehicleDrone = blackboard["drone"]
         camera: ImageHandler = blackboard["camera"]
         detector: Detector = blackboard["pkg_detector"]
@@ -65,7 +69,7 @@ class DetectPackage(State):
             kp=cfg.controller_pkg_yaw_kp,
             ki=cfg.controller_pkg_i_xy,
             kd=cfg.controller_pkg_d_xy,
-            output_limits=(-0.4, 0.4), # Limite de rad/s
+            output_limits=(-0.2, 0.2), # Limite de rad/s
             setpoint=0.0
         )
 
@@ -82,33 +86,67 @@ class DetectPackage(State):
 
             while True:
                 # 1. Verificação de Timeout do Estado
-                if time.time() - start_time >= cfg.centering_timeout:
+                if time.time() - start_time >= cfg.pkg_centering_timeout:
                     yasmin.YASMIN_LOG_ERROR("Timeout em DetectPackage.")
                     drone.move_velocity(vx=0.0, vy=0.0, vz=0.0, vyaw=0.0, reference=MoveReference.BODY)
                     return ABORT
 
-                frame = camera.take_photo()
-                result: DetectionResult = detector.detect(frame)
+                vision_data = camera.take_photo()
+                result = vision_data.get("pkg_result") if isinstance(vision_data, dict) else None
 
                 # 3. Geofencing
-                local_pose = drone.local_pose.translation
-                dist_to_target = math.hypot(local_pose[0] - target_x_world, local_pose[1] - target_y_world)
-                
-                if dist_to_target > cfg.ghost_rejection_radius_m:
-                    yasmin.YASMIN_LOG_INFO("Drone muito afastado da coordenada pendente mapeada. Interrompendo movimento...")
+                local_pose = drone.local_pose
+                if local_pose is None:
+                    yasmin.YASMIN_LOG_ERROR("DetectPackage: Pose local do drone indisponível.")
                     drone.move_velocity(vx=0.0, vy=0.0, vz=0.0, vyaw=0.0, reference=MoveReference.BODY)
                     aligned_frames_count = 0
                     continue
 
-                bases = result.filter_by_class(["delivery_base"]).detections
-                packages = result.filter_by_class(["package"]).detections
+                dist_to_target = math.hypot(
+                    local_pose.position.x - target_x_world,
+                    local_pose.position.y - target_y_world
+                )
+                
+                if dist_to_target > cfg.ghost_rejection_radius_m:
+                    yasmin.YASMIN_LOG_INFO("Interrompendo movimento - DRONE MUITO AFASTADO do pacote atual")
+                    drone.move_velocity(vx=0.0, vy=0.0, vz=0.0, vyaw=0.0, reference=MoveReference.BODY)
+                    aligned_frames_count = 0
+                    continue
+
+                # Lida com ausência de detecções ou ausência de OBB no frame
+                if result is None or not hasattr(result, 'obb') or result.obb is None:
+                    drone.move_velocity(vx=0.0, vy=0.0, vz=0.0, vyaw=0.0, reference=MoveReference.BODY)
+                    aligned_frames_count = 0
+                    continue
+
+                bases = []
+                packages = []
+                
+                classes = result.obb.cls.cpu().numpy().astype(int)
+                xywhr_list = result.obb.xywhr.cpu().numpy()
+                xyxyxyxy_list = result.obb.xyxyxyxy.cpu().numpy()
+
+                for cls_id, xywhr, xyxyxyxy in zip(classes, xywhr_list, xyxyxyxy_list):
+                    class_name = result.names[cls_id]
+                    
+                    obj_data = {
+                        "center": (float(xywhr[0]), float(xywhr[1])),
+                        "angle_rad": float(xywhr[4]),
+                        "polygon": xyxyxyxy 
+                    }
+                    
+                    if class_name in ["delivery_base", "base"]:
+                        bases.append(obj_data)
+                    elif class_name == "package":
+                        packages.append(obj_data)
+
                 valid_package = None
                 
                 for pkg in packages:
+                    pkg_center = pkg["center"]
                     for base in bases:
-                        # Checks if the package's OBB (pkg.center) is contained within the base's bounding box
-                        if (base.xyxy[0] <= pkg.center[0] <= base.xyxy[2] and 
-                            base.xyxy[1] <= pkg.center[1] <= base.xyxy[3]):
+                        # validar se o ponto (centro do pacote) está contido dentro do polígono girado (xyxyxyxy) da base OBB
+                        if cv2.pointPolygonTest(base["polygon"], pkg_center, measureDist=False) >= 0:
                             valid_package = pkg
                             break
                     if valid_package:
@@ -119,22 +157,22 @@ class DetectPackage(State):
                     aligned_frames_count = 0
                     continue
 
-                err_x_px = valid_package.center[0] - cfg.camera_down_image_center_x
-                err_y_px = valid_package.center[1] - cfg.camera_down_image_center_y
+                err_x_px = valid_package["center"][0] - cfg.camera_down_image_center_x
+                err_y_px = valid_package["center"][1] - cfg.camera_down_image_center_y
                 
-                # Assumindo que o OBB injeta um atributo 'angle' ou utilizamos a largura/altura 
-                # para calcular a rotação em relação à face de 19.5cm do kit
-                err_yaw_deg = getattr(valid_package, 'angle', 0.0) 
+                # YOLO OBB returns an angle (radians) in range [-pi/4, 3pi/4)
+                err_yaw_rad = valid_package["angle_rad"]
+                err_yaw_deg = math.degrees(err_yaw_rad)
 
                 cmd_x_cam = pid_x.update(err_x_px)
                 cmd_y_cam = pid_y.update(err_y_px)
-                cmd_yaw_rad = pid_yaw.update(err_yaw_deg)
+                cmd_yaw_rad = pid_yaw.update(err_yaw_rad) 
 
                 drone_vx = -cmd_y_cam 
                 drone_vy = -cmd_x_cam 
 
                 yasmin.YASMIN_LOG_INFO(
-                    f"Erro Px: X={err_x_px:.1f}, Y={err_y_px:.1f}, Yaw={err_yaw_deg:.1f}° | "
+                    f"Erro Px: X={err_x_px:.1f}, Y={err_y_px:.1f} | Yaw: {err_yaw_deg:.1f}° ({err_yaw_rad:.2f} rad) | "
                     f"Vel Body: vx={drone_vx:.2f}, vy={drone_vy:.2f}, vyaw={cmd_yaw_rad:.2f}"
                 )
 
@@ -146,9 +184,9 @@ class DetectPackage(State):
                     reference=MoveReference.BODY
                 )
 
-                if (abs(err_x_px) <= cfg.center_threshold_px and 
-                    abs(err_y_px) <= cfg.center_threshold_px and
-                    abs(err_yaw_deg) <= cfg.centralization_yaw_tolerance_deg):
+                if (abs(err_x_px) <= cfg.pkg_center_threshold_px and 
+                    abs(err_y_px) <= cfg.pkg_center_threshold_px and
+                    abs(err_yaw_deg) <= cfg.pkg_center_yaw_tolerance_deg):
                     
                     aligned_frames_count += 1
                     if aligned_frames_count >= cfg.pkg_center_required_frames:

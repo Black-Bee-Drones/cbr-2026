@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from ultralytics import YOLO
 import queue
 import threading
 from datetime import datetime
@@ -11,6 +12,7 @@ from nectar.vision.camera.factory import (
     ROSConfig,
     IMX219Config,
 )
+from nectar.ai import DetectionResult
 
 from pkg_delivery import Config
 from pkg_delivery.battery_telemetry import VoltageMonitor
@@ -96,30 +98,39 @@ class Initialize(State):
             State outcome: `SUCCEED` if every component was initialized
             correctly, or `CANCEL` if any exception was raised.
         """
+        
         try:
+            # Carrega os dois modelos em paralelo para economizar tempo no boot
             config = self.config
             with ThreadPoolExecutor(max_workers=2) as pool:
-                fut_pkg = pool.submit(
-                    self._load_detector, 'package', self.config.pkg_model_source, self.config.pkg_yolo_conf
-                )
                 fut_base = pool.submit(
-                    self._load_detector, 'land', self.config.base_model_source, self.config.base_yolo_conf
+                    self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
+                )
+                fut_pkg = pool.submit(
+                    self._load_native_yolo, 'package', self.config.pkg_model_source
                 )
 
                 self.blackboard = blackboard
                 self._start_debug_handler()
 
+                self.base_detector = fut_base.result()
+                self.pkg_detector = fut_pkg.result()
+
                 blackboard.set("config", self.config)
                 blackboard.set("drone", self._make_drone())
-                blackboard.set("camera", self._make_camera())
+                
+                blackboard.set("active_detector", "none")
+                # Injeta o callback unificado na câmera
+                blackboard.set("camera", self._make_camera(self._vision_callback))
                 blackboard.set("battery", VoltageMonitor())
 
-                blackboard.set("pkg_detector", fut_pkg.result())
-                blackboard.set("base_detector", fut_base.result())
+                # Salva os modelos no blackboard caso outros states precisem
+                blackboard.set("base_detector", self.base_detector)
+                blackboard.set("pkg_detector", self.pkg_detector)
 
                 blackboard.set("target_package", 0)
 
-                mapped_packages = [[0.0, 0.0] for _ in range(3)]
+                mapped_packages = [{"coords": [0.0, 0.0], "status": "pendente"} for _ in range(3)]
                 blackboard.set("mapped_packages", mapped_packages)
 
                 pidx, pidy, pidw = self._build_pid("p_rtl")
@@ -127,6 +138,7 @@ class Initialize(State):
                 blackboard.set("precision_rtl_pidy", pidy)
                 blackboard.set("precision_rtl_pidw", pidw)
 
+                
             return SUCCEED
 
         except Exception:
@@ -175,7 +187,7 @@ class Initialize(State):
             raise TypeError(f"Expected VehicleDrone for drone_type={self.config.drone_type!r}")
         return drone
 
-    def _make_camera(self) -> ImageHandler:
+    def _make_camera(self, callback) -> ImageHandler:
         """
         Create the camera handler according to the configured image source.
 
@@ -192,10 +204,12 @@ class Initialize(State):
         if self.config.image_source == "imx219":
             return ImageHandler(
                 "imx219",
+                image_processing_callback=callback,
                 config=IMX219Config(
                     sensor_id=0,
-                    width=self.config.camera_width,
-                    height=self.config.camera_height,
+                    width=self.config.camera_down_width,
+                    height=self.config.camera_down_height,
+                    flip=self.config.camera_flip,
                 ),
             )
         return ImageHandler(self.config.image_source)
@@ -250,7 +264,7 @@ class Initialize(State):
         debug_root = (
             pathlib.Path.home()
             / 'ros2_ws'
-            / 'imav26-indoor'
+            / 'cbr26'
             / start.strftime('%Y-%m-%d_%H-%M-%S')
         )
         debug_root.mkdir(parents=True, exist_ok=True)
@@ -342,6 +356,48 @@ class Initialize(State):
             q.put_nowait((path, image.copy()))
         except queue.Full:
             pass
+    
+    @staticmethod
+    def _load_native_yolo(label: str, source: str) -> YOLO:
+        """
+        Carrega o modelo OBB utilizando a API nativa da Ultralytics.
+        """
+        YASMIN_LOG_INFO(f'Loading Native YOLO OBB({label})...')
+        if source and pathlib.Path(source).is_absolute() and not pathlib.Path(source).is_file():
+            raise FileNotFoundError(f'{label} model does not exist at {source}.')
+        
+        model = YOLO(source)
+        # Warmup do modelo com um frame vazio para compilar o TensorRT/CUDA e evitar lag no 1º frame
+        model(np.zeros((640, 640, 3), dtype=np.uint8), verbose=False)
+        YASMIN_LOG_INFO(f'Native YOLO OBB({label}) loaded successfully!')
+        return model
+
+    def _vision_callback(self, frame: np.ndarray) -> dict:
+        """
+        Dynamic callback:  Checks which state is active through the blackboard
+        Use blackboard.set("active_detector", "") in execute of 
+        """
+
+        active_model = self.blackboard.get("active_detector") if self.blackboard else "none"
+        
+        vision_data = {
+            "base_result": None,
+            "pkg_result": None,
+            "frame": frame
+        }
+
+        if active_model == "base":
+            vision_data["base_result"] = self.base_detector.detect(frame)
+            self._save_jpg('base', 'raw', frame)
+            
+        elif active_model == "pkg":
+            # Usado na Fase 2 (DetectPackage e PrecisionCatch)
+            pkg_raw = self.pkg_detector(frame, conf=self.config.pkg_yolo_conf, verbose=False)
+            vision_data["pkg_result"] = pkg_raw[0] if len(pkg_raw) > 0 else None
+            self._save_jpg('pkg', 'raw', frame)
+
+        return vision_data
+
 
     def _build_pid(self, state:Literal["p_rtl"]) -> list[PIDController]:
         pids:list[PIDController] = []
