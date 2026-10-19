@@ -14,16 +14,6 @@ class Config():
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
     # --- Camera
-    image_source: str = "imx219"
-    camera_width: int = 1640
-    camera_height: int = 1232
-    camera_flip: int = 2
-    camera_fov_h: float = 62.2
-    camera_fov_v: float = 48.8
-    image_center_x: float = 820.0
-    image_center_y: float = 616.0
-    image_offset_y: float = 189.0
-    
     # Copiado do config do IMAV - C920e subsituindo IMX
     # camera_down_source: str = "opencv"
     # camera_down_topic: str = "/down_camera"
@@ -36,6 +26,12 @@ class Config():
     # camera_down_height: int = 640
     # camera_down_image_center_x: float = 320.0
     # camera_down_image_center_y: float = 320.0
+
+    image_source: str = "C920"
+    camera_width: int = 640
+    camera_height: int = 480
+    camera_fov_h: float = 70.42
+    camera_fov_v: float = 43.30
 
     # --- Detector
     yolo_imgsz: int = 640
@@ -57,6 +53,9 @@ class Config():
     rtl_height: float = 3.0
     max_altitude: float = 5.0 # TODO: rever, n sei se é isso memo
 
+    precision_rtl_output_vz: float = -0.2
+    precision_rtl_lost_tolerance: int = 5
+
     # --- Recognition
     roof_x: float = 0.0
     roof_y: float = 0.0
@@ -71,6 +70,7 @@ class Config():
     ]
 
     # --- Timeouts (seconds)
+    precision_rtl_timeout: float = 300.0
     map_packages_detection_timeout: float = 1.0
 
     # --- Packages Constants - Detect Packages
@@ -79,18 +79,22 @@ class Config():
     controller_pkg_i_xy: float = 0.0
     controller_pkg_d_xy: float = 0.0
     pkg_output_limits: tuple[float] = (-0.17, 0.17) # captain's number
-    
+
     pkg_detect_warmup_frames: int = 2
 
     pkg_rejection_radius_max: float = 0.35  # Max radius (in meters) to accept a "valid" pkg detection
-    
+
     pkg_center_threshold_px: float = 70.0
     pkg_center_threshold: float = 0.18
     pkg_center_yaw_tolerance_deg: float = 3.0   # degrees tolerance to consider the longitudinal axis aligned with the 19.5 cm face of the pkg
 
     pkg_center_required_frames: int = 3
-    
+
     # descend_kp: float = 0.16
     # descend_vel_min: float = 0.10
     # descend_vel_max: float = 0.30
     # land_wait_time: float = 5.0
+
+    # --- Thresholds
+    precision_rtl_center_threshold_xy_sqrd: float = 0.0324
+

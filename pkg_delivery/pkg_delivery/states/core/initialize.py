@@ -26,6 +26,7 @@ from nectar.control.vehicle.drone import VehicleDrone
 from nectar.control import (
     MavlinkConfig,
     MavrosConfig,
+    PIDController,
     PoseSource,
     DroneFactory
 )
@@ -119,6 +120,12 @@ class Initialize(State):
 
                 mapped_packages = [[0.0, 0.0] for _ in range(3)]
                 blackboard.set("mapped_packages", mapped_packages)
+
+                precision_rtl_pidx: PIDController
+                precision_rtl_pidy: PIDController
+                precision_rtl_pidz: PIDController
+                precision_rtl_pidw: PIDController
+
             return SUCCEED
 
         except Exception:
