@@ -73,6 +73,8 @@ class Config():
     # --- Timeouts (seconds)
     precision_rtl_timeout: float = 300.0
     map_packages_detection_timeout: float = 1.0
+    pkg_centering_timeout: float = 30.0
+    pkg_descend_timeout: float = 10.0
 
     # --- Packages Constants - Detect Packages
     controller_pkg_yaw_kp: float = 0.00069
@@ -91,6 +93,15 @@ class Config():
 
     pkg_center_required_frames: int = 3
 
+    pkg_descend_step: float = 0.20  # Fixed descent step after alignment, in meters.
+    pkg_descend_speed: float = 0.20  # Vertical speed while descending, in meters per second.
+    pkg_land_height: float = 0.10  # Start landing below this lidar height, in meters.
+    pkg_descend_precision: float = 0.02  # Stop margin for each descent step, in meters.
+    pkg_grab_height_tolerance: float = 0.05  # Tolerance for lidar height to consider it "zero" for the grab action.
+
+    pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
+    pkg_catch_servo_pwm: int = 1500  # PWM value to actuate the catch servo.
+
     # descend_kp: float = 0.16
     # descend_vel_min: float = 0.10
     # descend_vel_max: float = 0.30
@@ -98,6 +109,8 @@ class Config():
 
     # --- Thresholds
     precision_rtl_center_threshold_xy_sqrd: float = 0.0324
+    delivery_base_align_threshold_x: float = 50.0
+    delivery_base_align_threshold_y: float = 50.0
 
     # --- PID
     # PrecisionRTL
