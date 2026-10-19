@@ -30,6 +30,8 @@ class MapPackages(State):
     ---------------
     mapped_packages : list of list of float
         List of transformed 2D metric world coordinates `[[x, y], ...]` for each mapped package base.
+    target_package : int
+        Index of the mapped package nearest to the takeoff origin `(0, 0)`.
     """
 
     def __init__(self) -> None:
@@ -71,7 +73,8 @@ class MapPackages(State):
               - `x_world = config.roof_x + (drone_center_y - center_y) * meters_per_pixel_y`
               - `y_world = config.roof_y - (center_x - config.image_center_x) * meters_per_pixel_x`
            c. Append the projected 2D coordinate `[x_world, y_world]` to `mapped_packages`.
-        9. Push `mapped_packages` to the blackboard and return `SUCCEED`.
+        9. Push `mapped_packages` and the index of the package nearest to takeoff
+           to the blackboard, then return `SUCCEED`.
         10. If an unhandled exception occurs, log the full traceback and return `CANCEL`.
 
         Outcomes
@@ -144,6 +147,11 @@ class MapPackages(State):
                 ])
 
             blackboard.set("mapped_packages", mapped_packages)
+            target_package = min(
+                range(len(mapped_packages)),
+                key=lambda index: mapped_packages[index][0] ** 2 + mapped_packages[index][1] ** 2,
+            )
+            blackboard.set("target_package", target_package)
 
             return SUCCEED
 
