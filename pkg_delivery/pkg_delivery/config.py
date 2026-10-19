@@ -101,6 +101,9 @@ class Config():
 
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
     pkg_catch_servo_pwm: int = 1500  # PWM value to actuate the catch servo.
+    pkg_drop_height: float = 0.0  # Lidar height for releasing the package; zero is allowed.
+    pkg_drop_height_tolerance: float = 0.05  # Allowed margin above the drop height, in meters.
+    pkg_drop_servo_pwm: int = 1000  # PWM value to release the package; calibrate for the gripper.
 
     # descend_kp: float = 0.16
     # descend_vel_min: float = 0.10
