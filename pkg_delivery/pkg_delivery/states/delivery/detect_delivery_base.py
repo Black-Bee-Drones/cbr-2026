@@ -9,15 +9,14 @@ from nectar.ai import DetectionResult, Detector
 from nectar.control import VehicleDrone
 from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, State, Blackboard
-from yasmin_ros.basic_outcomes import SUCCEED, CANCEL, TIMEOUT
+from yasmin_ros.basic_outcomes import CANCEL, TIMEOUT, GO_TO, ALIGN
 
 class DetectDeliveryBase(State):
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, CANCEL, TIMEOUT])
+        super().__init__(outcomes=[GO_TO, ALIGN, CANCEL, TIMEOUT])
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
-            drone: VehicleDrone = blackboard.get("drone")
             camera: ImageHandler = blackboard.get("camera")
             config: Config = blackboard.get("config")
             base_detector: Detector = blackboard.get("base_detector")
@@ -64,8 +63,12 @@ class DetectDeliveryBase(State):
             center_x = sum(base.center[0] for base in detections_result) / detected
             center_y = sum(base.center[1] for base in detections_result) / detected
             blackboard.set("delivery_base_center", (center_x, center_y))
-
-            return SUCCEED
+            
+            if(abs(center_x - config.image_center_x) <= config.delivery_base_align_threshold_x
+               and abs(center_y - drone_center_y) <= config.delivery_base_align_threshold_y):
+                return GO_TO
+            else:
+                return ALIGN
 
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
