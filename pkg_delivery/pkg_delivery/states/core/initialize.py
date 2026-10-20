@@ -11,6 +11,7 @@ from nectar.vision.camera.handler import ImageHandler
 from nectar.vision.camera.factory import (
     ROSConfig,
     IMX219Config,
+    C920Config
 )
 from nectar.ai import DetectionResult
 
@@ -36,6 +37,8 @@ from nectar.control import (
 from nectar.ai import Detector
 
 _JPEG_QUALITY: Final = 80
+
+# TODO: fazer o cálculo de quanto cada estado gastou de bateria, é manerinho
 
 class Initialize(State):
     """
@@ -98,7 +101,6 @@ class Initialize(State):
             State outcome: `SUCCEED` if every component was initialized
             correctly, or `CANCEL` if any exception was raised.
         """
-        
         try:
             # Carrega os dois modelos em paralelo para economizar tempo no boot
             config = self.config
@@ -118,12 +120,11 @@ class Initialize(State):
 
                 blackboard.set("config", self.config)
                 blackboard.set("drone", self._make_drone())
-                
+
                 blackboard.set("active_detector", "none")
                 # Injeta o callback unificado na câmera
                 blackboard.set("camera", self._make_camera(self._vision_callback))
                 blackboard.set("battery", VoltageMonitor())
-
                 # Salva os modelos no blackboard caso outros states precisem
                 blackboard.set("base_detector", self.base_detector)
                 blackboard.set("pkg_detector", self.pkg_detector)
@@ -138,7 +139,6 @@ class Initialize(State):
                 blackboard.set("precision_rtl_pidy", pidy)
                 blackboard.set("precision_rtl_pidw", pidw)
 
-                
             return SUCCEED
 
         except Exception:
@@ -176,7 +176,7 @@ class Initialize(State):
                     pose_source=PoseSource.VISION,
                     connection_string=self.config.connection_string,
                     expect_lidar=self.config.expect_lidar,
-                    start_driver=False,
+                    start_driver=False
                 )
             case _:
                 raise ValueError(f"Drone type {self.config.drone_type} not available")
@@ -185,6 +185,7 @@ class Initialize(State):
 
         if not isinstance(drone, VehicleDrone):
             raise TypeError(f"Expected VehicleDrone for drone_type={self.config.drone_type!r}")
+
         return drone
 
     def _make_camera(self, callback) -> ImageHandler:
@@ -211,6 +212,7 @@ class Initialize(State):
                     height=self.config.camera_height,
                 ),
             )
+
         return ImageHandler(self.config.image_source)
 
     @staticmethod
@@ -246,6 +248,7 @@ class Initialize(State):
         detector = Detector(model_source=source, confidence_threshold=conf)
         detector.load()
         YASMIN_LOG_INFO(f'Detector({label}) loaded successfully!')
+
         return detector
 
     def _start_debug_handler(self) -> None:

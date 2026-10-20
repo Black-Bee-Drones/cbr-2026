@@ -10,6 +10,18 @@ from yasmin_ros.basic_outcomes import SUCCEED, CANCEL, TIMEOUT
 
 from pkg_delivery.config import Config
 
+# TODO: [BUG] drone_center_y dobra o centro da imagem no calculo
+# TODO: alterar a divisão de detected para len(package_detections) na hora de calcular a posição média do pacote
+# TODO: descontar altura da salinha no calculo de posição
+# TODO: no calculo usar a POSE real referenciada pelo TAKEOFF (vslam), ajustando também o yaw
+# TODO: verificar sinais dos eixos (x_world = roof_x + (center_y_img - cy) * m e y_world = roof_y - ...)
+# TODO: considerar usar mediana em vez de média pra salvar os pacotes
+# TODO: Redefinir o callback da câmera em finally
+# TODO: len(bases) = 3 fixo é hardcode, mover para config e usar argsparse pela showdebolice
+# TODO: ver se da pra remover o Union[detectionresult, any]
+# TODO: Rever outcomes
+# TODO: target_package isolado não escala para 3 pacotes. O índice mais próximo de (0, 0) serve para o primeiro, mas depois você precisa de uma fila ordenada e de um registro de quais bases já foram usadas, para não voltar a uma base já ocupada (que não pontua).
+# TODO: info logs
 
 class MapPackages(State):
     """
@@ -35,9 +47,6 @@ class MapPackages(State):
     """
 
     def __init__(self) -> None:
-        """
-        Initialize the `MapPackages` state and register possible outcomes.
-        """
         super().__init__(outcomes=[SUCCEED, CANCEL, TIMEOUT])
 
     def execute(self, blackboard: Blackboard) -> str:
@@ -110,8 +119,10 @@ class MapPackages(State):
 
             camera.image_processing_callback = lambda frame: base_detector.detect(frame, config.base_yolo_conf)
 
-            while not timeout:
-                detection: Union[DetectionResult, Any] = camera.take_photo()
+            while True:
+                # wait_for_new grants no duplicated frames
+                # take_photo has its own timeout routine
+                detection: Union[DetectionResult, Any] = camera.take_photo(wait_for_new=True)
                 if len(detection) == 3:
                     detected += 1
                     detections_result.append(sorted(detection.detections, key=lambda detection: detection.center[0]))
@@ -120,10 +131,7 @@ class MapPackages(State):
                     break
 
                 if time() - start_time >= config.map_packages_detection_timeout:
-                    timeout = True
-
-            if timeout:
-                return TIMEOUT
+                    return TIMEOUT
 
             meters_per_pixel_x = (
                 2 * config.takeoff_height * tan(radians(config.camera_fov_h / 2))

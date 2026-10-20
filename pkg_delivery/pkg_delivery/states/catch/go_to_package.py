@@ -6,6 +6,8 @@ from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
 
 from pkg_delivery.config import Config
 
+# TODO: dar uma descidinha pra detecção do pacote ficar melhor
+
 class GoToPackage(State):
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, CANCEL])

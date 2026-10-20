@@ -11,6 +11,10 @@ from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
 from pkg_delivery.config import Config
 
+# TODO: filtrar por pacote mais próximo do centro da imagem
+# TODO: rotina de timeout no align, além de uma verificação de multiplos frames perdidos consecutivos
+# TODO: adicionar return NOT_FOUND para sem detectção
+# TODO: remover 
 
 class DetectPackage(State):
     """Detect one package and pass the measurement to Align."""

@@ -4,6 +4,8 @@ from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
 
 from pkg_delivery.config import Config
 
+# TODO: Alterar outcomes, mapear falha pra NormalRTL
+# considerar parâmetros separados cruise_height e search_height
 
 class GoToRoof(State):
     """
@@ -35,15 +37,13 @@ class GoToRoof(State):
         Detailed Logic
         --------------
         1. Retrieve `drone` and `config` instances from the blackboard.
-        2. Zero out velocity commands across all axes via `drone.move_velocity()` to 
-           ensure a clean baseline state before commencing position navigation.
-        3. Log the target phase-4 roof coordinates `(config.roof_x, config.roof_y)`.
-        4. Command the drone to move to `(x=config.roof_x, y=config.roof_y, z=config.takeoff_height)` 
+        2. Log the target phase-4 roof coordinates `(config.roof_x, config.roof_y)`.
+        3. Command the drone to move to `(x=config.roof_x, y=config.roof_y, z=config.takeoff_height)` 
            using `MoveReference.TAKEOFF`.
-        5. If navigation completes successfully (`success == True`):
+        4. If navigation completes successfully (`success == True`):
            a. Log successful navigation to the phase-4 roof.
            b. Return outcome `SUCCEED`.
-        6. If navigation fails (`success == False`):
+        5. If navigation fails (`success == False`):
            a. Log navigation failure.
            b. Return outcome `CANCEL`.
 
@@ -68,9 +68,6 @@ class GoToRoof(State):
         drone: VehicleDrone = blackboard.get("drone")
         config: Config = blackboard.get("config")
 
-        drone.move_velocity()
-
-        YASMIN_LOG_INFO(f"Traveling to phase-4 roof at ({config.roof_x}x, {config.roof_y}y)")
         success = drone.move_to(
             x=config.roof_x,
             y=config.roof_y,

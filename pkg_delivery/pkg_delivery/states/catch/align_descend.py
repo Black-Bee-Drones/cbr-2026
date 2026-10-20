@@ -21,7 +21,7 @@ class Align(State):
         self._target_package = None
         self._start_time = None
         self._aligned_frames = 0
-        self._pids = None
+        self._pids: list[PIDController] = []
 
     @staticmethod
     def _height(drone: VehicleDrone) -> float:
@@ -91,7 +91,7 @@ class Align(State):
                 self._reset()
                 self._target_package = target_index
                 self._start_time = monotonic()
-                self._pids = (
+                self._pids = [
                     PIDController(
                         kp=config.controller_pkg_p_xy,
                         ki=config.controller_pkg_i_xy,
@@ -113,7 +113,7 @@ class Align(State):
                         output_limits=(-0.4, 0.4),
                         setpoint=0.0,
                     ),
-                )
+                ]
 
             if monotonic() - self._start_time >= config.pkg_centering_timeout:
                 YASMIN_LOG_ERROR("Timeout na centralização do pacote.")
