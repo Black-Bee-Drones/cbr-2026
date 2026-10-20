@@ -70,7 +70,6 @@ class Align(State):
             drone.move_velocity()
 
     def execute(self, blackboard: Blackboard) -> str:
-        drone = None
         try:
             drone: VehicleDrone = blackboard.get("drone")
             config: Config = blackboard.get("config")

@@ -1,8 +1,8 @@
 from math import isfinite
 from traceback import format_exc
+from typing import Union
 
-from nectar.control import AltitudeSource, MoveReference
-from nectar.control.ardupilot.drone import ArduPilotDrone
+from nectar.control import AltitudeSource, MoveReference, MavlinkDrone, MavrosDrone
 from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
 from yasmin_ros.basic_outcomes import ABORT, RETRY, SUCCEED
 
@@ -17,7 +17,7 @@ class PrecisionDrop(State):
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
-            drone: ArduPilotDrone = blackboard.get("drone")
+            drone: Union[MavlinkDrone, MavrosDrone] = blackboard.get("drone")
             config: Config = blackboard.get("config")
             drone.move_velocity(
                 vx=0.0, vy=0.0, vz=0.0, vyaw=0.0,
@@ -51,3 +51,4 @@ class PrecisionDrop(State):
         except Exception:
             YASMIN_LOG_ERROR(f"Erro na entrega do pacote: {format_exc()}")
             return ABORT
+

@@ -28,8 +28,15 @@ class Config():
     # camera_down_image_center_y: float = 320.0
 
     image_source: str = "C920"
+
     camera_width: int = 640
+    camera_width_center: int = camera_width // 2
+    camera_width_offset: int = 0
+
     camera_height: int = 480
+    camera_height_center: int = camera_height // 2
+    camera_height_offset: int = 0
+
     camera_fov_h: float = 70.42
     camera_fov_v: float = 43.30
 

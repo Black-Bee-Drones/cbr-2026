@@ -207,9 +207,8 @@ class Initialize(State):
                 image_processing_callback=callback,
                 config=IMX219Config(
                     sensor_id=0,
-                    width=self.config.camera_down_width,
-                    height=self.config.camera_down_height,
-                    flip=self.config.camera_flip,
+                    width=self.config.camera_width,
+                    height=self.config.camera_height,
                 ),
             )
         return ImageHandler(self.config.image_source)
@@ -356,7 +355,7 @@ class Initialize(State):
             q.put_nowait((path, image.copy()))
         except queue.Full:
             pass
-    
+
     @staticmethod
     def _load_native_yolo(label: str, source: str) -> YOLO:
         """
@@ -365,7 +364,7 @@ class Initialize(State):
         YASMIN_LOG_INFO(f'Loading Native YOLO OBB({label})...')
         if source and pathlib.Path(source).is_absolute() and not pathlib.Path(source).is_file():
             raise FileNotFoundError(f'{label} model does not exist at {source}.')
-        
+
         model = YOLO(source)
         # Warmup do modelo com um frame vazio para compilar o TensorRT/CUDA e evitar lag no 1º frame
         model(np.zeros((640, 640, 3), dtype=np.uint8), verbose=False)
@@ -379,7 +378,7 @@ class Initialize(State):
         """
 
         active_model = self.blackboard.get("active_detector") if self.blackboard else "none"
-        
+
         vision_data = {
             "base_result": None,
             "pkg_result": None,
@@ -389,7 +388,7 @@ class Initialize(State):
         if active_model == "base":
             vision_data["base_result"] = self.base_detector.detect(frame)
             self._save_jpg('base', 'raw', frame)
-            
+
         elif active_model == "pkg":
             # Usado na Fase 2 (DetectPackage e PrecisionCatch)
             pkg_raw = self.pkg_detector(frame, conf=self.config.pkg_yolo_conf, verbose=False)
@@ -397,7 +396,6 @@ class Initialize(State):
             self._save_jpg('pkg', 'raw', frame)
 
         return vision_data
-
 
     def _build_pid(self, state:Literal["p_rtl"]) -> list[PIDController]:
         pids:list[PIDController] = []

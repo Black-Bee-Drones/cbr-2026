@@ -1,7 +1,7 @@
 from math import radians, tan
 from time import time
 from traceback import format_exc
-from typing import Any, Union
+from typing import Any, Union, Final
 
 from pkg_delivery.config import Config
 
@@ -9,7 +9,10 @@ from nectar.ai import DetectionResult, Detector
 from nectar.control import VehicleDrone
 from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, State, Blackboard
-from yasmin_ros.basic_outcomes import CANCEL, TIMEOUT, GO_TO, ALIGN
+from yasmin_ros.basic_outcomes import CANCEL, TIMEOUT
+
+GO_TO: Final = "go_to"
+ALIGN: Final = "align"
 
 class DetectDeliveryBase(State):
     def __init__(self) -> None:
@@ -29,7 +32,7 @@ class DetectDeliveryBase(State):
                 2 * config.takeoff_height * tan(radians(config.camera_fov_v / 2))
                 / config.camera_height
             )
-            drone_center_y = config.image_center_y + config.image_offset_y
+            drone_center_y = config.camera_height_center + config.camera_height_offset
 
             start_time = time()
             timeout = False
@@ -44,7 +47,7 @@ class DetectDeliveryBase(State):
                     closest_base = min(
                         detection.detections,
                         key=lambda base: (
-                            ((base.center[0] - config.image_center_x) * meters_per_pixel_x) ** 2
+                            ((base.center[0] - config.camera_width_center) * meters_per_pixel_x) ** 2
                             + ((base.center[1] - drone_center_y) * meters_per_pixel_y) ** 2
                         ),
                     )
@@ -63,8 +66,8 @@ class DetectDeliveryBase(State):
             center_x = sum(base.center[0] for base in detections_result) / detected
             center_y = sum(base.center[1] for base in detections_result) / detected
             blackboard.set("delivery_base_center", (center_x, center_y))
-            
-            if(abs(center_x - config.image_center_x) <= config.delivery_base_align_threshold_x
+
+            if(abs(center_x - config.camera_width_center) <= config.delivery_base_align_threshold_x
                and abs(center_y - drone_center_y) <= config.delivery_base_align_threshold_y):
                 return GO_TO
             else:
@@ -73,3 +76,4 @@ class DetectDeliveryBase(State):
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
             return CANCEL
+

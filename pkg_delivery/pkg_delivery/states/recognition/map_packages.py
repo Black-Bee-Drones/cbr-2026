@@ -135,7 +135,7 @@ class MapPackages(State):
                 / config.camera_height
             )
 
-            drone_center_y = config.image_center_y + config.image_offset_y
+            drone_center_y = config.camera_height_center + config.camera_height_center
 
             mapped_packages = []
             for package_detections in zip(*detections_result):
@@ -143,7 +143,7 @@ class MapPackages(State):
                 center_y = sum(det.center[1] for det in package_detections) / detected
                 mapped_packages.append([
                     config.roof_x + (drone_center_y - center_y) * meters_per_pixel_y,
-                    config.roof_y - (center_x - config.image_center_x) * meters_per_pixel_x,
+                    config.roof_y - (center_x - config.camera_width_center) * meters_per_pixel_x,
                 ])
 
             blackboard.set("mapped_packages", mapped_packages)
