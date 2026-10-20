@@ -1,10 +1,10 @@
-from catch import Align, DetectPackage, GoToPackage, PrecisionCatch
+from .catch import Align, DetectPackage, GoToPackage, PrecisionCatch
 
-from core import Initialize, NormalRTL, PrecisionRTL, Takeoff
+from .core import Initialize, NormalRTL, PrecisionRTL, Takeoff
 
-from delivery import DetectDeliveryBase, GoToDelivery, PrecisionDrop
+from .delivery import DetectDeliveryBase, GoToDelivery, PrecisionDrop
 
-from recognition import GoToRoof, MapPackages 
+from .recognition import GoToRoof, MapPackages, MapBases
 
 __all__ = [
     "Align",
@@ -19,6 +19,7 @@ __all__ = [
     "GoToDelivery",
     "PrecisionDrop",
     "GoToRoof",
-    "MapPackages"
+    "MapPackages",
+    "MapBases",
 ]
 

@@ -1,2 +1,2 @@
-from voltage_monitor import VoltageMonitor
+from .voltage_monitor import VoltageMonitor
 
