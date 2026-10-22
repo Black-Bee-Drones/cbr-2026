@@ -70,12 +70,14 @@ class HumanGuided(State):
                     case [1, 1, 1, 1, 0, 0, 1, 1, 1, 1]:  # Landed gesture
                         self.frames_landed  +=1
                         if self.frames_landed >= MAX_FRAMES_LANDED:
-                            
                             self.lands += 1
                             self.frames_landed = 0
-                            drone.move_to(x=0, y=0, z=100, reference=MoveReference.BODY) #sobe um pouco antes de ir para return     
+                            drone.move_to(x=0, y=0, z=100, reference=MoveReference.BODY) #sobe para demonstrar que contabilizou
+                            drone.delay(2)  
                                                
                         if self.lands >= LANDS:
+                            drone.move_to(x=0, y=0, z=100, reference=MoveReference.BODY) #sobe um pouco antes de ir para return     
+                            drone.delay(2)
                             return SUCCEED
                             
                     case [0, 0, 0, 0, 1, 1, 0, 0, 0, 0]:  # Land
@@ -98,6 +100,7 @@ class HumanGuided(State):
                         drone.move_velocity(0.20, 0, 0)
 
                     case _:
+                        drone.move_velocity(0, 0, 0) #fica parado caso perca detecção
                         continue
                       
         except Exception as e:

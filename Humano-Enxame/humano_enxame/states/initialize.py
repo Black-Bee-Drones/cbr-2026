@@ -8,8 +8,9 @@ from yasmin_ros.yasmin_node import YasminNode
 from nectar.control import (
     DroneFactory,
     MavrosConfig,
-    PoseSource, #NOTE mudar para vision sourcee
+    PoseSource
 )
+
 from nectar.vision import ImageHandler, OpenCVConfig
 
 
@@ -17,6 +18,8 @@ from ..constants import (
     IMAGE_WIDTH,
     IMAGE_HEIGHT
 )
+
+#NOTE talvez criar função de monitorar bateria
 
 class Initialize(State):
     def __init__(self):
@@ -31,7 +34,7 @@ class Initialize(State):
             yasmin.YASMIN_LOG_INFO("Initializing Drone...")
 
             config = (
-                MavrosConfig(pose_source=PoseSource.GPS ) #NOTE tem que ver como vai ser para indoor, PoseSOURCE != gps
+                MavrosConfig(pose_source=PoseSource.VISION ) #NOTE vision pois é indoor
             )
             drone = DroneFactory.create("mavros", config)
             blackboard["drone"] = drone
