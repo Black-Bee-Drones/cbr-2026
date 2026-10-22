@@ -165,9 +165,13 @@ class NavigateToWaypoint(State):
             blackboard["current_target_waypoint"] = target
 
         try:
+            yasmin.YASMIN_LOG_INFO(
+                f"Navigate: reaching wp[{target['index']:02}] "
+                f"at (x={target['x']:.2f}, y={target['y']:.2f})"
+            )
             ok: bool = drone.move_to(
-                x=target["y"],
-                y=target["x"],
+                x=target["x"],
+                y=target["y"],
                 z=cfg.search_alt,
                 reference=MoveReference.TAKEOFF,
                 altitude_source=AltitudeSource.VISION,
@@ -179,8 +183,8 @@ class NavigateToWaypoint(State):
 
             if not ok:
                 yasmin.YASMIN_LOG_ERROR(
-                    f"Navigate: failed to reach waypoint {target['index']} "
-                    f"at ({target['x']:.2f}, {target['y']:.2f})"
+                    f"Navigate: failed to reach wp[{target['index']:02}] "
+                    f"at (x={target['x']:.2f}, y={target['y']:.2f})"
                 )
                 return ABORT
 
@@ -218,7 +222,7 @@ class CaptureAndDetect(State):
         takeoff_xyz: XYZ = blackboard["takeoff_xyz"]
         takeoff_yaw: float = blackboard["takeoff_yaw"]
         visited: List[VisitedBase] = blackboard["visited_bases"]
-
+        
         try:
             handler.open()
             detections, frame, det_result = _confirm_detections(
@@ -228,9 +232,14 @@ class CaptureAndDetect(State):
             if detections is None:
                 return SUCCEED
 
-            #TODO: se der errado 5 vezes a altitude, fazer cair no abort
             drone_x, drone_y = drone_xy_takeoff(drone, takeoff_xyz, takeoff_yaw)
             altitude: Optional[float] = drone.get_altitude(AltitudeSource.LIDAR)
+            
+            if altitude is None:
+                yasmin.YASMIN_LOG_ERROR(
+                    "LIDAR: Could not get altitude, using .cfg"
+                )
+                altitude = cfg.search_alt
 
             moving_forward: bool = (waypoint["column"]%2)   # Coluna do waypoint anterior
             ordered = sorted(

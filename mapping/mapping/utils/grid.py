@@ -10,6 +10,11 @@ class Grid:
     The class initializes a rectangular search area and automatically calculates
     a zigzag (lawnmower pattern) route. The waypoint generation occurs upon
     instantiation.
+
+    Note:
+        Coordinate System Orientation:
+        * X-axis: Forward (+) / Backward (-)
+        * Y-axis: Left (+) / Right (-)
     """
     def __init__(
         self,
@@ -53,8 +58,8 @@ class Grid:
             else:
                 row = (grid_row-1) - (wp%grid_row)
 
-            x_wp = self.start_offset[0] + self.grid_spacing*col
-            y_wp = self.start_offset[1] - self.grid_spacing*row
+            x_wp = self.start_offset[1] - self.grid_spacing*row
+            y_wp = self.start_offset[0] + self.grid_spacing*col
 
             waypoints.append({
                 "x": x_wp,
@@ -99,7 +104,7 @@ def test():
     grid = Grid(start_offset=cfg.grid_start_offset)
     grid.generate()
     for wp in grid._waypoints:
-        print(f"[{wp['index']}] x= {wp['x']}; y={wp['y']}")
+        print(f"[{wp['index']:02}] x={wp['x']:.2f}; y={wp['y']:.2f}")
 
 if __name__ == "__main__":
     test()

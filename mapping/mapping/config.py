@@ -11,7 +11,13 @@ class Config:
     search_area_width: float = 5.0
     search_area_height: float = 5.0
     grid_spacing: float = 1.25
-    grid_start_offset: Tuple[float, float] = (0.5, -0.75)
+    grid_start_offset: Tuple[float, float] = (-0.75, 0.5)
+
+    controler_p_xy = 0.221
+    controler_i_xy = 0.048
+    controler_d_xy = 0.029
+    controler_output_limits_xy = (-0.44, 0.44)
+    controler_integral_limits = (-0.10, 0.10)
 
     search_alt: float = 2.4
     center_alt: float = 1.4
@@ -33,8 +39,8 @@ class Config:
     detect_warmup_frames: int = 1
     detect_confirm_frames: int = 2
     detect_confirm_timeout: float = 5.0
-    
-    saved_frames_dir = "~/ros2_ws/mapping"
+
+    saved_frames_dir = "/home/jetson/ros2_ws/mapping_frames"
 
     centering_vel_min: float = 0.06
     centering_vel_max: float = 0.21
@@ -77,7 +83,7 @@ class Config:
     camera_fov_v: float = 43.3
     image_center_x: float = 320.0
     image_center_y: float = 240.0
-    image_offset_y: float = 0.08 #NOTE: Update later
+    image_offset_x: float = 0.08 #NOTE: Update later
 
 
 @dataclass(frozen=True)

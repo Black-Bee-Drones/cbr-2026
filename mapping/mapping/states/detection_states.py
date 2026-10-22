@@ -1,8 +1,5 @@
 from typing import List, Tuple
-import queue
-import threading
 import time
-from pathlib import Path
 import math
 
 import cv2
@@ -18,6 +15,7 @@ from nectar.vision import ImageHandler
 
 from mapping.config import Config
 from mapping.custom_types import VisitedBase, XY, XYZ
+from mapping import FrameSaver
 
 def pixel_to_takeoff_frame(altitude: float, drone_pose: Tuple, yaw, config: Config):
     #Function to get the relative position from takeoff
@@ -30,8 +28,8 @@ def pixel_to_takeoff_frame(altitude: float, drone_pose: Tuple, yaw, config: Conf
     width = config.camera_width
     height = config.camera_height
 
-    hfov = config.camera_fov_h
-    vfov = config.camera_fov_v
+    hfov = math.radians(config.camera_fov_h)   # graus -> radianos
+    vfov = math.radians(config.camera_fov_v)
 
     du_px = u - (width / 2.0)
     dv_px = (height / 2.0) - v
@@ -46,11 +44,7 @@ def pixel_to_takeoff_frame(altitude: float, drone_pose: Tuple, yaw, config: Conf
 def ppm(altitude: float, fov_deg: float, width: float):
     #PIXEL PER METER CALCULATION
     half_fov_rad = math.radians(fov_deg/2.0)
-    return width / (2.0 * altitude * math.tan(half_fov_rad))
-
-def emit_data(blackboard: Blackboard):
-    pass
-
+    return width / (2.0 * max(altitude, 0.1) * math.tan(half_fov_rad))
 
 def draw_telemetry_overlay(img: np.ndarray, t: dict, out_limit: float = 0.44,
                            arrow_px: int = 80) -> np.ndarray:
@@ -122,14 +116,16 @@ def draw_telemetry_overlay(img: np.ndarray, t: dict, out_limit: float = 0.44,
     return out
 
 class CenterOnDetection(State):
-    def __init__(self) -> None:
+    def __init__(self, blackboard: Blackboard) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
 
-        controler_p_xy = 0.221
-        controler_i_xy = 0.048
-        controler_d_xy = 0.029
-        controler_output_limits_xy = (-0.44, 0.44)
-        controler_integral_limits = (-0.10, 0.10)
+        cfg: Config = blackboard["config"]
+
+        controler_p_xy = cfg.controler_p_xy
+        controler_i_xy = cfg.controler_i_xy
+        controler_d_xy = cfg.controler_d_xy
+        controler_output_limits_xy = cfg.controler_output_limits_xy
+        controler_integral_limits = cfg.controler_integral_limits
 
         self.pid_x = PIDController(
             kp=controler_p_xy,
@@ -147,14 +143,7 @@ class CenterOnDetection(State):
             integral_limits=controler_integral_limits,
         )
 
-        # save detections
-        self._debug_root = None
-        self._save_q = queue.Queue(maxsize=30)
-        self._save_dirs = set()
-        self._save_count = 0
-        self._save_every_n = 3
-        self._stop_evt = threading.Event()
-        self._writer = None
+        self._saver: FrameSaver | None = None
 
     def execute(self, blackboard: Blackboard) -> str:
         required = ("drone", "detector", "image_handler", "config")
@@ -175,8 +164,13 @@ class CenterOnDetection(State):
         detection = blackboard["current_detection"] #NOTE: Be sure about this one being right with the other states
 
         try:
+            self.pid_x.reset()
+            self.pid_y.reset()
+
             handler.open()
-            self._start_saver(cfg.saved_frames_dir)
+            if cfg.save_debug_frames:
+                self._saver = FrameSaver(cfg.saved_frames_dir)
+                self._saver.start()
             warmup = cfg.detect_warmup_frames
             for i in range(warmup): #Takes the warmup frames
                 frame = handler.take_photo()
@@ -187,6 +181,9 @@ class CenterOnDetection(State):
 
             if not self._phase1(blackboard, drone, detector, handler, cfg):
                 return ABORT
+
+            self.pid_x.reset()
+            self.pid_y.reset()
 
             if not self._phase2(blackboard, drone, detector, handler, cfg):
                 return ABORT
@@ -201,7 +198,9 @@ class CenterOnDetection(State):
                 pass
             return ABORT
         finally:
-            self._stop_saver()
+            if self._saver is not None:
+                self._saver.stop()
+                self._saver = None
             try:
                 handler.close()
             except Exception:
@@ -241,15 +240,13 @@ class CenterOnDetection(State):
             frame = handler.take_photo()
             result = detector.detect(frame)
 
-            #TODO: rodar função para guardar os frames anotados
-
             h, w = cfg.camera_height, cfg.camera_width
             target_x, target_y = self._pick(drone, detector, handler, cfg, result)
 
             erro_x_pixel = target_x - w/2
             erro_y_pixel = target_y - h/2
 
-            erro_x = erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
+            erro_x = erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
 
             output_x = self.pid_x.update(erro_x)
@@ -288,8 +285,7 @@ class CenterOnDetection(State):
                 handler: ImageHandler, cfg: Config) -> bool:
         yasmin.YASMIN_LOG_INFO(
             f"Center Phase 2"
-            f"Threshold: {cfg.center_threshold_px} ->"
-            f"{cfg.center_phase2_threshold_px} near ground"
+            f"Threshold: {cfg.center_threshold} ->"
         )
 
         start = time.time()
@@ -299,15 +295,13 @@ class CenterOnDetection(State):
             frame = handler.take_photo()
             result = detector.detect(frame)
 
-            #TODO: rodar função para salvar os frames anotados
-
             h, w = cfg.camera_height, cfg.camera_width
             target_x, target_y = self._pick(drone, detector, handler, cfg, result)
 
             erro_x_pixel = target_x - w/2
             erro_y_pixel = target_y - h/2
 
-            erro_x = erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
+            erro_x = erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
             erro_z = drone.get_altitude() - cfg.landing_altitude
 
@@ -342,54 +336,34 @@ class CenterOnDetection(State):
                 yasmin.YASMIN_LOG_INFO("Phase 2 Successfull!")
                 return True
 
-    def _start_saver(self, root: str) -> None:
-        self._debug_root = Path(root)
-        self._stop_evt.clear()
-        self._writer = threading.Thread(target=self._writer_loop, daemon=True)
-        self._writer.start()
-
-    def _stop_saver(self) -> None:
-        self._stop_evt.set()
-        if self._writer is not None:
-            self._writer.join(timeout=2.0)  # flushes pending frames
-            self._writer = None
-
-    def _writer_loop(self) -> None:
-        while not (self._stop_evt.is_set() and self._save_q.empty()):
-            try:
-                path, img = self._save_q.get(timeout=0.2)
-            except queue.Empty:
-                continue
-            try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                cv2.imwrite(str(path), img, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            except Exception as e:
-                yasmin.YASMIN_LOG_WARN(f"Center: failed to save image: {e}")
-
-    def _save_jpg(self, folder: str, stem: str, image: np.ndarray) -> None:
-        if image is None or self._debug_root is None:
-            return
-        path = self._debug_root / folder / f"{stem}-{time.time():.3f}.jpg"
-        try:
-            self._save_q.put_nowait((path, image.copy()))
-        except queue.Full:
-            pass  # drop the frame, never block the control loop
+        drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+        return False
 
     def _save_detection(self, frame: np.ndarray, result: DetectionResult,
                         detector: Detector, telemetry: dict) -> None:
-        self._save_count += 1
-        if self._save_count % self._save_every_n:
+        if self._saver is None or not self._saver.due():
             return
-        self._save_jpg("base_raw", "raw", frame)
+        self._saver.save("base_raw", "raw", frame)
         telemetry["found"] = len(list(result.filter_by_class("base"))) > 0
         annotated = draw_telemetry_overlay(
             detector.draw_detections(frame, result), telemetry)
-        self._save_jpg("base_annotated", "annotated", annotated)
+        self._saver.save("base_annotated", "annotated", annotated)
 
 
 class LandAndWait(State):
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
+
+    def _save_position(self, bases: list[VisitedBase]) -> list[dict[str, float]]:
+        waypoints = []
+        for base in bases:
+            waypoints.append({
+                "x": base["x"],
+                "y": base["y"],
+                "z": base["z"]
+            })
+
+        return waypoints
 
     def execute(self, blackboard: Blackboard) -> str:
         if "drone" not in blackboard or blackboard["drone"] is None or "config" not in blackboard:
@@ -416,13 +390,14 @@ class LandAndWait(State):
             landing: VisitedBase = {
                 "x": x,
                 "y": y,
-                "z": float(drone.get_altitude()), #NOTE: Be sure about the source of altitude
-                "timestamp": time.time(),
+                "z": drone.get_altitude(),
+                "timestamp": time.time()
             }
-
-            visited: List[VisitedBase] = blackboard["visited_bases"]
+            visited = blackboard["visited_bases"]
             visited.append(landing)
+
             blackboard["visited_bases"] = visited
+            blackboard["base_positions"] = self._save_position(visited)
 
             max_bases: int = blackboard["max_bases_to_visit"]
             yasmin.YASMIN_LOG_INFO(

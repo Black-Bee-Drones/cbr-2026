@@ -111,7 +111,7 @@ class Initialize(State):
             blackboard["image_handler"] = _make_camera(cfg)
 
             detector = Detector(
-                model_source=cfg.model_source,
+                model_source=cfg.model_source, #NOTE: attention here
                 confidence_threshold=cfg.yolo_conf,
             )
             detector.load()
