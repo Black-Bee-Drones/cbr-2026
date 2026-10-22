@@ -20,12 +20,15 @@ class GoToPackage(State):
             drone.move_velocity()
 
             current_package = blackboard.get("target_package")
-            pkg_x, pkg_y = blackboard.get("mapped_packages")[current_package]
+            pkg_x, pkg_y, _ = blackboard.get("mapped_packages")[current_package]
 
             YASMIN_LOG_INFO(f"Navigating to ({pkg_x}x, {pkg_y}y), package index: {current_package}")
+            if not drone.move_to(z=config.takeoff_height, reference=MoveReference.TAKEOFF):
+                return CANCEL
             success = drone.move_to(
                 x=pkg_x,
                 y=pkg_y,
+                z=config.takeoff_height,
                 reference=MoveReference.TAKEOFF
             )
 
