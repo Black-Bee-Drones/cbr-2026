@@ -21,6 +21,8 @@ class Takeoff(State):
             success = drone.takeoff(takeoff_height, max_retries=5)
 
             if success:
+                # Use the same origin and heading as MoveReference.TAKEOFF.
+                blackboard.set("takeoff_pose", getattr(drone, "_takeoff_local", None) or drone.local_pose)
                 YASMIN_LOG_INFO("Successful takoff")
                 return SUCCEED
             else:
