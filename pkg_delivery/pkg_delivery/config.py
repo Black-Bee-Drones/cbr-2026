@@ -1,8 +1,6 @@
 from dataclasses import dataclass
+from math import isfinite
 from typing import Literal
-from math import radians
-
-from pkg_delivery.states.recognition import map_packages
 
 @dataclass
 class Config():
@@ -39,16 +37,20 @@ class Config():
 
     camera_fov_h: float = 70.42
     camera_fov_v: float = 43.30
+    camera_offset_x: float = 0.0  # meters forward of the drone center
+    camera_offset_y: float = 0.0  # meters left of the drone center
 
     # --- Detector
     yolo_imgsz: int = 640
     # Landing bases
     base_model_source: str = "yolo26n.pt"
     base_yolo_conf: float = 0.65
+    base_class_name: str = "delivery_base"
     # Package
     # returns a angle (radians) in [-π/4, 3π/4)
     pkg_model_source: str = "yolo26n-obb.pt"
     pkg_yolo_conf: float = 0.65
+    package_class_name: str = "package"
 
     # --- PID
     pid_kp: float = 0.0
@@ -58,7 +60,7 @@ class Config():
     # --- Core
     takeoff_height: float = 3.0
     rtl_height: float = 3.0
-    max_altitude: float = 5.0 # TODO: rever, n sei se é isso memo
+    max_altitude: float = 5.0 # TODO: verify the maximum altitude limit.
 
     precision_rtl_output_vz: float = -0.2
     precision_rtl_lost_tolerance: int = 5
@@ -68,18 +70,26 @@ class Config():
     roof_y: float = 0.0
 
     map_packages_min_dets_to_confirm: int = 3
-
-    # --- Delivery Coordinates
-    # TODO: argsparse to dynamicaly set delivery_coords trough CLI
-    delivery_coords: list[tuple[float, float]] = [
-        (0.0, 0.0), # First base
-        (0.0, 0.0), # Second base
-        (0.0, 0.0)  # Third base
-    ]
+    arena_base_count: int = 3
+    map_bases_min_dets_to_confirm: int = 3
+    map_bases_detection_timeout: float = 3.0
+    # Z comum da superfície detectada dos pacotes, em metros do takeoff.
+    # Todos ficam lado a lado, na mesma altura de 1,5 m.
+    # None: estima Z pela altitude do drone menos o lidar; o lidar deve medir
+    # uma superfície na mesma altura dos alvos visíveis.
+    map_package_surface_height_m: float | None = 1.5
+    # Dimensões reais da área detectada das bases de entrega (metros).
+    # Bases de 1 m × 1 m. Largura/comprimento seguem os lados da OBB;
+    # sem OBB, devem corresponder aos eixos horizontal/vertical da imagem.
+    delivery_base_width_m: float = 1.0
+    delivery_base_length_m: float = 1.0
+    map_match_distance_m: float = 0.35  # maximum 3D (x, y, z) deviation per target
+    map_takeoff_distance_tolerance_m: float = 0.25  # maximum radial variation
+    map_match_ambiguity_m: float = 0.05  # minimum assignment cost difference
 
     # --- Timeouts (seconds)
     precision_rtl_timeout: float = 300.0
-    map_packages_detection_timeout: float = 1.0
+    map_packages_detection_timeout: float = 3.0
     pkg_centering_timeout: float = 30.0
     pkg_descend_timeout: float = 10.0
 
@@ -148,3 +158,31 @@ class Config():
     precision_rtl_pidw_integral_limits: tuple[float, float] = (-1.0, 1.0)
     precision_rtl_pidw_output_deadband: float = 0.0
 
+    def __post_init__(self) -> None:
+        """Validate fixed camera geometry and mapping tolerances once."""
+        if not all(isfinite(size) and size > 0 for size in (
+            self.camera_width, self.camera_height,
+        )):
+            raise ValueError('Invalid camera resolution.')
+        if not all(isfinite(fov) and 0 < fov < 180 for fov in (
+            self.camera_fov_h, self.camera_fov_v,
+        )):
+            raise ValueError(
+                'Camera fields of view must be between 0 and 180 degrees.'
+            )
+        if not all(isfinite(offset) for offset in (
+            self.camera_offset_x, self.camera_offset_y,
+        )):
+            raise ValueError('Camera offsets must be finite.')
+        if (self.map_package_surface_height_m is not None
+                and not isfinite(self.map_package_surface_height_m)):
+            raise ValueError('Mapping surface height must be finite or None.')
+        for size in (self.delivery_base_width_m, self.delivery_base_length_m):
+            if size is None or not isfinite(size) or size <= 0:
+                raise ValueError('Delivery base dimensions must be positive meters.')
+        if not all(isfinite(value) and value > 0 for value in (
+            self.map_match_distance_m,
+            self.map_takeoff_distance_tolerance_m,
+            self.map_match_ambiguity_m,
+        )):
+            raise ValueError('Mapping tolerances must be finite and positive.')
