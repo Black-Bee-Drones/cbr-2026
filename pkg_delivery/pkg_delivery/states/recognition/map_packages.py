@@ -1,14 +1,14 @@
-from math import radians, tan
-from time import time
+"""Detecta, confirma e salva as posições 3D dos pacotes."""
+
+from math import hypot
+from time import monotonic
 from traceback import format_exc
-from typing import Any, Union
 
-from nectar.ai import DetectionResult, Detector
-from nectar.vision.camera.handler import ImageHandler
-from yasmin import YASMIN_LOG_ERROR, State, Blackboard
-from yasmin_ros.basic_outcomes import SUCCEED, CANCEL, TIMEOUT
+from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
 
-from pkg_delivery.config import Config
+from yasmin_ros.basic_outcomes import CANCEL, SUCCEED, TIMEOUT
+
+from .mapping_utils import MapTracker, detect_takeoff_objects
 
 # TODO: [BUG] drone_center_y dobra o centro da imagem no calculo
 # TODO: alterar a divisão de detected para len(package_detections) na hora de calcular a posição média do pacote
@@ -24,146 +24,67 @@ from pkg_delivery.config import Config
 # TODO: info logs
 
 class MapPackages(State):
-    """
-    Yasmin state for detecting, averaging, and mapping 2D world coordinates of delivery package bases.
-
-    Blackboard Pull
-    ---------------
-       Active vehicle control interface.
-    camera : ImageHandler
-        Camera handler for frame capture and callback management.
-    config : Config
-        Global mission configuration instance containing FOV, dimensions, offsets,
-        roof coordinates, and detection thresholds.
-    base_detector : Detector
-        YOLO detector model instance for package base identification.
-
-    Blackboard Push
-    ---------------
-    mapped_packages : list of list of float
-        List of transformed 2D metric world coordinates `[[x, y], ...]` for each mapped package base.
-    target_package : int
-        Index of the mapped package nearest to the takeoff origin `(0, 0)`.
-    """
+    """Salva mapped_packages em metros (x, y, z), relativos ao takeoff."""
 
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, CANCEL, TIMEOUT])
 
     def execute(self, blackboard: Blackboard) -> str:
-        """
-        Execute the package detection, filtering, and coordinate projection pipeline.
-
-        Detailed Logic
-        --------------
-        1. Retrieve `camera`, `config`, and `base_detector` instances from 
-           the blackboard.
-        2. Initialize tracking variables: start timestamp (`start_time`), timeout flag, 
-           detection counter (`detected`), and frame results buffer (`detections_result`).
-        3. Assign an image processing callback to `camera` that invokes 
-           `base_detector.detect()` using `config.base_yolo_conf`.
-        4. Enter the frame acquisition loop:
-           a. Capture a processed frame detection object via `camera.take_photo()`.
-           b. Verify if exactly 3 package bases were detected (`len(detection) == 3`).
-           c. If valid, increment `detected` and append detections sorted horizontally 
-              along the X-axis (`detection.center[0]`).
-           d. Break the loop when `detected >= config.map_packages_min_dets_to_confirm`.
-           e. Check if elapsed time (`time() - start_time`) reaches or exceeds 
-              `config.map_packages_detection_timeout`. Set `timeout = True` if exceeded.
-        5. If the loop terminates due to timeout (`timeout == True`), return `TIMEOUT`.
-        6. Compute the metric scale per pixel along the horizontal (`meters_per_pixel_x`) 
-           and vertical (`meters_per_pixel_y`) camera axes using a pinhole camera model:
-           `meters_per_pixel = (2 * height * tan(FOV / 2)) / resolution`.
-        7. Calculate the adjusted camera center Y-coordinate (`drone_center_y`) including 
-           the physical offset (`config.image_offset_y`).
-        8. Transpose and group detections per package across all valid frames (`zip(*detections_result)`):
-           a. Calculate average pixel centroids `(center_x, center_y)` across all confirmed frames.
-           b. Project pixel offsets into metric world coordinates relative to the drone's roof position 
-              `(config.roof_x, config.roof_y)` using camera rotation/axis alignment:
-              - `x_world = config.roof_x + (drone_center_y - center_y) * meters_per_pixel_y`
-              - `y_world = config.roof_y - (center_x - config.image_center_x) * meters_per_pixel_x`
-           c. Append the projected 2D coordinate `[x_world, y_world]` to `mapped_packages`.
-        9. Push `mapped_packages` and the index of the package nearest to takeoff
-           to the blackboard, then return `SUCCEED`.
-        10. If an unhandled exception occurs, log the full traceback and return `CANCEL`.
-
-        Outcomes
-        --------
-        SUCCEED : str
-            Returned when package bases are successfully detected across required frames, 
-            averaged, projected to metric world coordinates, and saved to the blackboard.
-        TIMEOUT : str
-            Returned when the processing loop exceeds `map_packages_detection_timeout` 
-            before confirming the required number of valid 3-package detections.
-        CANCEL : str
-            Returned when an unhandled exception is caught during execution.
-
-        Parameters
-        ----------
-        blackboard : Blackboard
-            Shared state machine data storage.
-
-        Returns
-        -------
-        str
-            State transition outcome (`SUCCEED`, `CANCEL`, or `TIMEOUT`).
-        """
+        """Confirma o mapa e seleciona o pacote mais próximo do takeoff."""
         try:
-            camera: ImageHandler = blackboard.get("camera")
-            config: Config = blackboard.get("config")
-            base_detector: Detector = blackboard.get("base_detector")
+            camera = blackboard.get('camera')
+            drone = blackboard.get('drone')
+            config = blackboard.get('config')
+            pkg_detector = blackboard.get('pkg_detector')
+            takeoff_pose = blackboard.get('takeoff_pose')
+            if takeoff_pose is None:
+                raise ValueError('Takeoff origin was not recorded.')
 
-            start_time = time()
-            timeout = False
-            detected = 0
-            detections_result = []
+            # 1. Cada foto retorna detecções e suas posições no takeoff.
+            def detect_packages(frame):
+                return detect_takeoff_objects(
+                    frame, pkg_detector, drone, takeoff_pose, config,
+                    class_name=config.package_class_name,
+                    confidence=config.pkg_yolo_conf, require_angle=True,
+                )
 
-            camera.image_processing_callback = lambda frame: base_detector.detect(frame, config.base_yolo_conf)
+            camera.image_processing_callback = detect_packages
+            camera.open()
 
-            while True:
-                # wait_for_new grants no duplicated frames
-                # take_photo has its own timeout routine
-                detection: Union[DetectionResult, Any] = camera.take_photo(wait_for_new=True)
-                if len(detection) == 3:
-                    detected += 1
-                    detections_result.append(sorted(detection.detections, key=lambda detection: detection.center[0]))
+            # 2. Exige que os mesmos alvos apareçam em várias fotos.
+            tracker = MapTracker(
+                config, required_count=config.arena_base_count,
+                min_confirmations=config.map_packages_min_dets_to_confirm,
+            )
+            deadline = monotonic() + config.map_packages_detection_timeout
+            while monotonic() < deadline:
+                objects = camera.take_photo()
+                if not isinstance(objects, list) or not objects:
+                    continue
 
-                if detected >= config.map_packages_min_dets_to_confirm:
+                # Posições (x, y, z), da maior para a menor confiança.
+                candidates = [position for _, position in objects]
+                tracker.update(candidates)
+                if tracker.confirmed:
                     break
 
-                if time() - start_time >= config.map_packages_detection_timeout:
-                    return TIMEOUT
+            if not tracker.confirmed:
+                return TIMEOUT
 
-            meters_per_pixel_x = (
-                2 * config.takeoff_height * tan(radians(config.camera_fov_h / 2))
-                / config.camera_width
-            )
-
-            meters_per_pixel_y = (
-                2 * config.takeoff_height * tan(radians(config.camera_fov_v / 2))
-                / config.camera_height
-            )
-
-            drone_center_y = config.camera_height_center + config.camera_height_center
-
-            mapped_packages = []
-            for package_detections in zip(*detections_result):
-                center_x = sum(det.center[0] for det in package_detections) / detected
-                center_y = sum(det.center[1] for det in package_detections) / detected
-                mapped_packages.append([
-                    config.roof_x + (drone_center_y - center_y) * meters_per_pixel_y,
-                    config.roof_y - (center_x - config.camera_width_center) * meters_per_pixel_x,
-                ])
-
-            blackboard.set("mapped_packages", mapped_packages)
-            target_package = min(
+            # 3. Publica somente o mapa confirmado.
+            mapped_packages = tracker.positions
+            blackboard.set('mapped_packages', mapped_packages)
+            # A distância ao takeoff considera os três eixos: X, Y e Z.
+            target_index = min(
                 range(len(mapped_packages)),
-                key=lambda index: mapped_packages[index][0] ** 2 + mapped_packages[index][1] ** 2,
+                key=lambda index: hypot(*mapped_packages[index]),
             )
-            blackboard.set("target_package", target_package)
-
+            blackboard.set('target_package', target_index)
+            YASMIN_LOG_INFO(
+                f'{len(mapped_packages)} packages mapped in the '
+                'takeoff frame.'
+            )
             return SUCCEED
-
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
             return CANCEL
-

@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from ultralytics import YOLO
 import queue
 import threading
 from datetime import datetime
@@ -102,14 +101,15 @@ class Initialize(State):
             correctly, or `CANCEL` if any exception was raised.
         """
         try:
-            # Carrega os dois modelos em paralelo para economizar tempo no boot
+            # Load both models in parallel to reduce startup time.
             config = self.config
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_base = pool.submit(
                     self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
                 )
                 fut_pkg = pool.submit(
-                    self._load_native_yolo, 'package', self.config.pkg_model_source
+                    self._load_detector, 'package', self.config.pkg_model_source,
+                    self.config.pkg_yolo_conf
                 )
 
                 self.blackboard = blackboard
@@ -122,17 +122,20 @@ class Initialize(State):
                 blackboard.set("drone", self._make_drone())
 
                 blackboard.set("active_detector", "none")
-                # Injeta o callback unificado na câmera
+                # Attach the unified processing callback to the camera.
                 blackboard.set("camera", self._make_camera(self._vision_callback))
                 blackboard.set("battery", VoltageMonitor())
-                # Salva os modelos no blackboard caso outros states precisem
+
+                # Store the models on the blackboard for other states.
                 blackboard.set("base_detector", self.base_detector)
                 blackboard.set("pkg_detector", self.pkg_detector)
 
                 blackboard.set("target_package", 0)
 
-                mapped_packages = [{"coords": [0.0, 0.0], "status": "pendente"} for _ in range(3)]
-                blackboard.set("mapped_packages", mapped_packages)
+                blackboard.set("mapped_packages", [])
+                blackboard.set("mapped_bases", [])
+                blackboard.set("used_bases", [])
+                blackboard.set("collected_packages", [])
 
                 pidx, pidy, pidw = self._build_pid("p_rtl")
                 blackboard.set("precision_rtl_pidx", pidx)
@@ -359,21 +362,6 @@ class Initialize(State):
         except queue.Full:
             pass
 
-    @staticmethod
-    def _load_native_yolo(label: str, source: str) -> YOLO:
-        """
-        Carrega o modelo OBB utilizando a API nativa da Ultralytics.
-        """
-        YASMIN_LOG_INFO(f'Loading Native YOLO OBB({label})...')
-        if source and pathlib.Path(source).is_absolute() and not pathlib.Path(source).is_file():
-            raise FileNotFoundError(f'{label} model does not exist at {source}.')
-
-        model = YOLO(source)
-        # Warmup do modelo com um frame vazio para compilar o TensorRT/CUDA e evitar lag no 1º frame
-        model(np.zeros((640, 640, 3), dtype=np.uint8), verbose=False)
-        YASMIN_LOG_INFO(f'Native YOLO OBB({label}) loaded successfully!')
-        return model
-
     def _vision_callback(self, frame: np.ndarray) -> dict:
         """
         Dynamic callback:  Checks which state is active through the blackboard
@@ -394,8 +382,9 @@ class Initialize(State):
 
         elif active_model == "pkg":
             # Usado na Fase 2 (DetectPackage e PrecisionCatch)
-            pkg_raw = self.pkg_detector(frame, conf=self.config.pkg_yolo_conf, verbose=False)
-            vision_data["pkg_result"] = pkg_raw[0] if len(pkg_raw) > 0 else None
+            vision_data["pkg_result"] = self.pkg_detector.detect(
+                frame, conf=self.config.pkg_yolo_conf
+            )
             self._save_jpg('pkg', 'raw', frame)
 
         return vision_data

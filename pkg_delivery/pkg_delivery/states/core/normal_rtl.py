@@ -1,6 +1,6 @@
 from traceback import format_exc
 
-from nectar.control import VehicleDrone
+from nectar.control import VehicleDrone, MoveReference
 from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
 from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
 
@@ -70,10 +70,10 @@ class NormalRTL(State):
             drone: VehicleDrone = blackboard.get("drone")
             config = blackboard.get("config")
 
-            rtl_altitude = config.rtl_altitude
+            rtl_altitude = config.rtl_height
 
-            YASMIN_LOG_INFO(f"Ascending to RTL altitude ({rtl_altitude}m)")
-            drone.move_to(z=rtl_altitude)
+            YASMIN_LOG_INFO(f"Ascending to {rtl_altitude}")
+            drone.move_to(z=rtl_altitude, reference=MoveReference.TAKEOFF)
 
             YASMIN_LOG_INFO("Returning to launch location (Normal RTL)")
             success = drone.rtl(land=True)
