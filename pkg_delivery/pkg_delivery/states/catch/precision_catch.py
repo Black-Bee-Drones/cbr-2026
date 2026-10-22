@@ -26,25 +26,25 @@ class PrecisionCatch(State):
 
             height = drone.get_altitude(AltitudeSource.LIDAR)
             if height is None or not isfinite(height) or height < 0.0:
-                YASMIN_LOG_ERROR("Altura lidar indisponível ou inválida para a coleta.")
+                YASMIN_LOG_ERROR("Lidar height is unavailable or invalid for pickup.")
                 return ABORT
             tolerance = config.pkg_grab_height_tolerance
             if not isfinite(tolerance) or tolerance < 0.0:
-                raise ValueError("Tolerância de altura da coleta inválida no Config.")
+                raise ValueError("Invalid pickup height tolerance in Config.")
             if height > tolerance:
                 return RETRY
 
             if (type(config.pkg_catch_servo_aux_out) is not int or config.pkg_catch_servo_aux_out < 0
                     or type(config.pkg_catch_servo_pwm) is not int or config.pkg_catch_servo_pwm <= 0):
-                raise ValueError("Parâmetros do servo de coleta inválidos no Config.")
+                raise ValueError("Invalid pickup servo parameters in Config.")
 
             if not drone.do_servo(aux_out=config.pkg_catch_servo_aux_out, pwm_value=config.pkg_catch_servo_pwm):
-                YASMIN_LOG_ERROR("Falha ao acionar o servo de coleta.")
+                YASMIN_LOG_ERROR("Failed to actuate the pickup servo.")
                 return ABORT
 
-            YASMIN_LOG_INFO("Servo de coleta acionado dentro da tolerância de altura zero.")
+            YASMIN_LOG_INFO("Pickup servo actuated within the zero-height tolerance.")
             return SUCCEED
 
         except Exception:
-            YASMIN_LOG_ERROR(f"Erro na coleta do pacote: {format_exc()}")
+            YASMIN_LOG_ERROR(f"Package pickup failed: {format_exc()}")
             return ABORT

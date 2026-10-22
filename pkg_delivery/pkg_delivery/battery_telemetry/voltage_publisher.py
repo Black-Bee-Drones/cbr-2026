@@ -14,14 +14,14 @@ class BatteryMonitorNode(Node):
         self.mav_thread.start()
 
     def mavlink_loop(self):
-        self.get_logger().info(f"Conectando ao MAVLink em {self.connection_string}...")
+        self.get_logger().info(f"Connecting to MAVLink at {self.connection_string}...")
 
         try:
             master = mavutil.mavlink_connection(self.connection_string)
             master.wait_heartbeat(timeout=10) # type: ignore
-            self.get_logger().info("Heartbeat recebido! Monitoramento de tensão ativo.")
+            self.get_logger().info("Heartbeat received. Voltage monitoring is active.")
         except Exception as e:
-            self.get_logger().error(f"Falha na conexão MAVLink: {e}")
+            self.get_logger().error(f"MAVLink connection failed: {e}")
             return
 
         while rclpy.ok(): # type: ignore

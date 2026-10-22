@@ -23,13 +23,13 @@ class VoltageMonitor():
             daemon=True
         )
         self.thread.start()
-        print("[INFO] Nó assinante da bateria rodando em background.")
+        print("[INFO] Battery subscriber node running in the background.")
 
 
     def voltage_callback(self, msg) -> None:
         self._current_voltage = msg.data
 
-    print("[INFO] Nó assinante da bateria rodando em background.")
+    print("[INFO] Battery subscriber node running in the background.")
 
     @property
     def current_voltage(self) -> float:

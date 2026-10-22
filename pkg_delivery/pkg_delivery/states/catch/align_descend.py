@@ -1,4 +1,4 @@
-from math import degrees, hypot, isfinite
+from math import degrees, isfinite
 from time import monotonic, sleep
 from traceback import format_exc
 
@@ -27,14 +27,14 @@ class Align(State):
     def _height(drone: VehicleDrone) -> float:
         height = drone.get_altitude(AltitudeSource.LIDAR)
         if height is None or not isfinite(height) or height < 0.0:
-            raise ValueError("Altura lidar indisponível ou inválida para a coleta.")
+            raise ValueError("Lidar height is unavailable or invalid for pickup.")
         return height
 
     @staticmethod
     def _at_zero(height: float, config: Config) -> bool:
         tolerance = config.pkg_grab_height_tolerance
         if not isfinite(tolerance) or tolerance < 0.0:
-            raise ValueError("Tolerância de altura da coleta inválida no Config.")
+            raise ValueError("Invalid pickup height tolerance in Config.")
         return height <= tolerance
 
     def _descend(self, drone: VehicleDrone, config: Config, height: float) -> str:
@@ -45,11 +45,11 @@ class Align(State):
         if (not all(isfinite(value) for value in (step, precision, speed, timeout))
                 or step <= 0.0
                 or precision <= 0.0 or speed <= 0.0 or timeout <= 0.0):
-            raise ValueError("Parâmetros de descida do pacote inválidos no Config.")
+            raise ValueError("Invalid package descent parameters in Config.")
 
         # Read the lidar throughout the descent so each command can stop at its target.
         next_height = max(0.0, height - step)
-        YASMIN_LOG_INFO(f"Descendo de {height:.2f} m para {next_height:.2f} m após alinhar.")
+        YASMIN_LOG_INFO(f"Descending from {height:.2f} m to {next_height:.2f} m after alignment.")
         final_descent = height <= step
         start_time = monotonic()
         try:
@@ -74,7 +74,7 @@ class Align(State):
             drone: VehicleDrone = blackboard.get("drone")
             config: Config = blackboard.get("config")
             target_index = blackboard.get("target_package")
-            target_x, target_y = blackboard.get("mapped_packages")[target_index]
+            blackboard.get("mapped_packages")[target_index]
 
             height = self._height(drone)
             if self._at_zero(height, config):
@@ -116,16 +116,14 @@ class Align(State):
                 ]
 
             if monotonic() - self._start_time >= config.pkg_centering_timeout:
-                YASMIN_LOG_ERROR("Timeout na centralização do pacote.")
+                YASMIN_LOG_ERROR("Package centering timed out.")
                 drone.move_velocity()
                 self._reset()
                 return TIMEOUT
 
             package = blackboard.get("package_detection")
             blackboard.set("package_detection", None)
-            local_pose = drone.local_pose.translation
-            distance = hypot(local_pose[0] - target_x, local_pose[1] - target_y)
-            if package is None or distance > config.pkg_rejection_radius_max:
+            if package is None:
                 self._aligned_frames = 0
                 for pid in self._pids:
                     pid.reset()
@@ -143,7 +141,7 @@ class Align(State):
                 self._aligned_frames += 1
                 drone.move_velocity()
                 if self._aligned_frames >= config.pkg_center_required_frames:
-                    YASMIN_LOG_INFO("Centralização do pacote confirmada.")
+                    YASMIN_LOG_INFO("Package centering confirmed.")
                     outcome = self._descend(drone, config, height)
                     self._reset()
                     return outcome
@@ -164,7 +162,7 @@ class Align(State):
             return RETRY
 
         except Exception:
-            YASMIN_LOG_ERROR(f"Erro no controle do pacote: {format_exc()}")
+            YASMIN_LOG_ERROR(f"Package control failed: {format_exc()}")
             self._reset()
             if drone is not None:
                 try:
