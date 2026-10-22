@@ -1,15 +1,15 @@
-import math
-import time
-import cv2
-import numpy as np
+"""Detect the package closest to the mapped pickup position."""
+
+from math import dist
 from traceback import format_exc
 
-from nectar.ai import DetectionResult, Detector
-from nectar.vision.camera.handler import ImageHandler
-from yasmin import Blackboard, State, YASMIN_LOG_ERROR
-from yasmin_ros.basic_outcomes import ABORT, SUCCEED
+from pkg_delivery.states.recognition.mapping_utils import (
+    detect_takeoff_objects,
+)
 
-from pkg_delivery.config import Config
+from yasmin import Blackboard, State, YASMIN_LOG_ERROR
+
+from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
 # TODO: filtrar por pacote mais próximo do centro da imagem
 # TODO: rotina de timeout no align, além de uma verificação de multiplos frames perdidos consecutivos
@@ -17,46 +17,48 @@ from pkg_delivery.config import Config
 # TODO: remover 
 
 class DetectPackage(State):
-    """Detect one package and pass the measurement to Align."""
+    """Select a package using only pkg_detector and its TAKEOFF position."""
 
     def __init__(self) -> None:
+        """Register detection outcomes."""
         super().__init__(outcomes=[SUCCEED, ABORT])
-        self._camera = None
 
     def execute(self, blackboard: Blackboard) -> str:
-        # Clear the previous measurement so a lost frame cannot reuse it.
-        blackboard.set("package_detection", None)
-        blackboard.set("package_detection_failed", False)
-
+        """Keep a nearby package detection for the alignment state."""
+        blackboard.set('package_detection', None)
+        blackboard.set('package_detection_failed', False)
         try:
-            camera: ImageHandler = blackboard.get("camera")
-            detector: Detector = blackboard.get("pkg_detector")
-            config: Config = blackboard.get("config")
+            camera = blackboard.get('camera')
+            drone = blackboard.get('drone')
+            config = blackboard.get('config')
+            target_index = blackboard.get('target_package')
+            target = blackboard.get('mapped_packages')[target_index]
+            pkg_detector = blackboard.get('pkg_detector')
+            takeoff_pose = blackboard.get('takeoff_pose')
 
-            camera.image_processing_callback = lambda frame: detector.detect(frame, config.pkg_yolo_conf)
-            if camera is not self._camera:
-                camera.open()
-                for _ in range(config.pkg_detect_warmup_frames):
-                    camera.take_photo()
-                self._camera = camera
-
-            result: DetectionResult = camera.take_photo()
-            if result is None:
+            camera.image_processing_callback = lambda frame: (
+                detect_takeoff_objects(
+                    frame, pkg_detector, drone, takeoff_pose, config,
+                    class_name=config.package_class_name,
+                    confidence=config.pkg_yolo_conf, require_angle=True,
+                )
+            )
+            camera.open()
+            objects = camera.take_photo()
+            if not isinstance(objects, list):
                 return SUCCEED
-
-            bases = result.filter_by_class(["delivery_base"]).detections
-            packages = result.filter_by_class(["package"]).detections
-            for package in packages:
-                for base in bases:
-                    if (base.xyxy[0] <= package.center[0] <= base.xyxy[2]
-                            and base.xyxy[1] <= package.center[1] <= base.xyxy[3]):
-                        blackboard.set("package_detection", package)
-                        return SUCCEED
-
-            # Align stops the drone when there is no valid package.
+            candidates = []
+            for package, position in objects:
+                distance = dist(position, target)
+                if distance <= config.pkg_rejection_radius_max:
+                    candidates.append((package, distance))
+            if candidates:
+                selected, _ = min(candidates, key=lambda item: (
+                    item[1], -item[0].confidence,
+                ))
+                blackboard.set('package_detection', selected)
             return SUCCEED
-
         except Exception:
-            blackboard.set("package_detection_failed", True)
-            YASMIN_LOG_ERROR(f"Erro na detecção do pacote: {format_exc()}")
+            blackboard.set('package_detection_failed', True)
+            YASMIN_LOG_ERROR(f'Package detection failed: {format_exc()}')
             return ABORT

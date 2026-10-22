@@ -1,79 +1,106 @@
-from math import radians, tan
-from time import time
+"""Align with the mapped free base and descend to the delivery height."""
+
+from math import dist, isfinite
+from time import monotonic, sleep
 from traceback import format_exc
-from typing import Any, Union, Final
 
-from pkg_delivery.config import Config
+from nectar.control import AltitudeSource, MoveReference
+from yasmin import Blackboard, State, YASMIN_LOG_ERROR
+from yasmin_ros.basic_outcomes import ABORT, RETRY, SUCCEED, TIMEOUT
 
-from nectar.ai import DetectionResult, Detector
-from nectar.control import VehicleDrone
-from nectar.vision.camera.handler import ImageHandler
-from yasmin import YASMIN_LOG_ERROR, State, Blackboard
-from yasmin_ros.basic_outcomes import CANCEL, TIMEOUT
+from pkg_delivery.states.recognition.mapping_utils import detect_takeoff_objects
 
-GO_TO: Final = "go_to"
-ALIGN: Final = "align"
 
 class DetectDeliveryBase(State):
     def __init__(self) -> None:
-        super().__init__(outcomes=[GO_TO, ALIGN, CANCEL, TIMEOUT])
+        super().__init__(outcomes=[SUCCEED, RETRY, ABORT, TIMEOUT])
+        self._start_time = None
+        self._aligned_frames = 0
 
     def execute(self, blackboard: Blackboard) -> str:
+        drone = None
         try:
-            camera: ImageHandler = blackboard.get("camera")
-            config: Config = blackboard.get("config")
-            base_detector: Detector = blackboard.get("base_detector")
-
-            meters_per_pixel_x = (
-                2 * config.takeoff_height * tan(radians(config.camera_fov_h / 2))
-                / config.camera_width
-            )
-            meters_per_pixel_y = (
-                2 * config.takeoff_height * tan(radians(config.camera_fov_v / 2))
-                / config.camera_height
-            )
-            drone_center_y = config.camera_height_center + config.camera_height_offset
-
-            start_time = time()
-            timeout = False
-            detected = 0
-            detections_result = []
-
-            camera.image_processing_callback = lambda frame: base_detector.detect(frame, config.base_yolo_conf)
-
-            while not timeout:
-                detection: Union[DetectionResult, Any] = camera.take_photo()
-                if isinstance(detection, DetectionResult) and detection.detections:
-                    closest_base = min(
-                        detection.detections,
-                        key=lambda base: (
-                            ((base.center[0] - config.camera_width_center) * meters_per_pixel_x) ** 2
-                            + ((base.center[1] - drone_center_y) * meters_per_pixel_y) ** 2
-                        ),
-                    )
-                    detected += 1
-                    detections_result.append(closest_base)
-
-                if detected >= config.map_packages_min_dets_to_confirm:
-                    break
-
-                if time() - start_time >= config.map_packages_detection_timeout:
-                    timeout = True
-
-            if timeout:
+            drone = blackboard.get("drone")
+            camera = blackboard.get("camera")
+            config = blackboard.get("config")
+            detector = blackboard.get("base_detector")
+            target = blackboard.get("mapped_bases")[blackboard.get("target_base")]
+            takeoff_pose = blackboard.get("takeoff_pose")
+            if self._start_time is None:
+                self._start_time = monotonic()
+            if monotonic() - self._start_time > config.pkg_centering_timeout:
+                self._start_time = None
+                drone.move_velocity()
                 return TIMEOUT
+            height = drone.get_altitude(AltitudeSource.LIDAR)
+            if height is None or not isfinite(height) or height < 0:
+                raise ValueError("Invalid lidar height for delivery.")
+            if height <= config.pkg_drop_height + config.pkg_drop_height_tolerance:
+                drone.move_velocity()
+                self._start_time = None
+                return SUCCEED
 
-            center_x = sum(base.center[0] for base in detections_result) / detected
-            center_y = sum(base.center[1] for base in detections_result) / detected
-            blackboard.set("delivery_base_center", (center_x, center_y))
-
-            if(abs(center_x - config.camera_width_center) <= config.delivery_base_align_threshold_x
-               and abs(center_y - drone_center_y) <= config.delivery_base_align_threshold_y):
-                return GO_TO
-            else:
-                return ALIGN
-
+            camera.image_processing_callback = lambda frame: (
+                detect_takeoff_objects(
+                    frame, detector, drone, takeoff_pose, config,
+                    class_name=config.base_class_name,
+                    confidence=config.base_yolo_conf,
+                    # Reutiliza o Z mapeado: perto da base, sua caixa pode
+                    # sair da imagem e deixar de servir para estimar distância.
+                    surface_height_m=target[2],
+                )
+            )
+            camera.open()
+            objects = camera.take_photo()
+            nearby = [
+                base for base, position in (objects or [])
+                if dist(position, target) <= config.pkg_rejection_radius_max
+            ]
+            if not nearby:
+                self._aligned_frames = 0
+                drone.move_velocity()
+                return RETRY
+            base = min(nearby, key=lambda item: dist(
+                item.center, (config.camera_width / 2, config.camera_height / 2),
+            ))
+            error_x = base.center[0] - config.camera_width / 2
+            error_y = base.center[1] - config.camera_height / 2
+            if (abs(error_x) > config.delivery_base_align_threshold_x
+                    or abs(error_y) > config.delivery_base_align_threshold_y):
+                self._aligned_frames = 0
+                low, high = config.pkg_output_limits
+                vx = max(low, min(high, -config.controller_pkg_p_xy * error_y))
+                vy = max(low, min(high, -config.controller_pkg_p_xy * error_x))
+                drone.move_velocity(vx=vx, vy=vy, vz=0.0, vyaw=0.0,
+                                    reference=MoveReference.BODY)
+                return RETRY
+            drone.move_velocity()
+            self._aligned_frames += 1
+            if self._aligned_frames < config.pkg_center_required_frames:
+                return RETRY
+            self._aligned_frames = 0
+            next_height = max(config.pkg_drop_height, height - config.pkg_descend_step)
+            deadline = monotonic() + config.pkg_descend_timeout
+            try:
+                while monotonic() < deadline:
+                    current = drone.get_altitude(AltitudeSource.LIDAR)
+                    if current is None or not isfinite(current) or current < 0:
+                        raise ValueError("Lidar unavailable during delivery descent.")
+                    if current <= config.pkg_drop_height + config.pkg_drop_height_tolerance:
+                        self._start_time = None
+                        return SUCCEED
+                    if current <= next_height + config.pkg_descend_precision:
+                        return RETRY
+                    drone.move_velocity(vx=0.0, vy=0.0, vz=-config.pkg_descend_speed,
+                                        vyaw=0.0, reference=MoveReference.BODY)
+                    sleep(0.05)
+            finally:
+                drone.move_velocity()
+            self._start_time = None
+            return TIMEOUT
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
-            return CANCEL
-
+            if drone is not None:
+                drone.move_velocity()
+            self._start_time = None
+            return ABORT
