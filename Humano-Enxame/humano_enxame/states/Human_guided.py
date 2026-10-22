@@ -3,10 +3,19 @@ import yasmin
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 
-from ..tello import DroneTello
+
+from nectar.control import (
+    MavrosDrone,
+        MoveReference
+)
+
 from ..hand_gesture_detector import (
-    HandGestureDetector,
-    HandGesture
+    HAND_DETECTOR
+)
+
+from ..constants import (
+    MAX_FRAMES_LANDED,
+    LANDS
 )
 
 
@@ -20,163 +29,79 @@ class HumanGuided(State):
                 ABORT
             ]
         )
+        
+        self.lands = 0
+        self.frames_landed = 0
+        
 
-        self.hand_detector = HandGestureDetector(
-            "models/hand_landmarker.task" #NOTE prestar atenção no caminho de diretório do modelo
-        )
 
     def execute(self, blackboard: Blackboard):
 
-        if "tello" not in blackboard:
-
+        if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR(
-                "Tello not available..."
+                "Drone not available..."
             )
-
             return ABORT
 
-        tello: DroneTello = blackboard["tello"]
+        drone: MavrosDrone = blackboard["drone"]
+        
+        if "camera" not in blackboard:
+            yasmin.YASMIN_LOG_ERROR(
+                "Camera not available"
+            )
+            
+        camera = blackboard["camera"]
+        
 
         try:
 
             while True:
 
-                frame = tello.get_frame()
+                frame = camera.take_photo()
+                
+                if frame is None:
+                    continue
+                
+                detector = HAND_DETECTOR()
+                
+                result = detector.detect(frame)
+                
+                match result:
+                    case [1, 1, 1, 1, 0, 0, 1, 1, 1, 1]:  # Landed gesture
+                        self.frames_landed  +=1
+                        if self.frames_landed >= MAX_FRAMES_LANDED:
+                            
+                            self.lands += 1
+                            self.frames_landed = 0
+                            drone.move_to(x=0, y=0, z=100, reference=MoveReference.BODY) #sobe um pouco antes de ir para return     
+                                               
+                        if self.lands >= LANDS:
+                            return SUCCEED
+                            
+                    case [0, 0, 0, 0, 1, 1, 0, 0, 0, 0]:  # Land
+                        drone.land() #NOTE não sei se pode fazer isso
 
-                gestures = self.hand_detector.detect(frame)
+                    case [0, 0, 0, 1, 0, 0, 1, 0, 0, 0]:  # Up
+                        drone.move_velocity(0, 0, 0.10)
+                    case [0, 0, 0, 1, 1, 1, 1, 0, 0, 0]:  # Down
+                        drone.move_velocity(0, 0, -0.10)
 
-                left_hand = gestures["left"]
-                right_hand = gestures["right"]
+                    case [0, 0, 0, 1, 1, 1, 1, 0, 0, 0]:  # Forward
+                        drone.move_velocity(0.30, 0, 0)
 
-                yasmin.YASMIN_LOG_INFO(
-                    f"LEFT: {left_hand.name} | "
-                    f"RIGHT: {right_hand.name}"
-                )
+                    case [1, 0, 0, 1, 1, 1, 1, 0, 0, 1]:  # Backward
+                        drone.move_velocity(-0.30, 0, 0)
 
-                gesture = self._choose_gesture(
-                    left_hand,
-                    right_hand
-                )
+                    case [0, 0, 0, 0, 1, 1, 1, 1, 1, 1]:  # Left
+                        drone.move_velocity(0, 20, 0)
+                    case [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]:  # Right
+                        drone.move_velocity(0.20, 0, 0)
 
-                self._execute_gesture(
-                    tello,
-                    gesture
-                )
-
+                    case _:
+                        continue
+                      
         except Exception as e:
-
-            yasmin.YASMIN_LOG_ERROR(
-                f"ERRO: {e}"
-            )
-
+            yasmin.YASMIN_LOG_INFO(f"ERROR DUE TO: {e}")
             return ABORT
 
-    def _choose_gesture(
-        self,
-        left_hand: HandGesture,
-        right_hand: HandGesture
-    ):
-
-        left_active = (
-            left_hand != HandGesture.NONE
-        )
-
-        right_active = (
-            right_hand != HandGesture.NONE
-        )
-
-        # -----------------------------------------
-        # Nenhuma mão fazendo comando
-        # -----------------------------------------
-
-        if not left_active and not right_active:
-            return HandGesture.NONE
-
-        # -----------------------------------------
-        # Somente mão esquerda
-        # -----------------------------------------
-
-        if left_active and not right_active:
-            return left_hand
-
-        # -----------------------------------------
-        # Somente mão direita
-        # -----------------------------------------
-
-        if right_active and not left_active:
-            return right_hand
-
-        # -----------------------------------------
-        # Duas mãos fazendo o mesmo gesto
-        # -----------------------------------------
-
-        if left_hand == right_hand:
-            return left_hand
-
-        # -----------------------------------------
-        # Duas mãos fazendo comandos diferentes
-        # -----------------------------------------
-
-        yasmin.YASMIN_LOG_WARN(
-            "Two different gestures detected. "
-            "Ignoring command."
-        )
-
-        return HandGesture.NONE
-
-    def _execute_gesture(
-        self,
-        tello: DroneTello,
-        gesture: HandGesture
-    ):
-
-        if gesture == HandGesture.NONE:
-            return
-
-        if gesture == HandGesture.LEFT:
-
-            yasmin.YASMIN_LOG_INFO(
-                "GESTURE -> LEFT"
-            )
-
-            tello.move_left(20)
-
-        elif gesture == HandGesture.RIGHT:
-
-            yasmin.YASMIN_LOG_INFO(
-                "GESTURE -> RIGHT"
-            )
-
-            tello.move_right(20)
-
-        elif gesture == HandGesture.UP:
-
-            yasmin.YASMIN_LOG_INFO(
-                "GESTURE -> UP"
-            )
-
-            tello.move_up(20)
-
-        elif gesture == HandGesture.DOWN:
-
-            yasmin.YASMIN_LOG_INFO(
-                "GESTURE -> DOWN"
-            )
-
-            tello.move_down(20)
-
-        elif gesture == HandGesture.FORWARD:
-
-            yasmin.YASMIN_LOG_INFO(
-                "GESTURE -> FORWARD"
-            )
-
-            tello.move_forward(20)
-
-        elif gesture == HandGesture.BACKWARD:
-
-            yasmin.YASMIN_LOG_INFO(
-                "GESTURE -> BACKWARD"
-            )
-
-            tello.move_back(20)
+               

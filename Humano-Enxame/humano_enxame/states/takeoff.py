@@ -1,7 +1,7 @@
 import yasmin
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
-from ..tello import DroneTello
+from nectar.control import MavrosDrone
 
 from ..constants import (
     TAKEOFF_HEIGHT,
@@ -12,20 +12,21 @@ class Takeoff(State):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
     def execute(self, blackboard: Blackboard):
-        if "tello" not in blackboard:
-            yasmin.YASMIN_LOG_ERROR("tello not available...")
+        if "drone" not in blackboard:
+            yasmin.YASMIN_LOG_ERROR("Drone not available...")
             return ABORT
 
-        tello:DroneTello  = blackboard["tello"]
+        drone: MavrosDrone  = blackboard["drone"]
 
         try:
             yasmin.YASMIN_LOG_INFO("Starting TAKEOFF...")
 
             try:
-                tello.takeoff(TAKEOFF_HEIGHT)
-            except Exception as e:
-                yasmin.YASMIN_LOG_INFO(f"TAKEOFF FAILED... ABORTING")
+                drone.takeoff(TAKEOFF_HEIGHT, max_retries=10, timeout=30.0, precision=0.2)
+            except:
+                yasmin.YASMIN_LOG_INFO("TAKEOFF FAILED... ABORTING")
                 return ABORT
+            drone.delay(2)
             
             yasmin.YASMIN_LOG_INFO("TAKEOFF completed.")
 

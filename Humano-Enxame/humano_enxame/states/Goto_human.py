@@ -1,7 +1,7 @@
 import yasmin
 
 from ..detector import HumanDetector
-from ..tello import DroneTello
+from nectar.control import MavrosDrone
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 
@@ -12,7 +12,9 @@ from ..constants import (
     LIMIT_Y_DOWN,
     FOREWARD_FAST_TRESHOLD,
     FOREWARD_STOP_TRESHOLD,
-    BLANK_MAXIMUN
+    BLANK_MAXIMUN,
+    FOREWARD_FAST_VELOCITY,
+    FOREWARD_SLOW_VELOCITY
 )
 
 #NOTE IMPLEMENTAR MODELO DE DECISÃO BASEADO EM TAMANHO DE H DA DETECÇÃO
@@ -24,23 +26,30 @@ class Goto_human(State):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
         self.human_detector = HumanDetector()
-        self.blank_frames = 20
+        self.blank_frames = 0
 
     def execute(self, blackboard: Blackboard):
 
-        if "tello" not in blackboard:
+        if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR(
-                "Tello not available..."
+                "Drone not available..."
             )
             return ABORT
 
-        tello: DroneTello = blackboard["tello"]
+        drone: MavrosDrone = blackboard["drone"]
+        
+        if "camera" not in blackboard:
+            yasmin.YASMIN_LOG_ERROR(
+                "Camera not available"
+            )
+            
+        camera = blackboard["camera"]
 
         try:
 
             while True:
 
-                frame = tello.get_frame()
+                frame = camera.take_photo()
 
                 results = self.human_detector.detect(
                     frame,
@@ -50,17 +59,21 @@ class Goto_human(State):
                 if not results:
 
                     if self.blank_frames > BLANK_MAXIMUN:
-                        tello.move_forward(5)
+                        drone.move_velocity(0.30, 0, 0)
                         self.blank_frames = 0
+                    
+                    yasmin.YASMIN_LOG_INFO("HUMAN LOST...") #NOTE criar uma função de hoover para o drone enontrar o humano
+                    drone.move_velocity(5, 0, 0) #TENTATIVA  DE FAZER O DRONE ENXERGAR O PILOTO
                     
                     self.blank_frames += 1
                     continue
 
                 self.blank_frames = 0
+                yasmin.YASMIN_LOG_INFO("HUMAN FOUND...")
                 outcome = self.movement_decision(
-                    tello=tello,
+                    drone=drone,
                     results=results
-                )
+                ) #NOTE TALVEZ FAZER UM PID MELHOR AQUI
 
                 if outcome == SUCCEED:
                     return SUCCEED
@@ -73,7 +86,7 @@ class Goto_human(State):
 
             return ABORT
 
-    def movement_decision(self, tello: DroneTello, results):
+    def movement_decision(self, drone: MavrosDrone, results):
         
         """
         FUNÇÃO ABSTRAI DECISAO DE MOVIMENTO DO DRONE ATÉ CHEGAR PERTO
@@ -90,32 +103,32 @@ class Goto_human(State):
                 cy = y           
 
                 if  LIMIT_X_LEFT <= cx <= LIMIT_X_RIGHT:
-                    yasmin.YASMIN_LOG_INFO("Tello alinhado em X")
+                    yasmin.YASMIN_LOG_INFO("Drone alinhado em X")
                 
                 elif  cx < LIMIT_X_LEFT:
-                    tello.move_right(20)
+                    drone.move_velocity(0, -40, 0) #velociade para o drone ir a direita
                     return
                 elif  cx > LIMIT_X_RIGHT:
-                    tello.move_left(20)
+                    drone.move_velocity(0, 40, 0) #velociade para o drone ir a esquerda
                     return
 
                 if  LIMIT_Y_DOWN <= cy <= LIMIT_Y_UP:
-                    yasmin.YASMIN_LOG_INFO("Tello alinhado em Y")
+                    yasmin.YASMIN_LOG_INFO("Drone alinhado em Y")
                 elif cy < LIMIT_Y_DOWN:
-                    tello.move_up(20)
+                    drone.move_velocity(0, 0, 20) #velociade para o drone ir para cima
                     return
                 elif cy > LIMIT_Y_UP:
-                    tello.move_down(20)
+                    drone.move_velocity(0, 0, -20) #velociade para o drone ir para baixo
                     return
 
                 if h < FOREWARD_FAST_TRESHOLD:
-                    tello.move_forward(20)
+                    drone.move_velocity(FOREWARD_FAST_VELOCITY, 0, 0) #velociade para o drone ir para frente rápido
                     return
                 elif h < FOREWARD_STOP_TRESHOLD:
-                    tello.move_forward(10)
+                    drone.move_velocity(FOREWARD_SLOW_VELOCITY, 0, 0) #velociade para o drone ir para frente lento
                     return
                 
                 else:
-                    yasmin.YASMIN_LOG_INFO("Tello chegou ao humano MUDANDO PARA HUMAN GUIDED")
+                    yasmin.YASMIN_LOG_INFO("Drone chegou ao humano MUDANDO PARA HUMAN GUIDED")
                     return SUCCEED
         return

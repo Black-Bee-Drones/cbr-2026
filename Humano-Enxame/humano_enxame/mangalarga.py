@@ -1,6 +1,8 @@
 # Main state machine that will control the drone
 import rclpy
 import yasmin
+import nectar
+
 from yasmin_ros import set_ros_loggers
 from yasmin import StateMachine
 from yasmin_ros.basic_outcomes import SUCCEED, FAIL, TIMEOUT, ABORT
@@ -65,7 +67,7 @@ def main():
 
     set_ros_loggers()
 
-    #nectar.use_executor(YasminNode.get_instance()._executor) --> acredito que posso rodar com executor do ROS
+    nectar.use_executor(YasminNode.get_instance()._executor) 
 
     he_sm = HE()
 
