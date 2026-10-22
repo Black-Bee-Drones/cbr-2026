@@ -1,6 +1,12 @@
 from typing import List, Tuple
+import queue
+import threading
 import time
+from pathlib import Path
 import math
+
+import cv2
+import numpy as np
 
 import yasmin
 from yasmin import Blackboard, State
@@ -45,6 +51,76 @@ def ppm(altitude: float, fov_deg: float, width: float):
 def emit_data(blackboard: Blackboard):
     pass
 
+
+def draw_telemetry_overlay(img: np.ndarray, t: dict, out_limit: float = 0.44,
+                           arrow_px: int = 80) -> np.ndarray:
+    """Returns a copy of `img` with the centering telemetry drawn on it.
+
+    Keys in `t`: phase, alt, found, target_x, target_y, err_x_px, err_y_px,
+    err_x_m, err_y_m, out_x, out_y, out_z
+    """
+    out = img.copy()
+    h, w = out.shape[:2]
+    cx, cy = w // 2, h // 2  # setpoint = center of the camera
+
+    yellow = (0, 255, 255)
+    red = (0, 0, 255)
+    cyan = (255, 255, 0)
+    magenta = (255, 0, 255)
+    white = (255, 255, 255)
+
+    # setpoint (camera center)
+    cv2.drawMarker(out, (cx, cy), yellow, cv2.MARKER_CROSS, 30, 2)
+    cv2.circle(out, (cx, cy), 6, yellow, 1)
+
+    # base position + error vector (camera center -> bounding box center)
+    if t["found"]:
+        tx, ty = int(round(t["target_x"])), int(round(t["target_y"]))
+        cv2.circle(out, (tx, ty), 8, red, 2)
+        cv2.arrowedLine(out, (cx, cy), (tx, ty), red, 2, tipLength=0.15)
+        cv2.line(out, (cx, cy), (tx, cy), cyan, 1)  # x error
+        cv2.line(out, (tx, cy), (tx, ty), cyan, 1)  # y error
+
+    # PID output arrow (image-x <- pid_x, image-y <- pid_y)
+    lim = max(out_limit, 1e-6)
+    ax = int(np.clip(t["out_x"] / lim, -1.0, 1.0) * arrow_px)
+    ay = int(np.clip(t["out_y"] / lim, -1.0, 1.0) * arrow_px)
+    cv2.arrowedLine(out, (cx, cy), (cx + ax, cy + ay), magenta, 3, tipLength=0.25)
+
+    # text panel
+    scale = max(0.45, h / 1000.0)
+    thick = 1 if scale < 0.8 else 2
+    line_h = int(28 * scale) + 4
+    lines = [
+        f"phase {t['phase']} | alt {t['alt']:.2f} m",
+        "base: FOUND" if t["found"] else "base: NOT FOUND",
+        f"setpoint: ({cx},{cy}) px  err=0",
+        (f"base: ({t['target_x']:.0f},{t['target_y']:.0f}) px"
+         if t["found"] else "base: --"),
+        f"err px: x={t['err_x_px']:+.1f} y={t['err_y_px']:+.1f}",
+        f"err m : x={t['err_x_m']:+.3f} y={t['err_y_m']:+.3f}",
+        f"pid out: x={t['out_x']:+.3f} y={t['out_y']:+.3f} z={t['out_z']:+.2f}",
+    ]
+    pad = 6
+    panel_w = max(cv2.getTextSize(s, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)[0][0]
+                  for s in lines) + 2 * pad
+    panel_h = line_h * len(lines) + pad
+    panel_w = min(panel_w, w)
+    panel_h = min(panel_h, h)
+    roi = out[0:panel_h, 0:panel_w]
+    out[0:panel_h, 0:panel_w] = cv2.addWeighted(roi, 0.4, np.zeros_like(roi), 0.6, 0)
+    for i, s in enumerate(lines):
+        cv2.putText(out, s, (pad, line_h * (i + 1) - 4),
+                    cv2.FONT_HERSHEY_SIMPLEX, scale, white, thick, cv2.LINE_AA)
+
+    # legend (bottom-left)
+    for i, (name, col) in enumerate([("setpoint", yellow), ("error", red), ("pid out", magenta)]):
+        y = h - 10 - i * line_h
+        cv2.rectangle(out, (pad, y - int(14 * scale)), (pad + 14, y), col, -1)
+        cv2.putText(out, name, (pad + 22, y), cv2.FONT_HERSHEY_SIMPLEX,
+                    scale, white, thick, cv2.LINE_AA)
+    return out
+
 class CenterOnDetection(State):
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
@@ -71,6 +147,15 @@ class CenterOnDetection(State):
             integral_limits=controler_integral_limits,
         )
 
+        # save detections
+        self._debug_root = None
+        self._save_q = queue.Queue(maxsize=30)
+        self._save_dirs = set()
+        self._save_count = 0
+        self._save_every_n = 3
+        self._stop_evt = threading.Event()
+        self._writer = None
+
     def execute(self, blackboard: Blackboard) -> str:
         required = ("drone", "detector", "image_handler", "config")
         if not all(k in blackboard and blackboard[k] is not None for k in required):
@@ -91,6 +176,7 @@ class CenterOnDetection(State):
 
         try:
             handler.open()
+            self._start_saver(cfg.saved_frames_dir)
             warmup = cfg.detect_warmup_frames
             for i in range(warmup): #Takes the warmup frames
                 frame = handler.take_photo()
@@ -115,25 +201,26 @@ class CenterOnDetection(State):
                 pass
             return ABORT
         finally:
+            self._stop_saver()
             try:
                 handler.close()
             except Exception:
                 pass
 
     def _pick(self, drone: MavlinkDrone, detector: Detector, handler: ImageHandler,
-              cfg: Config, result: DetectionResult) -> Tuple: #Returns a tuple of x and y of the closest detection
+          cfg: Config, result: DetectionResult) -> Tuple: #Returns a tuple of x and y of the closest detection
         center_dist = float("inf") #Infinite number to be replaced
 
         closer_x = cfg.image_center_x
         closer_y = cfg.image_center_y
 
         for base in result.filter_by_class("base"):
-            dist = math.hypot(abs(base.center[1]-cfg.image_center_x), abs(base.center[0]-cfg.image_center_y))
+            dist = math.hypot(abs(base.center[0]-cfg.image_center_x), abs(base.center[1]-cfg.image_center_y))
             #Distance to the center of the image
             if (dist < center_dist):
                 center_dist = dist
-                closer_x = base.center[1]
-                closer_y = base.center[0]
+                closer_x = base.center[0]
+                closer_y = base.center[1]
 
         return (closer_x, closer_y)
 
@@ -168,6 +255,14 @@ class CenterOnDetection(State):
             output_x = self.pid_x.update(erro_x)
             output_y = self.pid_y.update(erro_y)
             output_z = 0.0
+
+            self._save_detection(frame, result, detector, {
+                "phase": 1, "alt": alt,
+                "target_x": target_x, "target_y": target_y,
+                "err_x_px": erro_x_pixel, "err_y_px": erro_y_pixel,
+                "err_x_m": erro_x, "err_y_m": erro_y,
+                "out_x": output_x, "out_y": output_y, "out_z": output_z,
+            })
 
             yasmin.YASMIN_LOG_INFO(f"Detection at: error_x={erro_x:.2f},"
                                    f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
@@ -223,6 +318,14 @@ class CenterOnDetection(State):
             else:
                 output_z = -0.5 if (abs(erro_x)<=cfg.center_threshold and abs(erro_y)<=cfg.center_threshold and erro_z>=0) else 0.0
 
+            self._save_detection(frame, result, detector, {
+                "phase": 2, "alt": alt,
+                "target_x": target_x, "target_y": target_y,
+                "err_x_px": erro_x_pixel, "err_y_px": erro_y_pixel,
+                "err_x_m": erro_x, "err_y_m": erro_y,
+                "out_x": output_x, "out_y": output_y, "out_z": output_z,
+            })
+
             yasmin.YASMIN_LOG_INFO(f"Detection at: error_x={erro_x:.2f},"
                                    f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
                                    f"error_y_px={erro_y_pixel:.2f} output_x={output_x:.2f},"
@@ -238,6 +341,50 @@ class CenterOnDetection(State):
             if (alt <= cfg.landing_altitude):
                 yasmin.YASMIN_LOG_INFO("Phase 2 Successfull!")
                 return True
+
+    def _start_saver(self, root: str) -> None:
+        self._debug_root = Path(root)
+        self._stop_evt.clear()
+        self._writer = threading.Thread(target=self._writer_loop, daemon=True)
+        self._writer.start()
+
+    def _stop_saver(self) -> None:
+        self._stop_evt.set()
+        if self._writer is not None:
+            self._writer.join(timeout=2.0)  # flushes pending frames
+            self._writer = None
+
+    def _writer_loop(self) -> None:
+        while not (self._stop_evt.is_set() and self._save_q.empty()):
+            try:
+                path, img = self._save_q.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                cv2.imwrite(str(path), img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            except Exception as e:
+                yasmin.YASMIN_LOG_WARN(f"Center: failed to save image: {e}")
+
+    def _save_jpg(self, folder: str, stem: str, image: np.ndarray) -> None:
+        if image is None or self._debug_root is None:
+            return
+        path = self._debug_root / folder / f"{stem}-{time.time():.3f}.jpg"
+        try:
+            self._save_q.put_nowait((path, image.copy()))
+        except queue.Full:
+            pass  # drop the frame, never block the control loop
+
+    def _save_detection(self, frame: np.ndarray, result: DetectionResult,
+                        detector: Detector, telemetry: dict) -> None:
+        self._save_count += 1
+        if self._save_count % self._save_every_n:
+            return
+        self._save_jpg("base_raw", "raw", frame)
+        telemetry["found"] = len(list(result.filter_by_class("base"))) > 0
+        annotated = draw_telemetry_overlay(
+            detector.draw_detections(frame, result), telemetry)
+        self._save_jpg("base_annotated", "annotated", annotated)
 
 
 class LandAndWait(State):

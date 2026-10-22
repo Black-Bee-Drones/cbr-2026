@@ -33,6 +33,8 @@ class Config:
     detect_warmup_frames: int = 1
     detect_confirm_frames: int = 2
     detect_confirm_timeout: float = 5.0
+    
+    saved_frames_dir = "~/ros2_ws/mapping"
 
     centering_vel_min: float = 0.06
     centering_vel_max: float = 0.21
