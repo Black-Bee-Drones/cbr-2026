@@ -1,0 +1,76 @@
+"""Detecta, confirma e salva as posições 3D das bases livres."""
+
+from time import monotonic
+from traceback import format_exc
+
+from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
+
+from yasmin_ros.basic_outcomes import CANCEL, SUCCEED, TIMEOUT
+
+from .mapping_utils import MapTracker, detect_takeoff_objects
+
+
+class MapBases(State):
+    """Salva mapped_bases em metros (x, y, z), relativos ao takeoff."""
+
+    def __init__(self) -> None:
+        super().__init__(outcomes=[SUCCEED, CANCEL, TIMEOUT])
+
+    def execute(self, blackboard: Blackboard) -> str:
+        """Confirma as bases livres em várias fotos antes de publicar o mapa."""
+        try:
+            camera = blackboard.get('camera')
+            drone = blackboard.get('drone')
+            config = blackboard.get('config')
+            base_detector = blackboard.get('base_detector')
+            takeoff_pose = blackboard.get('takeoff_pose')
+            if takeoff_pose is None:
+                raise ValueError('Takeoff origin was not recorded.')
+
+            # 1. O tamanho de cada base na imagem fornece sua distância.
+            # Assim, uma mesma foto pode conter bases com alturas diferentes.
+            def detect_bases(frame):
+                return detect_takeoff_objects(
+                    frame, base_detector, drone, takeoff_pose, config,
+                    class_name=config.base_class_name,
+                    confidence=config.base_yolo_conf,
+                    physical_size_m=(
+                        config.delivery_base_width_m,
+                        config.delivery_base_length_m,
+                    ),
+                )
+
+            camera.image_processing_callback = detect_bases
+            camera.open()
+
+            # 2. Exige que os mesmos alvos apareçam em várias fotos.
+            tracker = MapTracker(
+                config, required_count=config.arena_base_count,
+                min_confirmations=config.map_bases_min_dets_to_confirm,
+            )
+            deadline = monotonic() + config.map_bases_detection_timeout
+            while monotonic() < deadline:
+                objects = camera.take_photo()
+                if not isinstance(objects, list) or not objects:
+                    continue
+
+                # Posições (x, y, z), da maior para a menor confiança.
+                candidates = [position for _, position in objects]
+                tracker.update(candidates)
+                if tracker.confirmed:
+                    break
+
+            if not tracker.confirmed:
+                return TIMEOUT
+
+            # 3. Publica somente o mapa confirmado.
+            mapped_bases = tracker.positions
+            blackboard.set('mapped_bases', mapped_bases)
+            YASMIN_LOG_INFO(
+                f'{len(mapped_bases)} free bases mapped in the '
+                'takeoff frame.'
+            )
+            return SUCCEED
+        except Exception:
+            YASMIN_LOG_ERROR(format_exc())
+            return CANCEL
