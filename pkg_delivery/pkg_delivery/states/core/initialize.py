@@ -205,14 +205,14 @@ class Initialize(State):
                 self.config.image_source,
                 config=ROSConfig(topic=self.config.image_source),
             )
-        if self.config.image_source == "imx219":
+        if self.config.image_source == "C920":
             return ImageHandler(
-                "imx219",
-                image_processing_callback=callback,
-                config=IMX219Config(
-                    sensor_id=0,
-                    width=self.config.camera_width,
-                    height=self.config.camera_height,
+                "C920",
+        #        image_processing_callback=callback,
+                config=C920Config(
+                    name="down_camera",
+                    profile=0,
+                    fallback_device_index=0,
                 ),
             )
 

@@ -66,7 +66,7 @@ class Config():
     precision_rtl_lost_tolerance: int = 5
 
     # --- Recognition
-    roof_x: float = 4.5
+    roof_x: float = -4.1
     roof_y: float = 0.0
 
     map_packages_min_dets_to_confirm: int = 3
