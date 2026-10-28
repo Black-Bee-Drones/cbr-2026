@@ -104,19 +104,19 @@ class Initialize(State):
             # Load both models in parallel to reduce startup time.
             config = self.config
             with ThreadPoolExecutor(max_workers=2) as pool:
-                fut_base = pool.submit(
-                    self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
-                )
-                fut_pkg = pool.submit(
-                    self._load_detector, 'package', self.config.pkg_model_source,
-                    self.config.pkg_yolo_conf
-                )
+#                fut_base = pool.submit(
+#                    self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
+#                )
+#                fut_pkg = pool.submit(
+#                    self._load_detector, 'package', self.config.pkg_model_source,
+#                    self.config.pkg_yolo_conf
+#                )
 
                 self.blackboard = blackboard
                 self._start_debug_handler()
 
-                self.base_detector = fut_base.result()
-                self.pkg_detector = fut_pkg.result()
+#                self.base_detector = fut_base.result()
+#                self.pkg_detector = fut_pkg.result()
 
                 blackboard.set("config", self.config)
                 blackboard.set("drone", self._make_drone())
@@ -127,8 +127,8 @@ class Initialize(State):
                 blackboard.set("battery", VoltageMonitor())
 
                 # Store the models on the blackboard for other states.
-                blackboard.set("base_detector", self.base_detector)
-                blackboard.set("pkg_detector", self.pkg_detector)
+#                blackboard.set("base_detector", self.base_detector)
+#                blackboard.set("pkg_detector", self.pkg_detector)
 
                 blackboard.set("target_package", 0)
 

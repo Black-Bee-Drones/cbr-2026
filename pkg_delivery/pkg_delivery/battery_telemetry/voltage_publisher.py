@@ -5,7 +5,7 @@ from pymavlink import mavutil
 import threading
 
 class BatteryMonitorNode(Node):
-    def __init__(self, connection_string='udp:127.0.0.1:14552'):
+    def __init__(self, connection_string='udp:127.0.0.1:14554'):
         super().__init__('battery_monitor_node')
         self.publisher_ = self.create_publisher(Float32, '/telemetry/voltage', 10)
         self.connection_string = connection_string
@@ -47,3 +47,4 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
+

@@ -69,6 +69,8 @@ class MapBases(State):
             YASMIN_LOG_INFO(
                 f'{len(mapped_bases)} free bases mapped in the '
                 'takeoff frame.'
+                'Mapped bases:'
+                f'{mapped_bases}'
             )
             return SUCCEED
         except Exception:

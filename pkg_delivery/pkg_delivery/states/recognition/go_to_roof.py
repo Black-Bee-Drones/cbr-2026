@@ -72,6 +72,7 @@ class GoToRoof(State):
             x=config.roof_x,
             y=config.roof_y,
             z=config.takeoff_height,
+            yaw=180.0,
             reference=MoveReference.TAKEOFF
         )
 

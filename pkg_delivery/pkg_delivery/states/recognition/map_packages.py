@@ -10,19 +10,6 @@ from yasmin_ros.basic_outcomes import CANCEL, SUCCEED, TIMEOUT
 
 from .mapping_utils import MapTracker, detect_takeoff_objects
 
-# TODO: [BUG] drone_center_y dobra o centro da imagem no calculo
-# TODO: alterar a divisão de detected para len(package_detections) na hora de calcular a posição média do pacote
-# TODO: descontar altura da salinha no calculo de posição
-# TODO: no calculo usar a POSE real referenciada pelo TAKEOFF (vslam), ajustando também o yaw
-# TODO: verificar sinais dos eixos (x_world = roof_x + (center_y_img - cy) * m e y_world = roof_y - ...)
-# TODO: considerar usar mediana em vez de média pra salvar os pacotes
-# TODO: Redefinir o callback da câmera em finally
-# TODO: len(bases) = 3 fixo é hardcode, mover para config e usar argsparse pela showdebolice
-# TODO: ver se da pra remover o Union[detectionresult, any]
-# TODO: Rever outcomes
-# TODO: target_package isolado não escala para 3 pacotes. O índice mais próximo de (0, 0) serve para o primeiro, mas depois você precisa de uma fila ordenada e de um registro de quais bases já foram usadas, para não voltar a uma base já ocupada (que não pontua).
-# TODO: info logs
-
 class MapPackages(State):
     """Salva mapped_packages em metros (x, y, z), relativos ao takeoff."""
 
@@ -31,8 +18,8 @@ class MapPackages(State):
 
     def execute(self, blackboard: Blackboard) -> str:
         """Confirma o mapa e seleciona o pacote mais próximo do takeoff."""
+        camera = blackboard.get('camera')
         try:
-            camera = blackboard.get('camera')
             drone = blackboard.get('drone')
             config = blackboard.get('config')
             pkg_detector = blackboard.get('pkg_detector')
@@ -57,6 +44,7 @@ class MapPackages(State):
                 min_confirmations=config.map_packages_min_dets_to_confirm,
             )
             deadline = monotonic() + config.map_packages_detection_timeout
+            YASMIN_LOG_INFO("Starting packages mapping")
             while monotonic() < deadline:
                 objects = camera.take_photo()
                 if not isinstance(objects, list) or not objects:
@@ -74,6 +62,8 @@ class MapPackages(State):
             # 3. Publica somente o mapa confirmado.
             mapped_packages = tracker.positions
             blackboard.set('mapped_packages', mapped_packages)
+            YASMIN_LOG_INFO(f"Mapped packages: {mapped_packages}")
+
             # A distância ao takeoff considera os três eixos: X, Y e Z.
             target_index = min(
                 range(len(mapped_packages)),
@@ -87,4 +77,8 @@ class MapPackages(State):
             return SUCCEED
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
+
+        finally:
+            camera.image_processing_callback = None
             return CANCEL
+
