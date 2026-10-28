@@ -58,8 +58,8 @@ class Grid:
             else:
                 row = (grid_row-1) - (wp%grid_row)
 
-            x_wp = self.start_offset[1] - self.grid_spacing*row
-            y_wp = self.start_offset[0] + self.grid_spacing*col
+            x_wp = self.start_offset[0] - self.grid_spacing*row
+            y_wp = self.start_offset[1] + self.grid_spacing*col
 
             waypoints.append({
                 "x": x_wp,

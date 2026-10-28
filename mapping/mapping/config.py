@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
 
 
 @dataclass(frozen=True)
@@ -11,7 +10,7 @@ class Config:
     search_area_width: float = 5.0
     search_area_height: float = 5.0
     grid_spacing: float = 1.25
-    grid_start_offset: Tuple[float, float] = (-0.75, 0.5)
+    grid_start_offset: tuple[float, float] = (-0.75, 0.5)
 
     controler_p_xy = 0.221
     controler_i_xy = 0.048
@@ -83,7 +82,7 @@ class Config:
     camera_fov_v: float = 43.3
     image_center_x: float = 320.0
     image_center_y: float = 240.0
-    image_offset_x: float = 0.08 #NOTE: Update later
+    image_offset_x: float = 0.08  # NOTE: Update later
 
 
 @dataclass(frozen=True)

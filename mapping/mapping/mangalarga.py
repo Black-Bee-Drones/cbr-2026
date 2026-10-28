@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import nectar
 import rclpy
 import yasmin
-from yasmin import StateMachine
+from yasmin import Blackboard, StateMachine
 from yasmin_ros import set_ros_loggers
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 from yasmin_ros.yasmin_node import YasminNode
 
-import nectar
-
-from .config import CONFIG_PROFILES, Config
 from mapping.states import (
     CaptureAndDetect,
     CenterOnDetection,
@@ -21,6 +19,8 @@ from mapping.states import (
     ReturnToLaunch,
     Takeoff,
 )
+
+from .config import CONFIG_PROFILES, Config
 
 
 class CBRPhase1StateMachine(StateMachine):
@@ -90,17 +90,19 @@ class CBRPhase1StateMachine(StateMachine):
 def main() -> None:
     rclpy.init()
     set_ros_loggers()
-    nectar.use_executor(YasminNode.get_instance()._executor)
+
+    executor = YasminNode.get_instance()._executor
+    if executor is not None:
+        nectar.use_executor(executor)
 
     config = CONFIG_PROFILES["default"]
+    blackboard = Blackboard()
 
     sm = None
     try:
-        yasmin.YASMIN_LOG_INFO(
-            f"Phase 1 Mapping config={config}"
-        )
+        yasmin.YASMIN_LOG_INFO(f"Phase 1 Mapping config={config}")
         sm = CBRPhase1StateMachine(config)
-        outcome = sm()
+        outcome = sm(blackboard=blackboard)
         yasmin.YASMIN_LOG_INFO(f"Outcome: {outcome}")
     except KeyboardInterrupt:
         if sm is not None and sm.is_running():

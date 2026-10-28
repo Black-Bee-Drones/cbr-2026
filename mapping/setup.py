@@ -1,5 +1,3 @@
-import os
-from glob import glob
 from setuptools import find_packages, setup
 
 package_name = "mapping"
@@ -24,7 +22,7 @@ setup(
     extras_require={"test": ["pytest"]},
     entry_points={
         "console_scripts": [
-             "mangalarga = mapping.mangalarga:main",
+            "mangalarga = mapping.mangalarga:main",
         ],
     },
     scripts=[],
