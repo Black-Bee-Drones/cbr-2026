@@ -1,8 +1,8 @@
 import yasmin
-
-from ..tello import DroneTello
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
+
+from nectar.control import MavrosDrone
 
 
 class Land(State):
@@ -10,16 +10,17 @@ class Land(State):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
     def execute(self, blackboard: Blackboard):
-        if "tello" not in blackboard:
-            yasmin.YASMIN_LOG_ERROR("Tello not available...")
+
+        if "drone" not in blackboard:
+            yasmin.YASMIN_LOG_ERROR("Drone not available in blackboard...")
             return ABORT
 
-        tello:DroneTello = blackboard["tello"]
+        drone: MavrosDrone = blackboard["drone"]
 
         try:
             yasmin.YASMIN_LOG_INFO("LANDING...")
 
-            tello.land()
+            drone.land()
             
             yasmin.YASMIN_LOG_INFO("LANDING completed.")
 
