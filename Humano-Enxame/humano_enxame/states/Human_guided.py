@@ -80,9 +80,6 @@ class HumanGuided(State):
                             drone.delay(2)
                             return SUCCEED
                             
-                    case [0, 0, 0, 0, 1, 1, 0, 0, 0, 0]:  # Land
-                        drone.land() #NOTE não sei se pode fazer isso
-
                     case [0, 0, 0, 1, 0, 0, 1, 0, 0, 0]:  # Up
                         drone.move_velocity(0, 0, 0.10)
                     case [0, 0, 0, 1, 1, 1, 1, 0, 0, 0]:  # Down

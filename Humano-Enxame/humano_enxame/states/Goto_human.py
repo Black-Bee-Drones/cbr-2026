@@ -63,7 +63,7 @@ class Goto_human(State):
                         self.blank_frames = 0
                     
                     yasmin.YASMIN_LOG_INFO("HUMAN LOST...") #NOTE criar uma função de hoover para o drone enontrar o humano
-                    drone.move_velocity(5, 0, 0) #TENTATIVA  DE FAZER O DRONE ENXERGAR O PILOTO
+                    drone.move_velocity(0.05, 0, 0) #TENTATIVA  DE FAZER O DRONE ENXERGAR O PILOTO
                     
                     self.blank_frames += 1
                     continue
@@ -106,19 +106,19 @@ class Goto_human(State):
                     yasmin.YASMIN_LOG_INFO("Drone alinhado em X")
                 
                 elif  cx < LIMIT_X_LEFT:
-                    drone.move_velocity(0, -40, 0) #velociade para o drone ir a direita
+                    drone.move_velocity(0, -0.40, 0) #velociade para o drone ir a direita
                     return
                 elif  cx > LIMIT_X_RIGHT:
-                    drone.move_velocity(0, 40, 0) #velociade para o drone ir a esquerda
+                    drone.move_velocity(0, 0.40, 0) #velociade para o drone ir a esquerda
                     return
 
                 if  LIMIT_Y_DOWN <= cy <= LIMIT_Y_UP:
                     yasmin.YASMIN_LOG_INFO("Drone alinhado em Y")
                 elif cy < LIMIT_Y_DOWN:
-                    drone.move_velocity(0, 0, 20) #velociade para o drone ir para cima
+                    drone.move_velocity(0, 0, 0.20) #velociade para o drone ir para cima
                     return
                 elif cy > LIMIT_Y_UP:
-                    drone.move_velocity(0, 0, -20) #velociade para o drone ir para baixo
+                    drone.move_velocity(0, 0, -0.20) #velociade para o drone ir para baixo
                     return
 
                 if h < FOREWARD_FAST_TRESHOLD:
