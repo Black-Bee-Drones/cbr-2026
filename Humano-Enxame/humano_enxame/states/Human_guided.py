@@ -72,11 +72,11 @@ class HumanGuided(State):
                         if self.frames_landed >= MAX_FRAMES_LANDED:
                             self.lands += 1
                             self.frames_landed = 0
-                            drone.move_to(x=0, y=0, z=100, reference=MoveReference.BODY) #sobe para demonstrar que contabilizou
+                            drone.move_to(x=0, y=0, z=1, reference=MoveReference.BODY) #sobe para demonstrar que contabilizou
                             drone.delay(2)  
                                                
                         if self.lands >= LANDS:
-                            drone.move_to(x=0, y=0, z=100, reference=MoveReference.BODY) #sobe um pouco antes de ir para return     
+                            drone.move_to(x=0, y=0, z=1, reference=MoveReference.BODY) #sobe um pouco antes de ir para return     
                             drone.delay(2)
                             return SUCCEED
                             
@@ -95,7 +95,7 @@ class HumanGuided(State):
                         drone.move_velocity(-0.30, 0, 0)
 
                     case [0, 0, 0, 0, 1, 1, 1, 1, 1, 1]:  # Left
-                        drone.move_velocity(0, 20, 0)
+                        drone.move_velocity(0, 0.20, 0)
                     case [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]:  # Right
                         drone.move_velocity(0.20, 0, 0)
 
