@@ -21,7 +21,6 @@ from pkg_delivery.states import (
 )
 from pkg_delivery.states.delivery.precision_drop import NEXT_PACKAGE
 
-
 class PkgDeliveryMission(StateMachine):
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, CANCEL])

@@ -7,7 +7,6 @@ class Config():
     # --- Drone
     drone_type: Literal["mavlink", "mavros"] = "mavlink"
     connection_string: str = "udp:127.0.0.1:14551"
-    battery_connection_string: str = "udp:127.0.0.1:1455x"
     expect_lidar: bool = True
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
@@ -186,3 +185,4 @@ class Config():
             self.map_match_ambiguity_m,
         )):
             raise ValueError('Mapping tolerances must be finite and positive.')
+

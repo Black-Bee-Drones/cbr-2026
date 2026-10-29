@@ -18,6 +18,7 @@ class Takeoff(State):
         YASMIN_LOG_INFO(f"Taking off to {takeoff_height}")
 
         try:
+            input("\nArrancada do Mangalarga... Enter to proceed")
             success = drone.takeoff(takeoff_height, max_retries=5)
 
             if success:
