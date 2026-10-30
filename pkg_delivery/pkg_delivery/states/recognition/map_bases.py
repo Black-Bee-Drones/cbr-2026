@@ -3,12 +3,11 @@
 from time import monotonic
 from traceback import format_exc
 
-from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
+from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN
 
 from yasmin_ros.basic_outcomes import CANCEL, SUCCEED, TIMEOUT
 
 from .mapping_utils import MapTracker, detect_takeoff_objects
-
 
 class MapBases(State):
     """Salva mapped_bases em metros (x, y, z), relativos ao takeoff."""
@@ -19,13 +18,13 @@ class MapBases(State):
     def execute(self, blackboard: Blackboard) -> str:
         """Confirma as bases livres em várias fotos antes de publicar o mapa."""
         try:
-            camera = blackboard.get('camera')
-            drone = blackboard.get('drone')
-            config = blackboard.get('config')
-            base_detector = blackboard.get('base_detector')
-            takeoff_pose = blackboard.get('takeoff_pose')
+            camera = blackboard.get("camera")
+            drone = blackboard.get("drone")
+            config = blackboard.get("config")
+            base_detector = blackboard.get("base_detector")
+            takeoff_pose = blackboard.get("takeoff_pose")
             if takeoff_pose is None:
-                raise ValueError('Takeoff origin was not recorded.')
+                raise ValueError("Takeoff origin was not recorded.")
 
             # 1. O tamanho de cada base na imagem fornece sua distância.
             # Assim, uma mesma foto pode conter bases com alturas diferentes.
@@ -45,7 +44,8 @@ class MapBases(State):
 
             # 2. Exige que os mesmos alvos apareçam em várias fotos.
             tracker = MapTracker(
-                config, required_count=config.arena_base_count,
+                config,
+                required_count=config.arena_base_count,
                 min_confirmations=config.map_bases_min_dets_to_confirm,
             )
             deadline = monotonic() + config.map_bases_detection_timeout
@@ -60,19 +60,25 @@ class MapBases(State):
                 if tracker.confirmed:
                     break
 
-            if not tracker.confirmed:
-                return TIMEOUT
-
-            # 3. Publica somente o mapa confirmado.
+            # 3. Publica o mapa, independente se está confirmado ou não. Tratamento disso ocorre após o outcome
             mapped_bases = tracker.positions
-            blackboard.set('mapped_bases', mapped_bases)
+            blackboard.set("mapped_bases", mapped_bases)
+
+            if not tracker.confirmed:
+                YASMIN_LOG_WARN(f"MapTracker timeout reached, {len(mapped_bases)}/{tracker.required_count} bases found")
+                outcome = TIMEOUT
+            else:
+                outcome = SUCCEED
+
             YASMIN_LOG_INFO(
-                f'{len(mapped_bases)} free bases mapped in the '
-                'takeoff frame.'
-                'Mapped bases:'
-                f'{mapped_bases}'
+                f"{len(mapped_bases)}/{tracker.required_count} free bases mapped in the "
+                "takeoff frame."
+                "Mapped bases:"
+                f"{mapped_bases}"
             )
-            return SUCCEED
+            return outcome
+
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
             return CANCEL
+

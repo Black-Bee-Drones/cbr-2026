@@ -15,6 +15,7 @@ from pkg_delivery.states import (
     MapBases,
     MapPackages,
     NormalRTL,
+    PrecisionRTL,
     PrecisionCatch,
     PrecisionDrop,
     Takeoff,
@@ -47,24 +48,24 @@ class PkgDeliveryMission(StateMachine):
             "GOTO_ROOF",
             GoToRoof(),
             {
-                SUCCEED: "MAP_PACKAGES",
-                CANCEL: "NORMAL_RTL",
-            },
-        )
-
-        self.add_state(
-            "MAP_PACKAGES",
-            MapPackages(),
-            {
                 SUCCEED: "MAP_BASES",
                 CANCEL: "NORMAL_RTL",
-                TIMEOUT: "NORMAL_RTL",
             },
         )
 
         self.add_state(
             "MAP_BASES",
             MapBases(),
+            {
+                SUCCEED: "MAP_PACKAGES",
+                CANCEL: "NORMAL_RTL",
+                TIMEOUT: "NORMAL_RTL",
+            },
+        )
+
+        self.add_state(
+            "MAP_PACKAGES",
+            MapPackages(),
             {
                 SUCCEED: "GOTO_PACKAGE",
                 CANCEL: "NORMAL_RTL",
@@ -143,6 +144,12 @@ class PkgDeliveryMission(StateMachine):
         )
 
         self.add_state(
+            "PRECISION_RTL",
+            PrecisionRTL(),
+            {}
+        )
+
+        self.add_state(
             "NORMAL_RTL",
             NormalRTL(),
             {
@@ -152,3 +159,4 @@ class PkgDeliveryMission(StateMachine):
         )
 
         self.set_start_state("INIT")
+

@@ -4,9 +4,9 @@ from math import hypot
 from time import monotonic
 from traceback import format_exc
 
-from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
+from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN
 
-from yasmin_ros.basic_outcomes import CANCEL, SUCCEED, TIMEOUT
+from yasmin_ros.basic_outcomes import ABORT, SUCCEED, TIMEOUT
 
 from .mapping_utils import MapTracker, detect_takeoff_objects
 
@@ -14,18 +14,18 @@ class MapPackages(State):
     """Salva mapped_packages em metros (x, y, z), relativos ao takeoff."""
 
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, CANCEL, TIMEOUT])
+        super().__init__(outcomes=[SUCCEED, ABORT, TIMEOUT])
 
     def execute(self, blackboard: Blackboard) -> str:
         """Confirma o mapa e seleciona o pacote mais próximo do takeoff."""
-        camera = blackboard.get('camera')
+        camera = blackboard.get("camera")
         try:
-            drone = blackboard.get('drone')
-            config = blackboard.get('config')
-            pkg_detector = blackboard.get('pkg_detector')
-            takeoff_pose = blackboard.get('takeoff_pose')
+            drone = blackboard.get("drone")
+            config = blackboard.get("config")
+            pkg_detector = blackboard.get("pkg_detector")
+            takeoff_pose = blackboard.get("takeoff_pose")
             if takeoff_pose is None:
-                raise ValueError('Takeoff origin was not recorded.')
+                raise ValueError("Takeoff origin was not recorded.")
 
             # 1. Cada foto retorna detecções e suas posições no takeoff.
             def detect_packages(frame):
@@ -56,12 +56,16 @@ class MapPackages(State):
                 if tracker.confirmed:
                     break
 
-            if not tracker.confirmed:
-                return TIMEOUT
-
-            # 3. Publica somente o mapa confirmado.
+            # 3. Publica o mapa, independente se está confirmado ou não. Tratamento disso ocorre após o outcome
             mapped_packages = tracker.positions
-            blackboard.set('mapped_packages', mapped_packages)
+            blackboard.set("mapped_packages", mapped_packages)
+
+            if not tracker.confirmed:
+                YASMIN_LOG_WARN(f"MapTracker timeout reached, {len(mapped_packages)}/{tracker.required_count} bases found")
+                outcome = TIMEOUT
+            else:
+                outcome = SUCCEED
+
             YASMIN_LOG_INFO(f"Mapped packages: {mapped_packages}")
 
             # A distância ao takeoff considera os três eixos: X, Y e Z.
@@ -69,16 +73,15 @@ class MapPackages(State):
                 range(len(mapped_packages)),
                 key=lambda index: hypot(*mapped_packages[index]),
             )
-            blackboard.set('target_package', target_index)
+
+            blackboard.set("target_package", target_index)
             YASMIN_LOG_INFO(
-                f'{len(mapped_packages)} packages mapped in the '
-                'takeoff frame.'
+                f"{len(mapped_packages)} packages mapped in the "
+                "takeoff frame."
             )
-            return SUCCEED
+            return outcome
+
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
-
-        finally:
-            camera.image_processing_callback = None
-            return CANCEL
+            return ABORT
 

@@ -205,11 +205,13 @@ class MapTracker:
         if any(type(value) is not int or value < 1 for value in counts):
             raise ValueError('Counts must be positive integers.')
 
+
+        self.required_count = required_count
+        self.min_confirmations = min_confirmations
+
         self._match_radius = config.map_match_distance_m
         self._radial_tolerance = config.map_takeoff_distance_tolerance_m
         self._ambiguity_margin = config.map_match_ambiguity_m
-        self._required_count = required_count
-        self._min_confirmations = min_confirmations
         self._anchors: list[Point3D] = []
         self._position_sums: list[Point3D] = []
         self._confirmations = 0
@@ -222,7 +224,7 @@ class MapTracker:
     @property
     def confirmed(self) -> bool:
         """Indica se já há fotos suficientes para publicar o mapa."""
-        return self._confirmations >= self._min_confirmations
+        return self._confirmations >= self.min_confirmations
 
     @property
     def positions(self) -> list[Point3D]:
@@ -242,17 +244,17 @@ class MapTracker:
             (x, y, z) for x, y, z in candidates
             if all(isfinite(value) for value in (x, y, z))
         ]
-        if len(points) < self._required_count:
+        if len(points) < self.required_count:
             return False
 
         if not self._anchors:
             # Os candidatos chegam em ordem de confiança. A ordenação XYZ
             # apenas define uma ordem estável para os alvos escolhidos.
-            matched = sorted(points[:self._required_count])
+            matched = sorted(points[:self.required_count])
         else:
             matched = self._match_positions(points)
 
-        if matched is None or len(set(matched)) != self._required_count:
+        if matched is None or len(set(matched)) != self.required_count:
             return False
 
         # Só altera o mapa depois de aceitar TODOS os alvos desta foto.
@@ -287,7 +289,7 @@ class MapTracker:
         matches.sort(key=lambda match: match[1])
         # N+1 opções preservam as duas melhores associações completas.
         # Para três alvos, isso limita a busca a 4³ = 64 combinações.
-        return matches[:self._required_count + 1]
+        return matches[:self.required_count + 1]
 
     def _match_positions(self, points: list[Point3D]) -> list[Point3D] | None:
         """Associa uma detecção a cada alvo; rejeita ausência ou ambiguidade."""
@@ -302,7 +304,7 @@ class MapTracker:
         best_cost = second_cost = float('inf')
         for assignment in product(*choices_by_target):
             indices = [index for index, _ in assignment]
-            if len(set(indices)) != self._required_count:
+            if len(set(indices)) != self.required_count:
                 continue  # A mesma detecção não pode representar dois alvos.
 
             cost = sum(distance for _, distance in assignment)
@@ -318,3 +320,4 @@ class MapTracker:
         if second_cost - best_cost < self._ambiguity_margin:
             return None
         return [points[index] for index in best_indices]
+

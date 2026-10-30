@@ -65,8 +65,8 @@ class Config():
     precision_rtl_lost_tolerance: int = 5
 
     # --- Recognition
-    roof_x: float = -4.1
-    roof_y: float = 0.0
+    roof_x: float = 0.0
+    roof_y: float = 4.0
 
     map_packages_min_dets_to_confirm: int = 3
     arena_base_count: int = 3

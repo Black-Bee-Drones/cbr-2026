@@ -84,6 +84,8 @@ class Initialize(State):
         self._save_q: Optional[queue.Queue] = None
         self._save_thread: Optional[threading.Thread] = None
         self._debug_root: Optional[pathlib.Path] = None
+        self.base_detector: Optional[Detector] = None
+        self.pkg_detector: Optional[Detector] = None
 
     def execute(self, blackboard: Blackboard) -> str:
         """
@@ -104,19 +106,19 @@ class Initialize(State):
             # Load both models in parallel to reduce startup time.
             config = self.config
             with ThreadPoolExecutor(max_workers=2) as pool:
-#                fut_base = pool.submit(
-#                    self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
-#                )
-#                fut_pkg = pool.submit(
-#                    self._load_detector, 'package', self.config.pkg_model_source,
-#                    self.config.pkg_yolo_conf
-#                )
+                fut_base = pool.submit(
+                    self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
+                )
+                fut_pkg = pool.submit(
+                    self._load_detector, 'package', self.config.pkg_model_source,
+                    self.config.pkg_yolo_conf
+                )
 
                 self.blackboard = blackboard
                 self._start_debug_handler()
 
-#                self.base_detector = fut_base.result()
-#                self.pkg_detector = fut_pkg.result()
+                self.base_detector = fut_base.result()
+                self.pkg_detector = fut_pkg.result()
 
                 blackboard.set("config", self.config)
                 blackboard.set("drone", self._make_drone())
@@ -127,8 +129,8 @@ class Initialize(State):
                 blackboard.set("battery", VoltageMonitor())
 
                 # Store the models on the blackboard for other states.
-#                blackboard.set("base_detector", self.base_detector)
-#                blackboard.set("pkg_detector", self.pkg_detector)
+                blackboard.set("base_detector", self.base_detector)
+                blackboard.set("pkg_detector", self.pkg_detector)
 
                 blackboard.set("target_package", 0)
 
@@ -208,7 +210,7 @@ class Initialize(State):
         if self.config.image_source == "C920":
             return ImageHandler(
                 "C920",
-        #        image_processing_callback=callback,
+                image_processing_callback=callback,
                 config=C920Config(
                     name="down_camera",
                     profile=0,
@@ -380,7 +382,7 @@ class Initialize(State):
             vision_data["base_result"] = self.base_detector.detect(frame)
             self._save_jpg('base', 'raw', frame)
 
-        elif active_model == "pkg":
+        elif active_model == "package":
             # Usado na Fase 2 (DetectPackage e PrecisionCatch)
             vision_data["pkg_result"] = self.pkg_detector.detect(
                 frame, conf=self.config.pkg_yolo_conf
@@ -415,6 +417,7 @@ class Initialize(State):
                 ))
 
                 pids.append(PIDController(
+                    kp=config.precision_rtl_pidw_kp,
                     kd=config.precision_rtl_pidw_kd,
                     ki=config.precision_rtl_pidw_ki,
                     setpoint=config.precision_rtl_pidw_setpoint,
