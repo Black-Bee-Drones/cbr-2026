@@ -1,35 +1,40 @@
 from traceback import format_exc
 
 from nectar.control import MoveReference, VehicleDrone
-from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, State, Blackboard
-from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 from pkg_delivery.config import Config
 
-# TODO: dar uma descidinha pra detecção do pacote ficar melhor
 
 class GoToPackage(State):
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, CANCEL])
+        super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
             drone: VehicleDrone = blackboard.get("drone")
             config: Config = blackboard.get("config")
 
-            drone.move_velocity()
-
             current_package = blackboard.get("target_package")
-            pkg_x, pkg_y, _ = blackboard.get("mapped_packages")[current_package]
+            # Fica melhor se a gente usar bases e não pacotes para a movimentação inicial,
+            # a detecção de pacotes a gente faz no movimento de align
+            pkg_x, pkg_y, _ = blackboard.get("mapped_bases")[current_package]
 
-            YASMIN_LOG_INFO(f"Navigating to ({pkg_x}x, {pkg_y}y), package index: {current_package}")
-            if not drone.move_to(z=config.takeoff_height, reference=MoveReference.TAKEOFF):
-                return CANCEL
+            YASMIN_LOG_INFO(
+                f"Navigating to ({pkg_x}x, {pkg_y}y), package index: {current_package}"
+            )
+            if not drone.move_to(
+                z=config.takeoff_height, reference=MoveReference.TAKEOFF
+            ):
+                YASMIN_LOG_ERROR("Failed to navigate in z axis")
+                return ABORT
+
             success = drone.move_to(
                 x=pkg_x,
                 y=pkg_y,
                 z=config.takeoff_height,
-                reference=MoveReference.TAKEOFF
+                reference=MoveReference.TAKEOFF,
             )
 
             if success:
@@ -37,9 +42,12 @@ class GoToPackage(State):
                 return SUCCEED
 
             YASMIN_LOG_INFO("Navigation failed")
+            return ABORT
+
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
             return CANCEL
 
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
-            return CANCEL
-
+            return ABORT

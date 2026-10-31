@@ -14,18 +14,16 @@ from copy import deepcopy
 from itertools import product
 from math import cos, dist, hypot, isfinite, radians, sin
 
+import numpy as np
 from nectar.ai import Detection, DetectionResult, Detector
 from nectar.control import AltitudeSource, MoveReference, VehicleDrone
 from nectar.control.vehicle.target_computer import TargetComputer
 from nectar.control.vehicle.types import LocalPose, LocalTarget
 from nectar.utils.position_utils import PositionUtils
 from nectar.vision.utils import ImageCalculus
-
-import numpy as np
 from numpy.typing import NDArray
 
 from pkg_delivery.config import Config
-
 
 Point3D = tuple[float, float, float]
 
@@ -59,13 +57,13 @@ def detect_takeoff_objects(
         lidar_height = drone.get_altitude(AltitudeSource.LIDAR)
 
     if class_name not in detector.class_names.values():
-        raise ValueError(f'Class missing from model: {class_name}')
+        raise ValueError(f"Class missing from model: {class_name}")
     result = detector.detect(frame, conf=confidence)
     if not isinstance(result, DetectionResult):
-        raise TypeError('Detector must return DetectionResult.')
+        raise TypeError("Detector must return DetectionResult.")
     detections = result.filter_by_class([class_name]).detections
     if require_angle and any(item.angle is None for item in detections):
-        raise ValueError('Package detector did not provide an OBB angle.')
+        raise ValueError("Package detector did not provide an OBB angle.")
     detections.sort(key=lambda item: item.confidence, reverse=True)
     if not detections:
         return []
@@ -74,19 +72,20 @@ def detect_takeoff_objects(
     _validate_poses(current_pose, takeoff_pose)
     drone_height = current_pose.position.z - takeoff_pose.position.z
     if physical_size_m is not None:
-        if any(size is None or not isfinite(size) or size <= 0
-               for size in physical_size_m):
+        if any(
+            size is None or not isfinite(size) or size <= 0 for size in physical_size_m
+        ):
             raise ValueError(
-                'Set delivery_base_width_m and delivery_base_length_m in Config.'
+                "Set delivery_base_width_m and delivery_base_length_m in Config."
             )
     else:
         if surface_height is None:
             if lidar_height is None or not isfinite(lidar_height) or lidar_height <= 0:
-                raise ValueError('Lidar height must be finite and positive.')
+                raise ValueError("Lidar height must be finite and positive.")
             surface_height = drone_height - lidar_height
         distance_to_surface = drone_height - surface_height
         if not isfinite(distance_to_surface) or distance_to_surface <= 0:
-            raise ValueError('Drone must be above the mapped surface.')
+            raise ValueError("Drone must be above the mapped surface.")
 
     # Usa o tamanho real do frame recebido para converter pixels em metros.
     image_height, image_width = frame.shape[:2]
@@ -95,7 +94,8 @@ def detect_takeoff_objects(
     focal_x = ImageCalculus.focal_length_px(image_width, radians(config.camera_fov_h))
     focal_y = ImageCalculus.focal_length_px(image_height, radians(config.camera_fov_v))
     takeoff_frame = LocalPose(
-        position=takeoff_pose.position, yaw=takeoff_pose.yaw,
+        position=takeoff_pose.position,
+        yaw=takeoff_pose.yaw,
     )
 
     # 3. Converte pixel → posição relativa ao drone → posição no takeoff.
@@ -103,12 +103,16 @@ def detect_takeoff_objects(
     for detection in detections:
         pixel_x, pixel_y = detection.center
         if not isfinite(pixel_x) or not isfinite(pixel_y):
-            raise ValueError('Detection center must be finite.')
+            raise ValueError("Detection center must be finite.")
 
         if physical_size_m is not None:
             distance_to_surface = _distance_from_size(
-                detection, physical_size_m, focal_x, focal_y,
-                image_width, image_height,
+                detection,
+                physical_size_m,
+                focal_x,
+                focal_y,
+                image_width,
+                image_height,
             )
             if distance_to_surface is None:
                 continue  # Caixa inválida ou cortada não fornece uma escala útil.
@@ -182,11 +186,11 @@ def _validate_poses(
 ) -> None:
     """Exige posição e orientação válidas para transformar as coordenadas."""
     if current_pose is None or takeoff_pose is None:
-        raise ValueError('Local pose or takeoff origin is unavailable.')
+        raise ValueError("Local pose or takeoff origin is unavailable.")
     for pose in (current_pose, takeoff_pose):
         values = (pose.position.x, pose.position.y, pose.position.z, pose.yaw)
         if not all(isfinite(value) for value in values):
-            raise ValueError('Pose contains nonfinite coordinates.')
+            raise ValueError("Pose contains nonfinite coordinates.")
 
 
 class MapTracker:
@@ -198,13 +202,15 @@ class MapTracker:
     """
 
     def __init__(
-        self, config: Config, *, required_count: int = 3,
+        self,
+        config: Config,
+        *,
+        required_count: int = 3,
         min_confirmations: int = 3,
     ) -> None:
         counts = (required_count, min_confirmations)
         if any(type(value) is not int or value < 1 for value in counts):
-            raise ValueError('Counts must be positive integers.')
-
+            raise ValueError("Counts must be positive integers.")
 
         self.required_count = required_count
         self.min_confirmations = min_confirmations
@@ -230,8 +236,7 @@ class MapTracker:
     def positions(self) -> list[Point3D]:
         """Média das posições aceitas, mantendo a mesma ordem dos alvos."""
         return [
-            (x / self._confirmations, y / self._confirmations,
-             z / self._confirmations)
+            (x / self._confirmations, y / self._confirmations, z / self._confirmations)
             for x, y, z in self._position_sums
         ]
 
@@ -241,7 +246,8 @@ class MapTracker:
             return False
 
         points = [
-            (x, y, z) for x, y, z in candidates
+            (x, y, z)
+            for x, y, z in candidates
             if all(isfinite(value) for value in (x, y, z))
         ]
         if len(points) < self.required_count:
@@ -250,7 +256,7 @@ class MapTracker:
         if not self._anchors:
             # Os candidatos chegam em ordem de confiança. A ordenação XYZ
             # apenas define uma ordem estável para os alvos escolhidos.
-            matched = sorted(points[:self.required_count])
+            matched = sorted(points[: self.required_count])
         else:
             matched = self._match_positions(points)
 
@@ -264,14 +270,18 @@ class MapTracker:
         else:
             self._position_sums = [
                 (sum_x + x, sum_y + y, sum_z + z)
-                for (sum_x, sum_y, sum_z), (x, y, z)
-                in zip(self._position_sums, matched)
+                for (sum_x, sum_y, sum_z), (x, y, z) in zip(
+                    self._position_sums, matched
+                )
             ]
         self._confirmations += 1
         return True
 
     def _candidate_matches(
-        self, points: list[Point3D], anchor: Point3D, mean: Point3D,
+        self,
+        points: list[Point3D],
+        anchor: Point3D,
+        mean: Point3D,
     ) -> list[tuple[int, float]]:
         """Lista os candidatos próximos de um alvo: (índice, distância 3D)."""
         matches = []
@@ -289,7 +299,7 @@ class MapTracker:
         matches.sort(key=lambda match: match[1])
         # N+1 opções preservam as duas melhores associações completas.
         # Para três alvos, isso limita a busca a 4³ = 64 combinações.
-        return matches[:self.required_count + 1]
+        return matches[: self.required_count + 1]
 
     def _match_positions(self, points: list[Point3D]) -> list[Point3D] | None:
         """Associa uma detecção a cada alvo; rejeita ausência ou ambiguidade."""
@@ -301,7 +311,7 @@ class MapTracker:
             return None
 
         best_indices = None
-        best_cost = second_cost = float('inf')
+        best_cost = second_cost = float("inf")
         for assignment in product(*choices_by_target):
             indices = [index for index, _ in assignment]
             if len(set(indices)) != self.required_count:
@@ -320,4 +330,3 @@ class MapTracker:
         if second_cost - best_cost < self._ambiguity_margin:
             return None
         return [points[index] for index in best_indices]
-

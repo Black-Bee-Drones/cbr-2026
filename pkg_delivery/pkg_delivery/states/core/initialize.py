@@ -1,43 +1,34 @@
-from concurrent.futures import ThreadPoolExecutor
+import pathlib
 import queue
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from typing import Optional, Final, Literal
 from traceback import format_exc
-import pathlib
-
-from nectar.vision.camera.handler import ImageHandler
-from nectar.vision.camera.factory import (
-    ROSConfig,
-    IMX219Config,
-    C920Config
-)
-from nectar.ai import DetectionResult
-
-from pkg_delivery import Config
-from pkg_delivery.battery_telemetry import VoltageMonitor
-
-from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, State, Blackboard
-from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
-from yasmin_ros.yasmin_node import YasminNode
+from typing import Final, Literal, Optional
 
 import cv2
 import numpy as np
-
-from nectar.control.vehicle.drone import VehicleDrone
+from nectar.ai import Detector
 from nectar.control import (
+    DroneFactory,
     MavlinkConfig,
     MavrosConfig,
     PIDController,
     PoseSource,
-    DroneFactory
 )
+from nectar.control.vehicle.drone import VehicleDrone
+from nectar.vision.camera.factory import C920Config, ROSConfig
+from nectar.vision.camera.handler import ImageHandler
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
-from nectar.ai import Detector
+from pkg_delivery import Config
+from pkg_delivery.battery_telemetry import VoltageMonitor
 
 _JPEG_QUALITY: Final = 80
 
 # TODO: fazer o cálculo de quanto cada estado gastou de bateria, é manerinho
+
 
 class Initialize(State):
     """
@@ -73,11 +64,11 @@ class Initialize(State):
         Initialize the `Initialize` state.
 
         Parameters
-        ----------
         config : Config
+        ----------
             Global system configuration.
         """
-        super().__init__(outcomes=[SUCCEED, CANCEL])
+        super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.config: Config = config
         self.blackboard: Optional[Blackboard] = None
         self._save_dirs: set[str] = set()
@@ -104,28 +95,31 @@ class Initialize(State):
         """
         try:
             # Load both models in parallel to reduce startup time.
-            config = self.config
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_base = pool.submit(
-                    self._load_detector, 'base', self.config.base_model_source, self.config.base_yolo_conf
+                    self._load_detector,
+                    "base",
+                    self.config.base_model_source,
+                    self.config.base_yolo_conf,
                 )
-                fut_pkg = pool.submit(
-                    self._load_detector, 'package', self.config.pkg_model_source,
-                    self.config.pkg_yolo_conf
-                )
+                #                fut_pkg = pool.submit( self._load_detector, 'package', self.config.pkg_model_source, self.config.pkg_yolo_conf)
 
                 self.blackboard = blackboard
                 self._start_debug_handler()
 
                 self.base_detector = fut_base.result()
-                self.pkg_detector = fut_pkg.result()
+                #                self.pkg_detector = fut_pkg.result()
 
                 blackboard.set("config", self.config)
+
                 blackboard.set("drone", self._make_drone())
 
                 blackboard.set("active_detector", "none")
                 # Attach the unified processing callback to the camera.
-                blackboard.set("camera", self._make_camera(self._vision_callback))
+                camera = self._make_camera(self._vision_callback)
+                camera.open()
+                blackboard.set("camera", camera)
+
                 blackboard.set("battery", VoltageMonitor())
 
                 # Store the models on the blackboard for other states.
@@ -144,12 +138,25 @@ class Initialize(State):
                 blackboard.set("precision_rtl_pidy", pidy)
                 blackboard.set("precision_rtl_pidw", pidw)
 
+                if (
+                    type(self.config.pkg_catch_servo_aux_out) is not int
+                    or self.config.pkg_catch_servo_aux_out < 0
+                    or type(self.config.pkg_catch_servo_pwm) is not int
+                    or self.config.pkg_catch_servo_pwm <= 0
+                ):
+                    YASMIN_LOG_ERROR("Invalid pickup servo parameters in Config.")
+                    return ABORT
+
             return SUCCEED
+
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
+            return CANCEL
 
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
             self._stop_debug_handler()
-            return CANCEL
+            return ABORT
 
     def _make_drone(self) -> VehicleDrone:
         """
@@ -174,14 +181,14 @@ class Initialize(State):
                     connection_string=self.config.connection_string,
                     expect_lidar=self.config.expect_lidar,
                     start_driver=False,
-                    vision_pose_topic=self.config.vision_pose_topic
+                    vision_pose_topic=self.config.vision_pose_topic,
                 )
             case "mavros":
                 drone_config = MavrosConfig(
                     pose_source=PoseSource.VISION,
                     connection_string=self.config.connection_string,
                     expect_lidar=self.config.expect_lidar,
-                    start_driver=False
+                    start_driver=False,
                 )
             case _:
                 raise ValueError(f"Drone type {self.config.drone_type} not available")
@@ -189,7 +196,9 @@ class Initialize(State):
         drone = DroneFactory.create(self.config.drone_type, drone_config)
 
         if not isinstance(drone, VehicleDrone):
-            raise TypeError(f"Expected VehicleDrone for drone_type={self.config.drone_type!r}")
+            raise TypeError(
+                f"Expected VehicleDrone for drone_type={self.config.drone_type!r}"
+            )
 
         return drone
 
@@ -228,9 +237,9 @@ class Initialize(State):
         Parameters
         ----------
         label : str
-            Human-readable detector identifier (e.g. 'package', 'land').
+            Human-readable detector identifier (e.g.: 'package', 'land').
         source : str
-            Path to the model file (.pt, .engine, etc.).
+            Path to the model file (e.g.: .pt).
         conf : float
             Confidence threshold used for detections.
 
@@ -244,15 +253,19 @@ class Initialize(State):
         FileNotFoundError
             If the given path is absolute and the model file does not exist.
         """
-        YASMIN_LOG_INFO(f'Loading Detector({label})...')
-        if source and pathlib.Path(source).is_absolute() and not pathlib.Path(source).is_file():
+        YASMIN_LOG_INFO(f"Loading Detector({label})...")
+        if (
+            source
+            and pathlib.Path(source).is_absolute()
+            and not pathlib.Path(source).is_file()
+        ):
             raise FileNotFoundError(
-                f'{label} model does not exist at {source}. '
-                'Rebuild and source the indoor package to update installed models.'
+                f"{label} model does not exist at {source}. "
+                "Rebuild and source the indoor package to update installed models."
             )
         detector = Detector(model_source=source, confidence_threshold=conf)
         detector.load()
-        YASMIN_LOG_INFO(f'Detector({label}) loaded successfully!')
+        YASMIN_LOG_INFO(f"Detector({label}) loaded successfully!")
 
         return detector
 
@@ -270,9 +283,9 @@ class Initialize(State):
         start = datetime.now()
         debug_root = (
             pathlib.Path.home()
-            / 'ros2_ws'
-            / 'cbr26'
-            / start.strftime('%Y-%m-%d_%H-%M-%S')
+            / "ros2_ws"
+            / "cbr26"
+            / start.strftime("%Y-%m-%d_%H-%M-%S")
         )
         debug_root.mkdir(parents=True, exist_ok=True)
         self._debug_root = debug_root
@@ -293,9 +306,13 @@ class Initialize(State):
                     if item is None:
                         return
                     path, image = item
-                    success = cv2.imwrite(str(path), image, [int(cv2.IMWRITE_JPEG_QUALITY), _JPEG_QUALITY])
+                    success = cv2.imwrite(
+                        str(path), image, [int(cv2.IMWRITE_JPEG_QUALITY), _JPEG_QUALITY]
+                    )
                     if not success:
-                        YASMIN_LOG_ERROR(f"OpenCV I/O failure while writing frame: {path}")
+                        YASMIN_LOG_ERROR(
+                            f"OpenCV I/O failure while writing frame: {path}"
+                        )
                 except Exception as e:
                     YASMIN_LOG_ERROR(f"Exception in image saving thread: {e}")
 
@@ -307,9 +324,9 @@ class Initialize(State):
         save_thread.start()
 
         if self.blackboard is not None:
-            self.blackboard.set('debug_root', self._debug_root)
-            self.blackboard.set('save_jpg', self._save_jpg)
-            self.blackboard.set('stop_debug_handler', self._stop_debug_handler)
+            self.blackboard.set("debug_root", self._debug_root)
+            self.blackboard.set("save_jpg", self._save_jpg)
+            self.blackboard.set("stop_debug_handler", self._stop_debug_handler)
 
     def _stop_debug_handler(self) -> None:
         """
@@ -328,7 +345,9 @@ class Initialize(State):
             try:
                 q.put(None, timeout=1.0)
             except queue.Full:
-                YASMIN_LOG_ERROR("Image queue is full; stopping saver thread without sentinel.")
+                YASMIN_LOG_ERROR(
+                    "Image queue is full; stopping saver thread without sentinel."
+                )
             thread.join(timeout=3.0)
 
     def _save_jpg(self, folder: str, stem: str, image: np.ndarray) -> None:
@@ -358,7 +377,7 @@ class Initialize(State):
             self._save_dirs.add(folder)
 
         now = datetime.now()
-        path = debug_root / folder / now.strftime(f'{stem}-%Y-%m-%d_%H-%M-%S-%f.jpg')
+        path = debug_root / folder / now.strftime(f"{stem}-%Y-%m-%d_%H-%M-%S-%f.jpg")
         try:
             q.put_nowait((path, image.copy()))
         except queue.Full:
@@ -367,64 +386,69 @@ class Initialize(State):
     def _vision_callback(self, frame: np.ndarray) -> dict:
         """
         Dynamic callback:  Checks which state is active through the blackboard
-        Use blackboard.set("active_detector", "") in execute of 
+        Use blackboard.set("active_detector", "") in execute of
         """
 
-        active_model = self.blackboard.get("active_detector") if self.blackboard else "none"
+        assert self.base_detector is not None and self.pkg_detector is not None
 
-        vision_data = {
-            "base_result": None,
-            "pkg_result": None,
-            "frame": frame
-        }
+        active_model = (
+            self.blackboard.get("active_detector") if self.blackboard else "none"
+        )
+
+        vision_data = {"base_result": None, "pkg_result": None, "frame": frame}
 
         if active_model == "base":
             vision_data["base_result"] = self.base_detector.detect(frame)
-            self._save_jpg('base', 'raw', frame)
+            self._save_jpg("base", "raw", frame)
 
         elif active_model == "package":
             # Usado na Fase 2 (DetectPackage e PrecisionCatch)
             vision_data["pkg_result"] = self.pkg_detector.detect(
                 frame, conf=self.config.pkg_yolo_conf
             )
-            self._save_jpg('pkg', 'raw', frame)
+            self._save_jpg("pkg", "raw", frame)
 
         return vision_data
 
-    def _build_pid(self, state:Literal["p_rtl"]) -> list[PIDController]:
-        pids:list[PIDController] = []
+    def _build_pid(self, state: Literal["p_rtl"]) -> list[PIDController]:
+        pids: list[PIDController] = []
         config = self.config
         match state:
             case "p_rtl":
-                pids.append(PIDController(
-                    kp=config.precision_rtl_pidx_kp,
-                    kd=config.precision_rtl_pidx_kd,
-                    ki=config.precision_rtl_pidx_ki,
-                    setpoint=config.precision_rtl_pidx_setpoint,
-                    output_limits=config.precision_rtl_pidx_output_limits,
-                    integral_limits=config.precision_rtl_pidx_integral_limits,
-                    output_deadband=config.precision_rtl_pidx_output_deadband
-                ))
+                pids.append(
+                    PIDController(
+                        kp=config.precision_rtl_pidx_kp,
+                        kd=config.precision_rtl_pidx_kd,
+                        ki=config.precision_rtl_pidx_ki,
+                        setpoint=config.precision_rtl_pidx_setpoint,
+                        output_limits=config.precision_rtl_pidx_output_limits,
+                        integral_limits=config.precision_rtl_pidx_integral_limits,
+                        output_deadband=config.precision_rtl_pidx_output_deadband,
+                    )
+                )
 
-                pids.append(PIDController(
-                    kp=config.precision_rtl_pidy_kp,
-                    kd=config.precision_rtl_pidy_kd,
-                    ki=config.precision_rtl_pidy_ki,
-                    setpoint=config.precision_rtl_pidy_setpoint,
-                    output_limits=config.precision_rtl_pidy_output_limits,
-                    integral_limits=config.precision_rtl_pidy_integral_limits,
-                    output_deadband=config.precision_rtl_pidy_output_deadband
-                ))
+                pids.append(
+                    PIDController(
+                        kp=config.precision_rtl_pidy_kp,
+                        kd=config.precision_rtl_pidy_kd,
+                        ki=config.precision_rtl_pidy_ki,
+                        setpoint=config.precision_rtl_pidy_setpoint,
+                        output_limits=config.precision_rtl_pidy_output_limits,
+                        integral_limits=config.precision_rtl_pidy_integral_limits,
+                        output_deadband=config.precision_rtl_pidy_output_deadband,
+                    )
+                )
 
-                pids.append(PIDController(
-                    kp=config.precision_rtl_pidw_kp,
-                    kd=config.precision_rtl_pidw_kd,
-                    ki=config.precision_rtl_pidw_ki,
-                    setpoint=config.precision_rtl_pidw_setpoint,
-                    output_limits=config.precision_rtl_pidw_output_limits,
-                    integral_limits=config.precision_rtl_pidw_integral_limits,
-                    output_deadband=config.precision_rtl_pidw_output_deadband
-                ))
+                pids.append(
+                    PIDController(
+                        kp=config.precision_rtl_pidw_kp,
+                        kd=config.precision_rtl_pidw_kd,
+                        ki=config.precision_rtl_pidw_ki,
+                        setpoint=config.precision_rtl_pidw_setpoint,
+                        output_limits=config.precision_rtl_pidw_output_limits,
+                        integral_limits=config.precision_rtl_pidw_integral_limits,
+                        output_deadband=config.precision_rtl_pidw_output_deadband,
+                    )
+                )
 
         return pids
-

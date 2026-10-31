@@ -2,8 +2,9 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import Literal
 
+
 @dataclass
-class Config():
+class Config:
     # --- Drone
     drone_type: Literal["mavlink", "mavros"] = "mavlink"
     connection_string: str = "udp:127.0.0.1:14551"
@@ -42,12 +43,14 @@ class Config():
     # --- Detector
     yolo_imgsz: int = 640
     # Landing bases
-    base_model_source: str = "yolo26n.pt"
+    base_model_source: str = (
+        "/home/jetson/ros2_ws/src/pkg_delivery/ai_model/delivery_base.pt"
+    )
     base_yolo_conf: float = 0.65
     base_class_name: str = "delivery_base"
     # Package
     # returns a angle (radians) in [-π/4, 3π/4)
-    pkg_model_source: str = "yolo26n-obb.pt"
+    #    pkg_model_source: str = "ai_model/package-obb.pt"
     pkg_yolo_conf: float = 0.65
     package_class_name: str = "package"
 
@@ -57,14 +60,17 @@ class Config():
     pid_kd: float = 0.0
 
     # --- Core
-    takeoff_height: float = 3.0
+    takeoff_height: float = 1.5
     rtl_height: float = 3.0
-    max_altitude: float = 5.0 # TODO: verify the maximum altitude limit.
+    max_altitude: float = 5.0  # TODO: verify the maximum altitude limit.
 
     precision_rtl_output_vz: float = -0.2
     precision_rtl_lost_tolerance: int = 5
 
+    land_altitude: float = 0.0
+
     # --- Recognition
+    roof_step_back_x: float = -2.0
     roof_x: float = 0.0
     roof_y: float = 4.0
 
@@ -97,29 +103,41 @@ class Config():
     controller_pkg_p_xy: float = 0.1067
     controller_pkg_i_xy: float = 0.0
     controller_pkg_d_xy: float = 0.0
-    pkg_output_limits: tuple[float, float] = (-0.17, 0.17) # captain's number
+    pkg_output_limits: tuple[float, float] = (-0.17, 0.17)  # captain's number
 
     pkg_detect_warmup_frames: int = 2
 
-    pkg_rejection_radius_max: float = 0.35  # Max radius (in meters) to accept a "valid" pkg detection
+    pkg_rejection_radius_max: float = (
+        0.35  # Max radius (in meters) to accept a "valid" pkg detection
+    )
 
     pkg_center_threshold_px: float = 70.0
     pkg_center_threshold: float = 0.18
-    pkg_center_yaw_tolerance_deg: float = 3.0   # degrees tolerance to consider the longitudinal axis aligned with the 19.5 cm face of the pkg
+    pkg_center_yaw_tolerance_deg: float = 3.0  # degrees tolerance to consider the longitudinal axis aligned with the 19.5 cm face of the pkg
 
     pkg_center_required_frames: int = 3
 
     pkg_descend_step: float = 0.20  # Fixed descent step after alignment, in meters.
-    pkg_descend_speed: float = 0.20  # Vertical speed while descending, in meters per second.
+    pkg_descend_speed: float = (
+        0.20  # Vertical speed while descending, in meters per second.
+    )
     pkg_land_height: float = 0.10  # Start landing below this lidar height, in meters.
     pkg_descend_precision: float = 0.02  # Stop margin for each descent step, in meters.
-    pkg_grab_height_tolerance: float = 0.05  # Tolerance for lidar height to consider it "zero" for the grab action.
+    pkg_grab_height_tolerance: float = (
+        0.05  # Tolerance for lidar height to consider it "zero" for the grab action.
+    )
 
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
     pkg_catch_servo_pwm: int = 1500  # PWM value to actuate the catch servo.
-    pkg_drop_height: float = 0.0  # Lidar height for releasing the package; zero is allowed.
-    pkg_drop_height_tolerance: float = 0.05  # Allowed margin above the drop height, in meters.
-    pkg_drop_servo_pwm: int = 1000  # PWM value to release the package; calibrate for the gripper.
+    pkg_drop_height: float = (
+        0.0  # Lidar height for releasing the package; zero is allowed.
+    )
+    pkg_drop_height_tolerance: float = (
+        0.05  # Allowed margin above the drop height, in meters.
+    )
+    pkg_drop_servo_pwm: int = (
+        1000  # PWM value to release the package; calibrate for the gripper.
+    )
 
     # descend_kp: float = 0.16
     # descend_vel_min: float = 0.10
@@ -159,30 +177,43 @@ class Config():
 
     def __post_init__(self) -> None:
         """Validate fixed camera geometry and mapping tolerances once."""
-        if not all(isfinite(size) and size > 0 for size in (
-            self.camera_width, self.camera_height,
-        )):
-            raise ValueError('Invalid camera resolution.')
-        if not all(isfinite(fov) and 0 < fov < 180 for fov in (
-            self.camera_fov_h, self.camera_fov_v,
-        )):
-            raise ValueError(
-                'Camera fields of view must be between 0 and 180 degrees.'
+        if not all(
+            isfinite(size) and size > 0
+            for size in (
+                self.camera_width,
+                self.camera_height,
             )
-        if not all(isfinite(offset) for offset in (
-            self.camera_offset_x, self.camera_offset_y,
-        )):
-            raise ValueError('Camera offsets must be finite.')
-        if (self.map_package_surface_height_m is not None
-                and not isfinite(self.map_package_surface_height_m)):
-            raise ValueError('Mapping surface height must be finite or None.')
+        ):
+            raise ValueError("Invalid camera resolution.")
+        if not all(
+            isfinite(fov) and 0 < fov < 180
+            for fov in (
+                self.camera_fov_h,
+                self.camera_fov_v,
+            )
+        ):
+            raise ValueError("Camera fields of view must be between 0 and 180 degrees.")
+        if not all(
+            isfinite(offset)
+            for offset in (
+                self.camera_offset_x,
+                self.camera_offset_y,
+            )
+        ):
+            raise ValueError("Camera offsets must be finite.")
+        if self.map_package_surface_height_m is not None and not isfinite(
+            self.map_package_surface_height_m
+        ):
+            raise ValueError("Mapping surface height must be finite or None.")
         for size in (self.delivery_base_width_m, self.delivery_base_length_m):
             if size is None or not isfinite(size) or size <= 0:
-                raise ValueError('Delivery base dimensions must be positive meters.')
-        if not all(isfinite(value) and value > 0 for value in (
-            self.map_match_distance_m,
-            self.map_takeoff_distance_tolerance_m,
-            self.map_match_ambiguity_m,
-        )):
-            raise ValueError('Mapping tolerances must be finite and positive.')
-
+                raise ValueError("Delivery base dimensions must be positive meters.")
+        if not all(
+            isfinite(value) and value > 0
+            for value in (
+                self.map_match_distance_m,
+                self.map_takeoff_distance_tolerance_m,
+                self.map_match_ambiguity_m,
+            )
+        ):
+            raise ValueError("Mapping tolerances must be finite and positive.")

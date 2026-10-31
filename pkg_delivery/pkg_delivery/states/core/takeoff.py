@@ -1,14 +1,15 @@
-from yasmin import State, Blackboard, YASMIN_LOG_INFO, YASMIN_LOG_ERROR
-from yasmin_ros.basic_outcomes import CANCEL, SUCCEED
+from traceback import format_exc
 
 from nectar.control import VehicleDrone
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
+
 from pkg_delivery import Config
 
-from traceback import format_exc
 
 class Takeoff(State):
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, CANCEL])
+        super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
 
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
@@ -22,15 +23,20 @@ class Takeoff(State):
             success = drone.takeoff(takeoff_height, max_retries=5)
 
             if success:
-                # Use the same origin and heading as MoveReference.TAKEOFF.
-                blackboard.set("takeoff_pose", getattr(drone, "_takeoff_local", None) or drone.local_pose)
+                blackboard.set(
+                    "takeoff_pose",
+                    getattr(drone, "_takeoff_local", None) or drone.local_pose,
+                )
                 YASMIN_LOG_INFO("Successful takoff")
                 return SUCCEED
             else:
                 YASMIN_LOG_INFO("Takeoff failed")
                 return CANCEL
 
-        except Exception:
-            YASMIN_LOG_ERROR(format_exc())
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
             return CANCEL
 
+        except Exception:
+            YASMIN_LOG_ERROR(format_exc())
+            return ABORT

@@ -15,12 +15,17 @@ from pkg_delivery.states import (
     MapBases,
     MapPackages,
     NormalRTL,
-    PrecisionRTL,
     PrecisionCatch,
     PrecisionDrop,
+    PrecisionRTL,
     Takeoff,
 )
-from pkg_delivery.states.delivery.precision_drop import NEXT_PACKAGE
+from pkg_delivery.states.delivery.precision_drop import (
+    NEXT_PACKAGE,
+    NORMAL_RTL,
+    PRECISION_RTL,
+)
+
 
 class PkgDeliveryMission(StateMachine):
     def __init__(self) -> None:
@@ -31,7 +36,7 @@ class PkgDeliveryMission(StateMachine):
             Initialize(Config()),
             {
                 SUCCEED: "TAKEOFF",
-                CANCEL: CANCEL,
+                ABORT: ABORT,
             },
         )
 
@@ -49,7 +54,7 @@ class PkgDeliveryMission(StateMachine):
             GoToRoof(),
             {
                 SUCCEED: "MAP_BASES",
-                CANCEL: "NORMAL_RTL",
+                ABORT: "NORMAL_RTL",
             },
         )
 
@@ -57,38 +62,36 @@ class PkgDeliveryMission(StateMachine):
             "MAP_BASES",
             MapBases(),
             {
-                SUCCEED: "MAP_PACKAGES",
-                CANCEL: "NORMAL_RTL",
-                TIMEOUT: "NORMAL_RTL",
-            },
-        )
-
-        self.add_state(
-            "MAP_PACKAGES",
-            MapPackages(),
-            {
                 SUCCEED: "GOTO_PACKAGE",
                 CANCEL: "NORMAL_RTL",
                 TIMEOUT: "NORMAL_RTL",
             },
         )
 
+        #        self.add_state(
+        #            "MAP_PACKAGES",
+        #            MapPackages(),
+        #            {
+        #                SUCCEED: "GOTO_PACKAGE",
+        #                ABORT: "NORMAL_RTL",
+        #                TIMEOUT: "NORMAL_RTL",
+        #            },
+        #        )
+
         self.add_state(
             "GOTO_PACKAGE",
             GoToPackage(),
             {
                 SUCCEED: "DETECT_PACKAGE",
-                CANCEL: "NORMAL_RTL",
+                ABORT: "NORMAL_RTL",
             },
         )
 
+        super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.add_state(
             "DETECT_PACKAGE",
             DetectPackage(),
-            {
-                SUCCEED: "ALIGN",
-                ABORT: "ALIGN",
-            },
+            {SUCCEED: "ALIGN", ABORT: "ALIGN", CANCEL: "NORMAL_RTL"},
         )
 
         self.add_state(
@@ -97,8 +100,10 @@ class PkgDeliveryMission(StateMachine):
             {
                 RETRY: "DETECT_PACKAGE",
                 SUCCEED: "PRECISION_CATCH",
-                ABORT: "NORMAL_RTL",
-                TIMEOUT: "NORMAL_RTL",
+                NORMAL_RTL: "NORMAL_RTL",
+                PRECISION_RTL: "PRECISION_RTL",
+                CANCEL: "NORMAL_RTL",
+                TIMEOUT: "DETECT_PACKAGE",
             },
         )
 
@@ -117,7 +122,7 @@ class PkgDeliveryMission(StateMachine):
             GoToDelivery(),
             {
                 SUCCEED: "DETECT_DELIVERY_BASE",
-                CANCEL: "NORMAL_RTL",
+                ABORT: "NORMAL_RTL",
             },
         )
 
@@ -143,11 +148,15 @@ class PkgDeliveryMission(StateMachine):
             },
         )
 
-        self.add_state(
-            "PRECISION_RTL",
-            PrecisionRTL(),
-            {}
-        )
+        #        self.add_state(
+        #            "PRECISION_RTL",
+        #            PrecisionRTL(),
+        #            {
+        #                SUCCEED: SUCCEED,
+        #                ABORT: CANCEL,
+        #                TIMEOUT: CANCEL
+        #            }
+        #        )
 
         self.add_state(
             "NORMAL_RTL",
@@ -159,4 +168,3 @@ class PkgDeliveryMission(StateMachine):
         )
 
         self.set_start_state("INIT")
-

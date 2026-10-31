@@ -4,17 +4,18 @@ from traceback import format_exc
 
 from nectar.control import AltitudeSource, MoveReference, VehicleDrone
 from nectar.control.pid import PIDController
-from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
-from yasmin_ros.basic_outcomes import ABORT, RETRY, SUCCEED, TIMEOUT
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT
 
 from pkg_delivery.config import Config
+from pkg_delivery.states.delivery.precision_drop import NORMAL_RTL, PRECISION_RTL
 
 
 class Align(State):
     """Align and descend in steps until lidar height is within the zero tolerance."""
 
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, RETRY, ABORT, TIMEOUT])
+        super().__init__(outcomes=[ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT])
         self._reset()
 
     def _reset(self) -> None:
@@ -42,14 +43,20 @@ class Align(State):
         precision = config.pkg_descend_precision
         speed = config.pkg_descend_speed
         timeout = config.pkg_descend_timeout
-        if (not all(isfinite(value) for value in (step, precision, speed, timeout))
-                or step <= 0.0
-                or precision <= 0.0 or speed <= 0.0 or timeout <= 0.0):
+        if (
+            not all(isfinite(value) for value in (step, precision, speed, timeout))
+            or step <= 0.0
+            or precision <= 0.0
+            or speed <= 0.0
+            or timeout <= 0.0
+        ):
             raise ValueError("Invalid package descent parameters in Config.")
 
         # Read the lidar throughout the descent so each command can stop at its target.
         next_height = max(0.0, height - step)
-        YASMIN_LOG_INFO(f"Descending from {height:.2f} m to {next_height:.2f} m after alignment.")
+        YASMIN_LOG_INFO(
+            f"Descending from {height:.2f} m to {next_height:.2f} m after alignment."
+        )
         final_descent = height <= step
         start_time = monotonic()
         try:
@@ -57,12 +64,17 @@ class Align(State):
                 height = self._height(drone)
                 if self._at_zero(height, config):
                     return SUCCEED
-                if not final_descent and height <= next_height + min(precision, step / 2):
+                if not final_descent and height <= next_height + min(
+                    precision, step / 2
+                ):
                     return RETRY
                 if monotonic() - start_time >= timeout:
                     return TIMEOUT
                 drone.move_velocity(
-                    vx=0.0, vy=0.0, vz=-speed, vyaw=0.0,
+                    vx=0.0,
+                    vy=0.0,
+                    vz=-speed,
+                    vyaw=0.0,
                     reference=MoveReference.BODY,
                 )
                 sleep(0.05)
@@ -85,7 +97,10 @@ class Align(State):
             if blackboard.get("package_detection_failed"):
                 drone.move_velocity()
                 self._reset()
-                return ABORT
+                if blackboard.get("collected_packages"):
+                    return PRECISION_RTL
+                else:
+                    return NORMAL_RTL
 
             if self._start_time is None or self._target_package != target_index:
                 self._reset()
@@ -135,9 +150,11 @@ class Align(State):
             # The OBB model reports its angle in radians.
             error_yaw = degrees(getattr(package, "angle", 0.0))
 
-            if (abs(error_x) <= config.pkg_center_threshold_px
-                    and abs(error_y) <= config.pkg_center_threshold_px
-                    and abs(error_yaw) <= config.pkg_center_yaw_tolerance_deg):
+            if (
+                abs(error_x) <= config.pkg_center_threshold_px
+                and abs(error_y) <= config.pkg_center_threshold_px
+                and abs(error_yaw) <= config.pkg_center_yaw_tolerance_deg
+            ):
                 self._aligned_frames += 1
                 drone.move_velocity()
                 if self._aligned_frames >= config.pkg_center_required_frames:
@@ -160,6 +177,10 @@ class Align(State):
                 reference=MoveReference.BODY,
             )
             return RETRY
+
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
+            return CANCEL
 
         except Exception:
             YASMIN_LOG_ERROR(f"Package control failed: {format_exc()}")

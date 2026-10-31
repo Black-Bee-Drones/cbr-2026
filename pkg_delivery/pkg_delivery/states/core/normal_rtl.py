@@ -1,8 +1,9 @@
 from traceback import format_exc
 
-from nectar.control import VehicleDrone, MoveReference
-from yasmin import Blackboard, State, YASMIN_LOG_ERROR, YASMIN_LOG_INFO
-from yasmin_ros.basic_outcomes import SUCCEED, CANCEL
+from nectar.control import MoveReference, VehicleDrone
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
+
 
 class NormalRTL(State):
     """
@@ -24,11 +25,12 @@ class NormalRTL(State):
     ---------------
     None
     """
+
     def __init__(self) -> None:
         """
         Initialize the `NormalRTL` state and register possible outcomes.
         """
-        super().__init__(outcomes=[SUCCEED, CANCEL])
+        super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.blackboard: Blackboard
 
     def execute(self, blackboard: Blackboard) -> str:
@@ -45,7 +47,7 @@ class NormalRTL(State):
            a. If `True`, log success and return `SUCCEED`.
            b. If `False`, log failure and return `CANCEL`.
         6. Catch any unhandled exceptions during execution, log the stack trace, and return `CANCEL`.
-        7. Execute the `finally` block to invoke `stop_debug(blackboard)`, terminating 
+        7. Execute the `finally` block to invoke `stop_debug(blackboard)`, terminating
            image logging worker threads before exiting the state.
 
         Outcomes
@@ -85,9 +87,13 @@ class NormalRTL(State):
             YASMIN_LOG_INFO("Normal RTL execution failed")
             return CANCEL
 
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
+            return CANCEL
+
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
-            return CANCEL
+            return ABORT
 
         finally:
             self.stop_debug()
@@ -101,4 +107,3 @@ class NormalRTL(State):
                 self.blackboard.get("stop_debug_handler")()
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
-
