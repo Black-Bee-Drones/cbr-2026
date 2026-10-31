@@ -1,5 +1,3 @@
-import datetime
-
 import yasmin
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
@@ -11,13 +9,10 @@ from nectar.control import (
     PoseSource
 )
 
-from nectar.vision import ImageHandler, OpenCVConfig
+from nectar.vision import ImageHandler, ROSDepthConfig
 
 
-from ..constants import (
-    IMAGE_WIDTH,
-    IMAGE_HEIGHT
-)
+from ..constants import D435I_ALIGNED_DEPTH_TOPIC, D435I_COLOR_TOPIC
 
 #NOTE talvez criar função de monitorar bateria
 
@@ -45,32 +40,48 @@ class Initialize(State):
             return ABORT
 
 
+        camera = None
         try:
             yasmin.YASMIN_LOG_INFO("Initializing Camera...")
 
-            cam_config = OpenCVConfig(width=IMAGE_WIDTH, height=IMAGE_HEIGHT)
-
-            camera = ImageHandler(
-                image_source='/webcam', #muda dependendo do tópico da camera
-                config=cam_config,
-                image_processing_callback=self.camera_callback,
+            cam_config = ROSDepthConfig(
+                topic=D435I_COLOR_TOPIC,
+                compressed=False,
+                depth_topic=D435I_ALIGNED_DEPTH_TOPIC,
+                depth_compressed=False,
+                depth_encoding="passthrough",
             )
-            
+            camera = ImageHandler(
+                image_source="ros_depth",
+                config=cam_config,
+            )
+
             camera.open()
-            frame = camera.take_photo()
+            frame = camera.take_photo(timeout_sec=3.0)
 
             if frame is None:
                 yasmin.YASMIN_LOG_ERROR("Failed to get frame from camera.")
+                camera.cleanup()
+                return ABORT
+
+            depth_frame = camera.camera.get_depth_frame(wait_for_new=True, timeout=3.0)
+            if depth_frame is None:
+                yasmin.YASMIN_LOG_ERROR(
+                    f"Failed to get depth frame from {D435I_ALIGNED_DEPTH_TOPIC}."
+                )
+                camera.cleanup()
                 return ABORT
 
             blackboard["camera"] = camera
-            yasmin.YASMIN_LOG_INFO(f"Camera ready!")
+            yasmin.YASMIN_LOG_INFO(
+                f"D435i color and aligned depth ready: {D435I_COLOR_TOPIC}, "
+                f"{D435I_ALIGNED_DEPTH_TOPIC}"
+            )
 
         except Exception as e:
+            if camera is not None:
+                camera.cleanup()
             yasmin.YASMIN_LOG_ERROR(f"Camera failed: {e}")
             return ABORT
 
         return SUCCEED
-    
-    def camera_callback(self, image):
-        return image #NOTE caso quisermos utilizar algum tipo de processamento de imagem
