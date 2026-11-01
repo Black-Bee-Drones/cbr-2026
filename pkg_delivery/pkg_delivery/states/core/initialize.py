@@ -4,7 +4,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from traceback import format_exc
-from typing import Final, Literal, Optional
+from typing import Final, Literal
 
 import cv2
 import numpy as np
@@ -24,6 +24,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 from pkg_delivery import Config
 from pkg_delivery.battery_telemetry import VoltageMonitor
+from pkg_delivery.states.recognition.mapping_utils import detect_takeoff_objects
 
 _JPEG_QUALITY: Final = 80
 
@@ -70,13 +71,11 @@ class Initialize(State):
         """
         super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.config: Config = config
-        self.blackboard: Optional[Blackboard] = None
+        self.blackboard: Blackboard
         self._save_dirs: set[str] = set()
-        self._save_q: Optional[queue.Queue] = None
-        self._save_thread: Optional[threading.Thread] = None
-        self._debug_root: Optional[pathlib.Path] = None
-        self.base_detector: Optional[Detector] = None
-        self.pkg_detector: Optional[Detector] = None
+        self._save_q: queue.Queue
+        self._save_thread: threading.Thread
+        self._debug_root: pathlib.Path
 
     def execute(self, blackboard: Blackboard) -> str:
         """
@@ -96,28 +95,24 @@ class Initialize(State):
         try:
             blackboard.set("drone", self._make_drone())
             camera = self._make_camera(self._vision_callback)
-            camera.open()
+            YASMIN_LOG_INFO(
+                f"{camera.camera} ready, callback: {camera.image_processing_callback}"
+            )
             blackboard.set("camera", camera)
+
             # Load both models in parallel to reduce startup time.
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                fut_base = pool.submit(
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                fut_model = pool.submit(
                     self._load_detector,
-                    "base",
-                    self.config.base_model_source,
-                    self.config.base_yolo_conf,
-                )
-                fut_pkg = pool.submit(
-                    self._load_detector,
-                    "package",
-                    self.config.pkg_model_source,
-                    self.config.pkg_yolo_conf,
+                    "model",
+                    self.config.ai_model_source,
+                    self.config.yolo_conf,
                 )
 
                 self.blackboard = blackboard
                 self._start_debug_handler()
 
-                self.base_detector = fut_base.result()
-                self.pkg_detector = fut_pkg.result()
+                self.ai_detector = fut_model.result()
 
                 blackboard.set("config", self.config)
 
@@ -127,8 +122,7 @@ class Initialize(State):
                 blackboard.set("battery", VoltageMonitor())
 
                 # Store the models on the blackboard for other states.
-                blackboard.set("base_detector", self.base_detector)
-                blackboard.set("pkg_detector", self.pkg_detector)
+                blackboard.set("ai_detector", self.ai_detector)
 
                 blackboard.set("target_package", 0)
 
@@ -151,6 +145,7 @@ class Initialize(State):
                     YASMIN_LOG_ERROR("Invalid pickup servo parameters in Config.")
                     return ABORT
 
+            camera.open()
             return SUCCEED
 
         except KeyboardInterrupt:
@@ -342,9 +337,6 @@ class Initialize(State):
         q = self._save_q
         thread = self._save_thread
 
-        self._save_q = None
-        self._save_thread = None
-
         if q is not None and thread is not None and thread.is_alive():
             try:
                 q.put(None, timeout=1.0)
@@ -393,24 +385,46 @@ class Initialize(State):
         Use blackboard.set("active_detector", "") in execute of
         """
 
-        assert self.base_detector is not None and self.pkg_detector is not None
+        if self.ai_detector is None:
+            YASMIN_LOG_WARN("No detector available to _vision_callback")
 
         active_model = (
             self.blackboard.get("active_detector") if self.blackboard else "none"
         )
 
         vision_data = {"base_result": None, "pkg_result": None, "frame": frame}
+        class_name = ""
+        key = ""
+
+        YASMIN_LOG_INFO(f"Running vision callback on {active_model} model")
 
         if active_model == "base":
-            vision_data["base_result"] = self.base_detector.detect(frame)
-            self._save_jpg("base", "raw", frame)
+            class_name = self.config.base_class_name
+            key = "base_result"
+        if active_model == "package":
+            class_name = self.config.pkg_class_name
+            key = "pkg_result"
 
-        elif active_model == "package":
-            # Usado na Fase 2 (DetectPackage e PrecisionCatch)
-            vision_data["pkg_result"] = self.pkg_detector.detect(
-                frame, conf=self.config.pkg_yolo_conf
+        try:
+            vision_data[key] = detect_takeoff_objects(
+                frame,
+                self.ai_detector,
+                self.blackboard.get("drone"),
+                self.blackboard.get("takeoff_pose"),
+                self.config,
+                class_name=class_name,
+                confidence=self.config.yolo_conf,
+                physical_size_m=(
+                    self.config.delivery_base_width_m,
+                    self.config.delivery_base_length_m,
+                ),
             )
-            self._save_jpg("pkg", "raw", frame)
+
+        except Exception:
+            YASMIN_LOG_WARN(format_exc())
+            return vision_data
+
+        self._save_jpg("base", "raw", frame)
 
         return vision_data
 

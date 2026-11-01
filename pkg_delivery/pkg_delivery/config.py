@@ -41,23 +41,12 @@ class Config:
     camera_offset_y: float = 0.0  # meters left of the drone center
 
     # --- Detector
-    yolo_imgsz: int = 640
-    # Landing bases
-    base_model_source: str = (
-        "/home/jetson/ros2_ws/src/pkg_delivery/ai_model/delivery_base.pt"
-    )
-    base_yolo_conf: float = 0.65
-    base_class_name: str = "delivery_base"
-    # Package
-    # returns a angle (radians) in [-π/4, 3π/4)
-    pkg_model_source: str = "ai_model/package-obb.pt"
-    pkg_yolo_conf: float = 0.65
-    package_class_name: str = "package"
-
-    # --- PID
-    pid_kp: float = 0.0
-    pid_ki: float = 0.0
-    pid_kd: float = 0.0
+    yolo_imgsz: int = 320
+    ai_model_source: str = "/home/jetson/ros2_ws/src/pkg_delivery/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
+    yolo_conf: float = 0.65
+    base_class_name: str = "base"
+    pkg_class_name: str = "package"
+    cross_class_name: str = "cross"
 
     # --- Core
     takeoff_height: float = 1.5
@@ -72,7 +61,7 @@ class Config:
     # --- Recognition
     roof_step_back_x: float = -2.0
     roof_x: float = 0.0
-    roof_y: float = 4.0
+    roof_y: float = 3.0
     map_altitude: float = 3.0
 
     map_packages_min_dets_to_confirm: int = 3

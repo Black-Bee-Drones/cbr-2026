@@ -32,17 +32,17 @@ class DetectPackage(State):
             config = blackboard.get("config")
             target_index = blackboard.get("target_package")
             target = blackboard.get("mapped_packages")[target_index]
-            pkg_detector = blackboard.get("pkg_detector")
+            ai_detector = blackboard.get("ai_detector")
             takeoff_pose = blackboard.get("takeoff_pose")
 
             camera.image_processing_callback = lambda frame: detect_takeoff_objects(
                 frame,
-                pkg_detector,
+                ai_detector,
                 drone,
                 takeoff_pose,
                 config,
                 class_name=config.package_class_name,
-                confidence=config.pkg_yolo_conf,
+                confidence=config.yolo_conf,
                 require_angle=True,
             )
 

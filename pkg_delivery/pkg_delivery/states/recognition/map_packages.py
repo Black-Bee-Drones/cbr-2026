@@ -19,10 +19,11 @@ class MapPackages(State):
     def execute(self, blackboard: Blackboard) -> str:
         """Confirma o mapa e seleciona o pacote mais próximo do takeoff."""
         camera = blackboard.get("camera")
+        blackboard.set("active_detector", "package")
         try:
             drone = blackboard.get("drone")
             config = blackboard.get("config")
-            pkg_detector = blackboard.get("pkg_detector")
+            ai_detector = blackboard.get("ai_detector")
             takeoff_pose = blackboard.get("takeoff_pose")
             if takeoff_pose is None:
                 raise ValueError("Takeoff origin was not recorded.")
@@ -31,12 +32,12 @@ class MapPackages(State):
             def detect_packages(frame):
                 return detect_takeoff_objects(
                     frame,
-                    pkg_detector,
+                    ai_detector,
                     drone,
                     takeoff_pose,
                     config,
                     class_name=config.package_class_name,
-                    confidence=config.pkg_yolo_conf,
+                    confidence=config.yolo_conf,
                     require_angle=True,
                 )
 

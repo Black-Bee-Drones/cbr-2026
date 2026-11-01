@@ -23,7 +23,7 @@ class DetectDeliveryBase(State):
             drone = blackboard.get("drone")
             camera = blackboard.get("camera")
             config = blackboard.get("config")
-            detector = blackboard.get("base_detector")
+            ai_detector = blackboard.get("ai_detector")
             target = blackboard.get("mapped_bases")[blackboard.get("target_base")]
             takeoff_pose = blackboard.get("takeoff_pose")
             if self._start_time is None:
@@ -42,12 +42,12 @@ class DetectDeliveryBase(State):
 
             camera.image_processing_callback = lambda frame: detect_takeoff_objects(
                 frame,
-                detector,
+                ai_detector,
                 drone,
                 takeoff_pose,
                 config,
                 class_name=config.base_class_name,
-                confidence=config.base_yolo_conf,
+                confidence=config.yolo_conf,
                 # Reutiliza o Z mapeado: perto da base, sua caixa pode
                 # sair da imagem e deixar de servir para estimar distância.
                 surface_height_m=target[2],

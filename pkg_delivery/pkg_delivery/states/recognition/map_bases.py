@@ -6,7 +6,7 @@ from traceback import format_exc
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED, TIMEOUT
 
-from .mapping_utils import MapTracker, detect_takeoff_objects
+from .mapping_utils import MapTracker
 
 
 class MapBases(State):
@@ -19,40 +19,15 @@ class MapBases(State):
         """Confirma as bases livres em várias fotos antes de publicar o mapa."""
         try:
             camera = blackboard.get("camera")
-            drone = blackboard.get("drone")
             config = blackboard.get("config")
-            base_detector = blackboard.get("base_detector")
             takeoff_pose = blackboard.get("takeoff_pose")
+
+            blackboard.set("active_detector", "base")
 
             if takeoff_pose is None:
                 raise ValueError("Takeoff origin was not recorded.")
 
-            # 1. O tamanho de cada base na imagem fornece sua distância.
-            # Assim, uma mesma foto pode conter bases com alturas diferentes.
-            def detect_bases(frame):
-                try:
-                    return detect_takeoff_objects(
-                        frame,
-                        base_detector,
-                        drone,
-                        takeoff_pose,
-                        config,
-                        class_name=config.base_class_name,
-                        confidence=config.base_yolo_conf,
-                        physical_size_m=(
-                            config.delivery_base_width_m,
-                            config.delivery_base_length_m,
-                        ),
-                    )
-
-                except Exception:
-                    YASMIN_LOG_WARN(format_exc())
-                    return []
-
-            old_callback = camera.image_processing_callback
-            camera.image_processing_callback = detect_bases
-
-            # 2. Exige que os mesmos alvos apareçam em várias fotos.
+            # 1. Exige que os mesmos alvos apareçam em várias fotos.
             tracker = MapTracker(
                 config,
                 required_count=config.arena_base_count,
@@ -60,7 +35,7 @@ class MapBases(State):
             )
             deadline = monotonic() + config.map_bases_detection_timeout
             while monotonic() < deadline:
-                objects = camera.take_photo(wait_for_new=True)
+                objects = camera.take_photo(wait_for_new=True)["base_result"]
                 if not isinstance(objects, list) or not objects:
                     continue
 
@@ -70,7 +45,7 @@ class MapBases(State):
                 if tracker.confirmed:
                     break
 
-            # 3. Publica o mapa, independente se está confirmado ou não. Tratamento disso ocorre após o outcome
+            # 2. Publica o mapa, independente se está confirmado ou não. Tratamento disso ocorre após o outcome
             mapped_bases = tracker.positions
             blackboard.set("mapped_bases", mapped_bases)
 
@@ -88,7 +63,6 @@ class MapBases(State):
                 "Mapped bases:"
                 f"{mapped_bases}"
             )
-            camera.image_processing_callback = old_callback
             return outcome
 
         except KeyboardInterrupt:
