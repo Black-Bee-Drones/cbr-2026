@@ -1,10 +1,12 @@
+import nectar
 import rclpy
 import yasmin
-from yasmin import Blackboard, blackboard
+from yasmin import Blackboard
 from yasmin_ros import set_ros_loggers
 from yasmin_ros.yasmin_node import YasminNode
-import nectar
+
 from pkg_delivery.mission_state_machine import PkgDeliveryMission
+
 
 def mangalarga() -> None:
     rclpy.init()
@@ -33,6 +35,6 @@ def mangalarga() -> None:
         nectar.shutdown()
         rclpy.shutdown()
 
+
 if __name__ == "__main__":
     mangalarga()
-

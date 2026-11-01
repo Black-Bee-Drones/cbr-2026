@@ -4,22 +4,8 @@ from yasmin import StateMachine
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT
 
 from pkg_delivery import Config
-from pkg_delivery.states import (
-    Align,
-    DetectDeliveryBase,
-    DetectPackage,
-    GoToDelivery,
-    GoToPackage,
-    GoToRoof,
-    Initialize,
-    MapBases,
-    MapPackages,
-    NormalRTL,
-    PrecisionCatch,
-    PrecisionDrop,
-    PrecisionRTL,
-    Takeoff,
-)
+from pkg_delivery.states import *
+from pkg_delivery.states.core.end import END
 from pkg_delivery.states.delivery.precision_drop import (
     NEXT_PACKAGE,
     NORMAL_RTL,
@@ -29,14 +15,15 @@ from pkg_delivery.states.delivery.precision_drop import (
 
 class PkgDeliveryMission(StateMachine):
     def __init__(self) -> None:
-        super().__init__(outcomes=[SUCCEED, CANCEL])
+        super().__init__(outcomes=[END, ABORT])
 
         self.add_state(
             "INIT",
             Initialize(Config()),
             {
                 SUCCEED: "TAKEOFF",
-                ABORT: ABORT,
+                ABORT: "END",
+                CANCEL: "END",
             },
         )
 
@@ -45,7 +32,7 @@ class PkgDeliveryMission(StateMachine):
             Takeoff(),
             {
                 SUCCEED: "GOTO_ROOF",
-                CANCEL: CANCEL,
+                CANCEL: "END",
             },
         )
 
@@ -55,6 +42,7 @@ class PkgDeliveryMission(StateMachine):
             {
                 SUCCEED: "MAP_BASES",
                 ABORT: "NORMAL_RTL",
+                CANCEL: "END",
             },
         )
 
@@ -87,7 +75,6 @@ class PkgDeliveryMission(StateMachine):
             },
         )
 
-        super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.add_state(
             "DETECT_PACKAGE",
             DetectPackage(),
@@ -148,23 +135,18 @@ class PkgDeliveryMission(StateMachine):
             },
         )
 
-        #        self.add_state(
-        #            "PRECISION_RTL",
-        #            PrecisionRTL(),
-        #            {
-        #                SUCCEED: SUCCEED,
-        #                ABORT: CANCEL,
-        #                TIMEOUT: CANCEL
-        #            }
-        #        )
+        self.add_state(
+            "PRECISION_RTL",
+            PrecisionRTL(),
+            {SUCCEED: "END", ABORT: "END", TIMEOUT: "END"},
+        )
 
         self.add_state(
             "NORMAL_RTL",
             NormalRTL(),
-            {
-                SUCCEED: SUCCEED,
-                CANCEL: CANCEL,
-            },
+            {SUCCEED: "END", CANCEL: "END", ABORT: "END"},
         )
+
+        self.add_state("END", End(), {END: END})
 
         self.set_start_state("INIT")

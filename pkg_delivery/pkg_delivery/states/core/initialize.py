@@ -94,6 +94,10 @@ class Initialize(State):
             correctly, or `CANCEL` if any exception was raised.
         """
         try:
+            blackboard.set("drone", self._make_drone())
+            camera = self._make_camera(self._vision_callback)
+            camera.open()
+            blackboard.set("camera", camera)
             # Load both models in parallel to reduce startup time.
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_base = pool.submit(
@@ -102,23 +106,23 @@ class Initialize(State):
                     self.config.base_model_source,
                     self.config.base_yolo_conf,
                 )
-                #                fut_pkg = pool.submit( self._load_detector, 'package', self.config.pkg_model_source, self.config.pkg_yolo_conf)
+                fut_pkg = pool.submit(
+                    self._load_detector,
+                    "package",
+                    self.config.pkg_model_source,
+                    self.config.pkg_yolo_conf,
+                )
 
                 self.blackboard = blackboard
                 self._start_debug_handler()
 
                 self.base_detector = fut_base.result()
-                #                self.pkg_detector = fut_pkg.result()
+                self.pkg_detector = fut_pkg.result()
 
                 blackboard.set("config", self.config)
 
-                blackboard.set("drone", self._make_drone())
-
                 blackboard.set("active_detector", "none")
                 # Attach the unified processing callback to the camera.
-                camera = self._make_camera(self._vision_callback)
-                camera.open()
-                blackboard.set("camera", camera)
 
                 blackboard.set("battery", VoltageMonitor())
 

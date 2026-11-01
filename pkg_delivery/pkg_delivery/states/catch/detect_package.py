@@ -45,7 +45,7 @@ class DetectPackage(State):
                 confidence=config.pkg_yolo_conf,
                 require_angle=True,
             )
-            camera.open()
+
             objects = camera.take_photo()
             if not isinstance(objects, list):
                 return SUCCEED

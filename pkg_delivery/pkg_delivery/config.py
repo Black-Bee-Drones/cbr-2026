@@ -28,11 +28,11 @@ class Config:
     image_source: str = "C920"
 
     camera_width: int = 640
-    camera_width_center: int = camera_width // 2
+    camera_width_center: float = camera_width / 2
     camera_width_offset: int = 0
 
     camera_height: int = 480
-    camera_height_center: int = camera_height // 2
+    camera_height_center: float = camera_height / 2
     camera_height_offset: int = 0
 
     camera_fov_h: float = 70.42
@@ -50,7 +50,7 @@ class Config:
     base_class_name: str = "delivery_base"
     # Package
     # returns a angle (radians) in [-π/4, 3π/4)
-    #    pkg_model_source: str = "ai_model/package-obb.pt"
+    pkg_model_source: str = "ai_model/package-obb.pt"
     pkg_yolo_conf: float = 0.65
     package_class_name: str = "package"
 
@@ -73,6 +73,7 @@ class Config:
     roof_step_back_x: float = -2.0
     roof_x: float = 0.0
     roof_y: float = 4.0
+    map_altitude: float = 3.0
 
     map_packages_min_dets_to_confirm: int = 3
     arena_base_count: int = 3

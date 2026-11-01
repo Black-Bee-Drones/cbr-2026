@@ -15,7 +15,9 @@ class Align(State):
     """Align and descend in steps until lidar height is within the zero tolerance."""
 
     def __init__(self) -> None:
-        super().__init__(outcomes=[ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT])
+        super().__init__(
+            outcomes=[ABORT, CANCEL, NORMAL_RTL, PRECISION_RTL, RETRY, SUCCEED, TIMEOUT]
+        )
         self._reset()
 
     def _reset(self) -> None:

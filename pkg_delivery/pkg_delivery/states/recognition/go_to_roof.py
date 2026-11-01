@@ -29,40 +29,6 @@ class GoToRoof(State):
         super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
 
     def execute(self, blackboard: Blackboard) -> str:
-        """
-        Execute the phase-4 roof navigation pipeline.
-
-        Detailed Logic
-        --------------
-        1. Retrieve `drone` and `config` instances from the blackboard.
-        2. Log the target phase-4 roof coordinates `(config.roof_x, config.roof_y)`.
-        3. Command the drone to move to `(x=config.roof_x, y=config.roof_y, z=config.takeoff_height)`
-           using `MoveReference.TAKEOFF`.
-        4. If navigation completes successfully (`success == True`):
-           a. Log successful navigation to the phase-4 roof.
-           b. Return outcome `SUCCEED`.
-        5. If navigation fails (`success == False`):
-           a. Log navigation failure.
-           b. Return outcome `ABORT`.
-
-        Outcomes
-        --------
-        SUCCEED : str
-            Returned when the drone reaches the designated phase-4 roof position and altitude.
-        ABORT : str
-            Returned when `drone.move_to()` returns `False`, indicating that position navigation
-            failed or was interrupted.
-
-        Parameters
-        ----------
-        blackboard : Blackboard
-            Shared state machine data storage.
-
-        Returns
-        -------
-        str
-            State transition outcome (`SUCCEED` or `ABORT`).
-        """
         try:
             drone: VehicleDrone = blackboard.get("drone")
             config: Config = blackboard.get("config")
