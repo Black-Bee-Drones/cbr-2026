@@ -40,7 +40,7 @@ def detect_takeoff_objects(
     require_angle: bool = False,
     surface_height_m: float | None = None,
     physical_size_m: tuple[float | None, float | None] | None = None,
-) -> list[tuple[Detection, Point3D]]:
+) -> tuple[list[tuple[Detection, Point3D]], np.ndarray]:
     """Retorna (detecção, posição XYZ no takeoff), por confiança decrescente.
 
     surface_height_m: Z já conhecido do alvo, por exemplo durante a entrega.
@@ -59,6 +59,7 @@ def detect_takeoff_objects(
     if class_name not in detector.class_names.values():
         raise ValueError(f"Class missing from model: {class_name}")
     result = detector.detect(frame, conf=confidence)
+    annotated_frame = detector.draw_detections(frame, result)
     if not isinstance(result, DetectionResult):
         raise TypeError("Detector must return DetectionResult.")
     detections = result.filter_by_class([class_name]).detections
@@ -66,7 +67,7 @@ def detect_takeoff_objects(
         raise ValueError("Package detector did not provide an OBB angle.")
     detections.sort(key=lambda item: item.confidence, reverse=True)
     if not detections:
-        return []
+        return [], np.ndarray(0)
 
     # 2. Prepara a geometria da câmera e a distância dos pacotes, se aplicável.
     _validate_poses(current_pose, takeoff_pose)
@@ -133,7 +134,7 @@ def detect_takeoff_objects(
         )
         x, y, z = PositionUtils.get_body_distance(local_target, takeoff_frame)
         objects.append((detection, (float(x), float(y), float(z))))
-    return objects
+    return objects, annotated_frame
 
 
 def _distance_from_size(

@@ -406,7 +406,7 @@ class Initialize(State):
             key = "pkg_result"
 
         try:
-            vision_data[key] = detect_takeoff_objects(
+            vision_data[key], annotated_frame = detect_takeoff_objects(
                 frame,
                 self.ai_detector,
                 self.blackboard.get("drone"),
@@ -424,7 +424,8 @@ class Initialize(State):
             YASMIN_LOG_WARN(format_exc())
             return vision_data
 
-        self._save_jpg("base", "raw", frame)
+        self._save_jpg(key, "raw", frame)
+        self._save_jpg(key, "annotated", annotated_frame)
 
         return vision_data
 

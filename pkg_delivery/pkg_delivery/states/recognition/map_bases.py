@@ -60,7 +60,7 @@ class MapBases(State):
             YASMIN_LOG_INFO(
                 f"{len(mapped_bases)}/{tracker.required_count} free bases mapped in the "
                 "takeoff frame."
-                "Mapped bases:"
+                " Mapped bases:"
                 f"{mapped_bases}"
             )
             return outcome
