@@ -5,10 +5,11 @@ from traceback import format_exc
 from nectar.control import AltitudeSource, MoveReference, VehicleDrone
 from nectar.control.pid import PIDController
 from nectar.vision.camera.handler import ImageHandler
+from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT
 
-from pkg_delivery.utils import meters_per_pixel, pixel_to_body
+from pkg_delivery import meters_per_pixel, pixel_to_body
 from pkg_delivery.config import Config
 from pkg_delivery.states.delivery.precision_drop import NORMAL_RTL, PRECISION_RTL
 
@@ -17,6 +18,7 @@ class Align(State):
     """Align and descend in steps until lidar height is within the zero tolerance."""
 
     def __init__(self) -> None:
+        super().__init__(outcomes=[SUCCEED, CANCEL, ABORT])
         super().__init__(outcomes=[SUCCEED, CANCEL, ABORT])
         self._reset()
 
@@ -87,7 +89,24 @@ class Align(State):
         try:
             drone: VehicleDrone = blackboard.get("drone")
             camera: ImageHandler = blackboard.get("camera")
+            drone: VehicleDrone = blackboard.get("drone")
+            camera: ImageHandler = blackboard.get("camera")
             config: Config = blackboard.get("config")
+            blackboard.set("active_detector", "package")
+            pid_x = blackboard.get("align_pidx")
+            pid_y = blackboard.get("align_pidy")
+            pid_w = blackboard.get("align_pidw")
+
+            pid_x.reset()
+            pid_y.reset()
+            pid_w.reset()
+
+            while True:
+                height = self._height(drone)
+                if self._at_zero(height, config):
+                    drone.move_velocity()
+                    self._reset()
+                    return SUCCEED
             blackboard.set("active_detector", "package")
             pid_x = blackboard.get("align_pidx")
             pid_y = blackboard.get("align_pidy")
@@ -126,7 +145,7 @@ class Align(State):
                     drone.move_velocity(
                         vx=0.0,
                         vy=0.0,
-                        vz=-config.catch_align_descend_vz,
+                        vz=config.catch_align_descend_vz,
                         vyaw=0.0,
                     )
 
@@ -139,8 +158,8 @@ class Align(State):
                 YASMIN_LOG_INFO(f"vx = {-vx} | vy = {-vy} | vz = 0.0 | vw = {-vw}")
 
                 drone.move_velocity(
-                    vx=-vx,
-                    vy=-vy,
+                    vx=vx,
+                    vy=vy,
                     vz=0.0,
                     vyaw=vw,
                 )
