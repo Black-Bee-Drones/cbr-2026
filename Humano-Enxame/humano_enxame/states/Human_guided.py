@@ -1,3 +1,4 @@
+import time
 import yasmin
 
 from yasmin import State, Blackboard
@@ -15,7 +16,8 @@ from ..hand_gesture_detector import (
 
 from ..constants import (
     MAX_FRAMES_LANDED,
-    LANDS
+    LANDS,
+    SECONDS_HOLD_GESTURE
 )
 
 
@@ -29,10 +31,11 @@ class HumanGuided(State):
                 ABORT
             ]
         )
-        
+
         self.lands = 0
         self.frames_landed = 0
-        
+        self.return_start = 0
+
 
 
     def execute(self, blackboard: Blackboard):
@@ -44,28 +47,43 @@ class HumanGuided(State):
             return ABORT
 
         drone: MavrosDrone = blackboard["drone"]
-        
+
         if "camera" not in blackboard:
             yasmin.YASMIN_LOG_ERROR(
                 "Camera not available"
             )
-            
+
         camera = blackboard["camera"]
-        
+
 
         try:
 
             while True:
 
                 frame = camera.take_photo()
-                
+
                 if frame is None:
                     continue
-                
+
                 detector = HAND_DETECTOR()
-                
+
                 result = detector.detect(frame)
-                
+
+                if result == [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]:
+                    drone.move_velocity(0, 0, 0) # ele vai ficar parado esperandoos 2s p confirmar o gesto
+
+                    if self.return_start is None:
+                        self.return_start = time.monotonic()
+                        yasmin.YASMIN_LOG_INFO("RETURN gesture detected")
+
+                    elif time.monotonic() - self.return_start >= SECONDS_HOLD_GESTURE:
+                        yasmin.YASMIN_LOG_INFO('RETURN confirmed')
+                        return SUCCEED
+
+                    continue
+
+                self.return_start = None
+
                 match result:
                     case [1, 1, 1, 1, 0, 0, 1, 1, 1, 1]:  # Landed gesture
                         self.frames_landed  +=1
@@ -73,8 +91,8 @@ class HumanGuided(State):
                             self.lands += 1
                             self.frames_landed = 0
                             drone.move_to(x=0, y=0, z=1, reference=MoveReference.BODY) #sobe para demonstrar que contabilizou
-                            drone.delay(2)  
-                                               
+                            drone.delay(2)
+
                         if self.lands >= LANDS:
                             drone.move_to(x=0, y=0, z=1, reference=MoveReference.BODY) #sobe um pouco antes de ir para return     
                             drone.delay(2)
@@ -82,7 +100,7 @@ class HumanGuided(State):
                             
                     case [0, 0, 0, 1, 0, 0, 1, 0, 0, 0]:  # Up
                         drone.move_velocity(0, 0, 0.10)
-                    case [0, 0, 0, 1, 1, 1, 1, 0, 0, 0]:  # Down
+                    case [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]:  # Down
                         drone.move_velocity(0, 0, -0.10)
 
                     case [0, 0, 0, 1, 1, 1, 1, 0, 0, 0]:  # Forward
