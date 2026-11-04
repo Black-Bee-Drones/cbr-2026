@@ -70,27 +70,28 @@ class PkgDeliveryMission(StateMachine):
             "GOTO_PACKAGE",
             GoToPackage(),
             {
-                SUCCEED: "DETECT_PACKAGE",
+                SUCCEED: "ALIGN",
                 ABORT: "NORMAL_RTL",
             },
         )
 
-        self.add_state(
-            "DETECT_PACKAGE",
-            DetectPackage(),
-            {SUCCEED: "ALIGN", ABORT: "ALIGN", CANCEL: "NORMAL_RTL"},
-        )
+        # self.add_state(
+        #     "DETECT_PACKAGE",
+        #     DetectPackage(),
+        #     {SUCCEED: "ALIGN", ABORT: "ALIGN", CANCEL: "NORMAL_RTL"},
+        # )
 
         self.add_state(
             "ALIGN",
             Align(),
             {
-                RETRY: "DETECT_PACKAGE",
+                # RETRY: "DETECT_PACKAGE",
                 SUCCEED: "PRECISION_CATCH",
-                NORMAL_RTL: "NORMAL_RTL",
-                PRECISION_RTL: "PRECISION_RTL",
+                # NORMAL_RTL: "NORMAL_RTL",
+                # PRECISION_RTL: "PRECISION_RTL",
                 CANCEL: "NORMAL_RTL",
-                TIMEOUT: "DETECT_PACKAGE",
+                # TIMEOUT: "DETECT_PACKAGE",
+                ABORT: "NORMAL_RTL",
             },
         )
 
@@ -98,7 +99,7 @@ class PkgDeliveryMission(StateMachine):
             "PRECISION_CATCH",
             PrecisionCatch(),
             {
-                RETRY: "DETECT_PACKAGE",
+                RETRY: "ALIGN",
                 SUCCEED: "GOTO_DELIVERY",
                 ABORT: "NORMAL_RTL",
             },
@@ -135,11 +136,11 @@ class PkgDeliveryMission(StateMachine):
             },
         )
 
-        self.add_state(
-            "PRECISION_RTL",
-            PrecisionRTL(),
-            {SUCCEED: "END", ABORT: "END", TIMEOUT: "END"},
-        )
+        # self.add_state(
+        #     "PRECISION_RTL",
+        #     PrecisionRTL(),
+        #     {SUCCEED: "END", ABORT: "END", TIMEOUT: "END"},
+        # )
 
         self.add_state(
             "NORMAL_RTL",

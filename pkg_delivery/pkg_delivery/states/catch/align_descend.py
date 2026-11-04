@@ -4,9 +4,11 @@ from traceback import format_exc
 
 from nectar.control import AltitudeSource, MoveReference, VehicleDrone
 from nectar.control.pid import PIDController
+from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT
 
+from pkg_delivery import meters_per_pixel, pixel_to_body
 from pkg_delivery.config import Config
 from pkg_delivery.states.delivery.precision_drop import NORMAL_RTL, PRECISION_RTL
 
@@ -15,9 +17,7 @@ class Align(State):
     """Align and descend in steps until lidar height is within the zero tolerance."""
 
     def __init__(self) -> None:
-        super().__init__(
-            outcomes=[ABORT, CANCEL, NORMAL_RTL, PRECISION_RTL, RETRY, SUCCEED, TIMEOUT]
-        )
+        super().__init__(outcomes=[SUCCEED, CANCEL, ABORT])
         self._reset()
 
     def _reset(self) -> None:
@@ -84,102 +84,128 @@ class Align(State):
             drone.move_velocity()
 
     def execute(self, blackboard: Blackboard) -> str:
-        drone: VehicleDrone = blackboard.get("drone")
         try:
+            drone: VehicleDrone = blackboard.get("drone")
+            camera: ImageHandler = blackboard.get("camera")
             config: Config = blackboard.get("config")
-            target_index = blackboard.get("target_package")
-            blackboard.get("mapped_packages")[target_index]
+            blackboard.set("active_detector", "package")
+            pid_x = blackboard.get("align_pidx")
+            pid_y = blackboard.get("align_pidy")
+            pid_w = blackboard.get("align_pidw")
 
-            height = self._height(drone)
-            if self._at_zero(height, config):
-                drone.move_velocity()
-                self._reset()
-                return SUCCEED
+            pid_x.reset()
+            pid_y.reset()
+            pid_w.reset()
 
-            if blackboard.get("package_detection_failed"):
-                drone.move_velocity()
-                self._reset()
-                if blackboard.get("collected_packages"):
-                    return PRECISION_RTL
-                else:
-                    return NORMAL_RTL
-
-            if self._start_time is None or self._target_package != target_index:
-                self._reset()
-                self._target_package = target_index
-                self._start_time = monotonic()
-                self._pids = [
-                    PIDController(
-                        kp=config.controller_pkg_p_xy,
-                        ki=config.controller_pkg_i_xy,
-                        kd=config.controller_pkg_d_xy,
-                        output_limits=config.pkg_output_limits,
-                        setpoint=0.0,
-                    ),
-                    PIDController(
-                        kp=config.controller_pkg_p_xy,
-                        ki=config.controller_pkg_i_xy,
-                        kd=config.controller_pkg_d_xy,
-                        output_limits=config.pkg_output_limits,
-                        setpoint=0.0,
-                    ),
-                    PIDController(
-                        kp=config.controller_pkg_yaw_kp,
-                        ki=config.controller_pkg_i_xy,
-                        kd=config.controller_pkg_d_xy,
-                        output_limits=(-0.4, 0.4),
-                        setpoint=0.0,
-                    ),
-                ]
-
-            if monotonic() - self._start_time >= config.pkg_centering_timeout:
-                YASMIN_LOG_ERROR("Package centering timed out.")
-                drone.move_velocity()
-                self._reset()
-                return TIMEOUT
-
-            package = blackboard.get("package_detection")
-            blackboard.set("package_detection", None)
-            if package is None:
-                self._aligned_frames = 0
-                for pid in self._pids:
-                    pid.reset()
-                drone.move_velocity()
-                return RETRY
-
-            error_x = package.center[0] - config.camera_width / 2
-            error_y = package.center[1] - config.camera_height / 2
-            # The OBB model reports its angle in radians.
-            error_yaw = degrees(getattr(package, "angle", 0.0))
-
-            if (
-                abs(error_x) <= config.pkg_center_threshold_px
-                and abs(error_y) <= config.pkg_center_threshold_px
-                and abs(error_yaw) <= config.pkg_center_yaw_tolerance_deg
-            ):
-                self._aligned_frames += 1
-                drone.move_velocity()
-                if self._aligned_frames >= config.pkg_center_required_frames:
-                    YASMIN_LOG_INFO("Package centering confirmed.")
-                    outcome = self._descend(drone, config, height)
+            while True:
+                height = self._height(drone)
+                if self._at_zero(height, config):
+                    drone.move_velocity()
                     self._reset()
-                    return outcome
-                return RETRY
+                    return SUCCEED
 
-            self._aligned_frames = 0
-            pid_x, pid_y, pid_yaw = self._pids
-            output_x = pid_x.update(error_x)
-            output_y = pid_y.update(error_y)
-            output_yaw = pid_yaw.update(error_yaw)
-            drone.move_velocity(
-                vx=-output_y,
-                vy=-output_x,
-                vz=0.0,
-                vyaw=output_yaw,
-                reference=MoveReference.BODY,
-            )
-            return RETRY
+                result = camera.take_photo(wait_for_new=True)["pkg_result"]  # type: ignore
+                try:
+                    detection, pkg = result[0]
+                except Exception:
+                    YASMIN_LOG_INFO("package lost")
+                    continue
 
+                pkg_x, pkg_y, _ = pkg
+                pkg_w = degrees(detection.angle)
+
+                forward, left = pixel_to_body(pkg_x, pkg_y, height, config)
+
+                if (
+                    forward < config.pkg_align_threshold_y
+                    and left < config.pkg_align_threshold_x
+                ):
+                    YASMIN_LOG_INFO(
+                        f"aligned to the package, descending at {config.catch_align_descend_vz} m/s"
+                    )
+                    drone.move_velocity(
+                        vx=0.0,
+                        vy=0.0,
+                        vz=config.catch_align_descend_vz,
+                        vyaw=0.0,
+                    )
+
+                    continue
+
+                vx = pid_x.update(forward)
+                vy = pid_y.update(left)
+                vw = pid_w.update(pkg_w)
+                YASMIN_LOG_INFO(f"forward: {forward} | left: {left}")
+                YASMIN_LOG_INFO(f"vx = {-vx} | vy = {-vy} | vz = 0.0 | vw = {-vw}")
+
+                drone.move_velocity(
+                    vx=-vx,
+                    vy=-vy,
+                    vz=0.0,
+                    vyaw=vw,
+                )
+
+        #     if blackboard.get("package_detection_failed"):
+        #         drone.move_velocity()
+        #         self._reset()
+        #         if blackboard.get("collected_packages"):
+        #             return PRECISION_RTL
+        #         else:
+        #             return NORMAL_RTL
+        #
+        #     if self._start_time is None or self._target_package != target_index:
+        #         self._reset()
+        #         self._target_package = target_index
+        #         self._start_time = monotonic()
+        #
+        #     if monotonic() - self._start_time >= config.pkg_centering_timeout:
+        #         YASMIN_LOG_ERROR("Package centering timed out.")
+        #         drone.move_velocity()
+        #         self._reset()
+        #         return TIMEOUT
+        #
+        #     package = blackboard.get("package_detection")
+        #     blackboard.set("package_detection", None)
+        #     if package is None:
+        #         self._aligned_frames = 0
+        #         for pid in self._pids:
+        #             pid.reset()
+        #         drone.move_velocity()
+        #         return RETRY
+        #
+        #     error_x = package.center[0] - config.camera_width / 2
+        #     error_y = package.center[1] - config.camera_height / 2
+        #     # The OBB model reports its angle in radians.
+        #     error_yaw = degrees(getattr(package, "angle", 0.0))
+        #
+        #     if (
+        #         abs(error_x) <= config.pkg_center_threshold_px
+        #         and abs(error_y) <= config.pkg_center_threshold_px
+        #         and abs(error_yaw) <= config.pkg_center_yaw_tolerance_deg
+        #     ):
+        #         self._aligned_frames += 1
+        #         drone.move_velocity()
+        #         if self._aligned_frames >= config.pkg_center_required_frames:
+        #             YASMIN_LOG_INFO("Package centering confirmed.")
+        #             outcome = self._descend(drone, config, height)
+        #             self._reset()
+        #             return outcome
+        #         return RETRY
+        #
+        #     self._aligned_frames = 0
+        #     pid_x, pid_y, pid_yaw = self._pids
+        #     output_x = pid_x.update(error_x)
+        #     output_y = pid_y.update(error_y)
+        #     output_yaw = pid_yaw.update(error_yaw)
+        #     drone.move_velocity(
+        #         vx=-output_y,
+        #         vy=-output_x,
+        #         vz=0.0,
+        #         vyaw=output_yaw,
+        #         reference=MoveReference.BODY,
+        #     )
+        #     return RETRY
+        #
         except KeyboardInterrupt:
             YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
             return CANCEL

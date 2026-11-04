@@ -73,9 +73,9 @@ class Initialize(State):
         self.config: Config = config
         self.blackboard: Blackboard
         self._save_dirs: set[str] = set()
-        self._save_q: queue.Queue
-        self._save_thread: threading.Thread
-        self._debug_root: pathlib.Path
+        self._save_q: queue.Queue = queue.Queue()
+        self._save_thread: threading.Thread = threading.Thread()
+        self._debug_root: pathlib.Path = pathlib.Path()
 
     def execute(self, blackboard: Blackboard) -> str:
         """
@@ -136,6 +136,11 @@ class Initialize(State):
                 blackboard.set("precision_rtl_pidy", pidy)
                 blackboard.set("precision_rtl_pidw", pidw)
 
+                pidx, pidy, pidw = self._build_pid("align")
+                blackboard.set("align_pidx", pidx)
+                blackboard.set("align_pidy", pidy)
+                blackboard.set("align_pidw", pidw)
+
                 if (
                     type(self.config.pkg_catch_servo_aux_out) is not int
                     or self.config.pkg_catch_servo_aux_out < 0
@@ -146,6 +151,10 @@ class Initialize(State):
                     return ABORT
 
             camera.open()
+            if camera.take_photo(wait_for_new=True):
+                YASMIN_LOG_INFO("Camera ready")
+            else:
+                YASMIN_LOG_WARN("Camera take_photo failed")
             return SUCCEED
 
         except KeyboardInterrupt:
@@ -429,7 +438,7 @@ class Initialize(State):
 
         return vision_data
 
-    def _build_pid(self, state: Literal["p_rtl"]) -> list[PIDController]:
+    def _build_pid(self, state: Literal["p_rtl", "align"]) -> list[PIDController]:
         pids: list[PIDController] = []
         config = self.config
         match state:
@@ -467,6 +476,37 @@ class Initialize(State):
                         output_limits=config.precision_rtl_pidw_output_limits,
                         integral_limits=config.precision_rtl_pidw_integral_limits,
                         output_deadband=config.precision_rtl_pidw_output_deadband,
+                    )
+                )
+
+            case "align":
+                pids.append(
+                    PIDController(
+                        kp=config.controller_pkg_p_xy,
+                        ki=config.controller_pkg_i_xy,
+                        kd=config.controller_pkg_d_xy,
+                        output_limits=config.pkg_output_limits,
+                        setpoint=0.0,
+                    )
+                )
+
+                pids.append(
+                    PIDController(
+                        kp=config.controller_pkg_p_xy,
+                        ki=config.controller_pkg_i_xy,
+                        kd=config.controller_pkg_d_xy,
+                        output_limits=config.pkg_output_limits,
+                        setpoint=0.0,
+                    )
+                )
+
+                pids.append(
+                    PIDController(
+                        kp=config.controller_pkg_yaw_kp,
+                        ki=config.controller_pkg_i_xy,
+                        kd=config.controller_pkg_d_xy,
+                        output_limits=(-0.4, 0.4),
+                        setpoint=0.0,
                     )
                 )
 

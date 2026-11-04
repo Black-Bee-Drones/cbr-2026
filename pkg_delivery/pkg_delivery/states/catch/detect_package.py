@@ -30,23 +30,8 @@ class DetectPackage(State):
             camera = blackboard.get("camera")
             drone = blackboard.get("drone")
             config = blackboard.get("config")
-            target_index = blackboard.get("target_package")
-            target = blackboard.get("mapped_packages")[target_index]
-            ai_detector = blackboard.get("ai_detector")
-            takeoff_pose = blackboard.get("takeoff_pose")
 
-            camera.image_processing_callback = lambda frame: detect_takeoff_objects(
-                frame,
-                ai_detector,
-                drone,
-                takeoff_pose,
-                config,
-                class_name=config.package_class_name,
-                confidence=config.yolo_conf,
-                require_angle=True,
-            )
-
-            objects = camera.take_photo()
+            objects = camera.take_photo()["pkkg"]
             if not isinstance(objects, list):
                 return SUCCEED
             candidates = []

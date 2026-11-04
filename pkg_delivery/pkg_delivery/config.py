@@ -62,12 +62,12 @@ class Config:
     roof_step_back_x: float = -2.0
     roof_x: float = 0.0
     roof_y: float = 3.0
-    map_altitude: float = 3.0
+    map_altitude: float = 3.5
 
-    map_packages_min_dets_to_confirm: int = 3
-    arena_base_count: int = 3
-    map_bases_min_dets_to_confirm: int = 3
-    map_bases_detection_timeout: float = 3.0
+    map_packages_min_dets_to_confirm: int = 1
+    arena_base_count: int = 2
+    map_bases_min_dets_to_confirm: int = 1
+    map_bases_detection_timeout: float = 20.0
     # Z comum da superfície detectada dos pacotes, em metros do takeoff.
     # Todos ficam lado a lado, na mesma altura de 1,5 m.
     # None: estima Z pela altitude do drone menos o lidar; o lidar deve medir
@@ -82,9 +82,14 @@ class Config:
     map_takeoff_distance_tolerance_m: float = 0.25  # maximum radial variation
     map_match_ambiguity_m: float = 0.05  # minimum assignment cost difference
 
+    # --- Catch Align
+    pkg_align_threshold_x = 0.2
+    pkg_align_threshold_y = 0.2
+    catch_align_descend_vz = 0.2
+
     # --- Timeouts (seconds)
     precision_rtl_timeout: float = 300.0
-    map_packages_detection_timeout: float = 3.0
+    map_packages_detection_timeout: float = 20.0
     pkg_centering_timeout: float = 30.0
     pkg_descend_timeout: float = 10.0
 

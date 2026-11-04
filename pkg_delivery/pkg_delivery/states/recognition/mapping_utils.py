@@ -22,6 +22,7 @@ from nectar.control.vehicle.types import LocalPose, LocalTarget
 from nectar.utils.position_utils import PositionUtils
 from nectar.vision.utils import ImageCalculus
 from numpy.typing import NDArray
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN
 
 from pkg_delivery.config import Config
 
@@ -47,6 +48,12 @@ def detect_takeoff_objects(
     physical_size_m: largura e comprimento reais da área detectada. Quando
     informado, a distância é estimada por base; não usa altura comum nem lidar.
     """
+    YASMIN_LOG_INFO(
+        "[detect_takeoff_objects] Starting 'detect_takeoff_objects' function"
+    )
+    if class_name not in detector.class_names.values():
+        raise ValueError(f"Class missing from model: {class_name}")
+
     # 1. Captura a telemetria antes da inferência. Não há sincronização por tempo.
     current_pose = deepcopy(drone.local_pose)
     surface_height = surface_height_m
@@ -56,18 +63,25 @@ def detect_takeoff_objects(
     if physical_size_m is None and surface_height is None:
         lidar_height = drone.get_altitude(AltitudeSource.LIDAR)
 
-    if class_name not in detector.class_names.values():
-        raise ValueError(f"Class missing from model: {class_name}")
     result = detector.detect(frame, conf=confidence)
-    annotated_frame = detector.draw_detections(frame, result)
+
     if not isinstance(result, DetectionResult):
+        YASMIN_LOG_ERROR(
+            "[detect_takeoff_objects] result is not a DetectionResult instance"
+        )
         raise TypeError("Detector must return DetectionResult.")
+
+    annotated_frame = detector.draw_detections(frame, result)
+
     detections = result.filter_by_class([class_name]).detections
     if require_angle and any(item.angle is None for item in detections):
+        YASMIN_LOG_ERROR("[detect_takeoff_objects] No OBB angle")
         raise ValueError("Package detector did not provide an OBB angle.")
+
     detections.sort(key=lambda item: item.confidence, reverse=True)
     if not detections:
-        return [], np.ndarray(0)
+        return [], annotated_frame
+    YASMIN_LOG_INFO("[detect_takeoff_objects] Initial telemetry captured")
 
     # 2. Prepara a geometria da câmera e a distância dos pacotes, se aplicável.
     _validate_poses(current_pose, takeoff_pose)
@@ -76,17 +90,25 @@ def detect_takeoff_objects(
         if any(
             size is None or not isfinite(size) or size <= 0 for size in physical_size_m
         ):
+            YASMIN_LOG_ERROR(
+                "[detect_takeoff_objects] Config lack of delivery_base_width_m and delivery_base_length_m"
+            )
             raise ValueError(
                 "Set delivery_base_width_m and delivery_base_length_m in Config."
             )
     else:
         if surface_height is None:
             if lidar_height is None or not isfinite(lidar_height) or lidar_height <= 0:
+                YASMIN_LOG_ERROR("[detect_takeoff_objects] Lidar error")
                 raise ValueError("Lidar height must be finite and positive.")
             surface_height = drone_height - lidar_height
         distance_to_surface = drone_height - surface_height
         if not isfinite(distance_to_surface) or distance_to_surface <= 0:
+            YASMIN_LOG_ERROR(
+                "[detect_takeoff_objects] drone pose and mapped surface must be overlayed"
+            )
             raise ValueError("Drone must be above the mapped surface.")
+    YASMIN_LOG_INFO("[detect_takeoff_objects] Camera geometry ready")
 
     # Usa o tamanho real do frame recebido para converter pixels em metros.
     image_height, image_width = frame.shape[:2]
@@ -94,17 +116,15 @@ def detect_takeoff_objects(
     center_y = image_height / 2
     focal_x = ImageCalculus.focal_length_px(image_width, radians(config.camera_fov_h))
     focal_y = ImageCalculus.focal_length_px(image_height, radians(config.camera_fov_v))
-    takeoff_frame = LocalPose(
-        position=takeoff_pose.position,
-        yaw=takeoff_pose.yaw,
-    )
+    takeoff_frame = LocalPose(position=takeoff_pose.position, yaw=takeoff_pose.yaw)
 
     # 3. Converte pixel → posição relativa ao drone → posição no takeoff.
     objects = []
     for detection in detections:
         pixel_x, pixel_y = detection.center
         if not isfinite(pixel_x) or not isfinite(pixel_y):
-            raise ValueError("Detection center must be finite.")
+            YASMIN_LOG_WARN("[detect_takeoff_object] detection's center must be finite")
+            continue
 
         if physical_size_m is not None:
             distance_to_surface = _distance_from_size(
@@ -134,51 +154,56 @@ def detect_takeoff_objects(
         )
         x, y, z = PositionUtils.get_body_distance(local_target, takeoff_frame)
         objects.append((detection, (float(x), float(y), float(z))))
+    YASMIN_LOG_INFO(
+        f"[detect_takeoff_objects] End of function, callback result:\n{objects}"
+    )
     return objects, annotated_frame
 
 
 def _distance_from_size(
-    detection: Detection,
+    detection: "Detection",
     physical_size_m: tuple[float, float],
     focal_x: float,
     focal_y: float,
     image_width: int,
     image_height: int,
+    border_margin_px: float = 2.0,
 ) -> float | None:
-    """Estima distância pela relação: tamanho em pixels = focal × tamanho / Z.
+    """Estimate depth (Z) from the apparent size of a known-size surface.
 
-    Largura/comprimento seguem os lados da OBB. Sem ângulo OBB, presume que
-    esses lados estão paralelos aos eixos da imagem. Rotação, oclusão e caixas
-    imprecisas afetam a estimativa; a superfície deve estar inteiramente visível.
+    Pinhole model: size_px = focal * size_m / Z. The axis-aligned box is
+    treated as the enclosing box of the OBB; without an OBB angle the sides
+    are assumed parallel to the image axes. The surface must be fully visible
+    and roughly fronto-parallel to the camera.
     """
-    x1, y1, x2, y2 = detection.xyxy
-    if not all(isfinite(value) for value in (x1, y1, x2, y2)):
+    width_m, length_m = physical_size_m
+    if not all(isfinite(v) and v > 0 for v in (width_m, length_m, focal_x, focal_y)):
         return None
-    if not (0 < x1 < x2 < image_width and 0 < y1 < y2 < image_height):
+
+    x1, y1, x2, y2 = (float(v) for v in detection.xyxy)
+    if not all(isfinite(v) for v in (x1, y1, x2, y2)):
+        return None
+
+    # Reject boxes touching the image border: the object is likely truncated.
+    m = border_margin_px
+    if not (m <= x1 < x2 <= image_width - m and m <= y1 < y2 <= image_height - m):
         return None
 
     angle = detection.angle if detection.angle is not None else 0.0
     if not isfinite(angle):
         return None
-    horizontal = abs(cos(angle))
-    vertical = abs(sin(angle))
-    width_m, length_m = physical_size_m
 
-    # Tamanho dos lados em pixels se a base estivesse a 1 metro da câmera.
-    # As duas focais podem ser diferentes: cada direção tem sua própria escala.
-    width_at_one_meter = width_m / hypot(horizontal / focal_x, vertical / focal_y)
-    length_at_one_meter = length_m / hypot(vertical / focal_x, horizontal / focal_y)
+    c, s = abs(cos(angle)), abs(sin(angle))
 
-    # xyxy envolve a OBB: a rotação mistura os dois lados nessa caixa externa.
-    box_width_at_one_meter = (
-        horizontal * width_at_one_meter + vertical * length_at_one_meter
-    )
-    box_height_at_one_meter = (
-        vertical * width_at_one_meter + horizontal * length_at_one_meter
-    )
-    distance_from_width = box_width_at_one_meter / (x2 - x1)
-    distance_from_height = box_height_at_one_meter / (y2 - y1)
-    return float((distance_from_width + distance_from_height) / 2)
+    # Projected size (in pixels) at Z = 1 m for each image axis.
+    width_at_1m = focal_x * (width_m * c + length_m * s)
+    height_at_1m = focal_y * (width_m * s + length_m * c)
+
+    z_from_width = width_at_1m / (x2 - x1)
+    z_from_height = height_at_1m / (y2 - y1)
+
+    # Averaging reduces noise from imperfect box predictions.
+    return (z_from_width + z_from_height) / 2.0
 
 
 def _validate_poses(

@@ -33,6 +33,7 @@ class MapBases(State):
                 required_count=config.arena_base_count,
                 min_confirmations=config.map_bases_min_dets_to_confirm,
             )
+
             deadline = monotonic() + config.map_bases_detection_timeout
             while monotonic() < deadline:
                 objects = camera.take_photo(wait_for_new=True)["base_result"]
@@ -47,14 +48,15 @@ class MapBases(State):
 
             # 2. Publica o mapa, independente se está confirmado ou não. Tratamento disso ocorre após o outcome
             mapped_bases = tracker.positions
-            blackboard.set("mapped_bases", mapped_bases)
 
             if not tracker.confirmed:
                 YASMIN_LOG_WARN(
-                    f"MapTracker timeout reached, {len(mapped_bases)}/{tracker.required_count} bases found"
+                    f"MapTracker timeout: {tracker.confirmations}/"
+                    f"{tracker.min_confirmations} confirmations"
                 )
                 outcome = TIMEOUT
             else:
+                blackboard.set("mapped_bases", mapped_bases)
                 outcome = SUCCEED
 
             YASMIN_LOG_INFO(
