@@ -94,11 +94,11 @@ class Config:
     pkg_descend_timeout: float = 10.0
 
     # --- Packages Constants - Detect Packages
-    controller_pkg_yaw_kp: float = 0.00069
-    controller_pkg_p_xy: float = 0.1067
+    controller_pkg_yaw_kp: float = 0.0069
+    controller_pkg_p_xy: float = 0.405
     controller_pkg_i_xy: float = 0.0
     controller_pkg_d_xy: float = 0.0
-    pkg_output_limits: tuple[float, float] = (-0.17, 0.17)  # captain's number
+    pkg_output_limits: tuple[float, float] = (-0.41, 0.41)  # captain's number
 
     pkg_detect_warmup_frames: int = 2
 
@@ -119,7 +119,7 @@ class Config:
     pkg_land_height: float = 0.10  # Start landing below this lidar height, in meters.
     pkg_descend_precision: float = 0.02  # Stop margin for each descent step, in meters.
     pkg_grab_height_tolerance: float = (
-        0.05  # Tolerance for lidar height to consider it "zero" for the grab action.
+        0.75  # Tolerance for lidar height to consider it "zero" for the grab action.
     )
 
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.

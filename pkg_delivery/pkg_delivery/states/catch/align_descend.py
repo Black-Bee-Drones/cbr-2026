@@ -8,7 +8,7 @@ from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, RETRY, SUCCEED, TIMEOUT
 
-from pkg_delivery import meters_per_pixel, pixel_to_body
+from pkg_delivery.utils import meters_per_pixel, pixel_to_body
 from pkg_delivery.config import Config
 from pkg_delivery.states.delivery.precision_drop import NORMAL_RTL, PRECISION_RTL
 
@@ -126,7 +126,7 @@ class Align(State):
                     drone.move_velocity(
                         vx=0.0,
                         vy=0.0,
-                        vz=config.catch_align_descend_vz,
+                        vz=-config.catch_align_descend_vz,
                         vyaw=0.0,
                     )
 
