@@ -61,3 +61,9 @@ LANDS = 6 # mas isso daqui não limita o número de lands que podemos fazer? e s
 SECONDS_HOLD_GESTURE = 2
 
 MAX_FRAMES_LANDED = 30
+
+#VALORES PARA O ESTADO DE RETURN (metros e segundos)
+RETURN_SAFE_HEIGHT_M = 2.0      # acima da area cinza (1,5 m) + margem
+RETURN_MIN_AIRBORNE_M = 0.3     # abaixo disso consideramos que o drone esta no chao
+RETURN_PRECISION_M = 0.15       # o quao perto de (0,0) conta como "chegou"
+RETURN_TIMEOUT_S = 60.0         # tempo maximo de cada etapa

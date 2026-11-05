@@ -34,7 +34,7 @@ class HumanGuided(State):
 
         self.lands = 0
         self.frames_landed = 0
-        self.return_start = 0
+        self.return_start = None
 
 
 
@@ -52,6 +52,7 @@ class HumanGuided(State):
             yasmin.YASMIN_LOG_ERROR(
                 "Camera not available"
             )
+            return ABORT
 
         camera = blackboard["camera"]
 

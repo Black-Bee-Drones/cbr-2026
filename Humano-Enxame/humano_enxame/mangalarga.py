@@ -49,7 +49,7 @@ class HE(StateMachine):
         self.add_state(
             "RETURN",
             Return(),
-            transitions={SUCCEED:SUCCEED, ABORT:"LAND", TIMEOUT: "LAND"},
+            transitions={SUCCEED:"LAND", ABORT:"LAND"},
         )
 
         #NOTE talvez criar novo estado aqui
