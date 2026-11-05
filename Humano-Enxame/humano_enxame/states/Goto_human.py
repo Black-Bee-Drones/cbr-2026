@@ -21,6 +21,7 @@ from ..constants import (
     HUMAN_CENTER_TOLERANCE_NORMALIZED,
     HUMAN_DISTANCE_TOLERANCE_M,
     HUMAN_TARGET_DISTANCE_M,
+    TRESHOLD_DISTANCE
 )
 from ..detector import HumanDetector
 from nectar.control import MavrosDrone, MoveReference, PIDController
@@ -200,7 +201,7 @@ class Goto_human(State):
 
         # PIDController.update(measurement) computes setpoint - measurement.
         # Thus positive image errors command right/down (negative body y/z).
-        output_x = self.pid_x.update(distance_m)
+        output_x = self.pid_x.update(distance_m) if distance_m > TRESHOLD_DISTANCE else 0
         output_y = self.pid_y.update(error_x_normalized)
         output_z = self.pid_z.update(error_y_normalized)
 
