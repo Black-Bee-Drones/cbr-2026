@@ -257,6 +257,8 @@ class Takeoff(State):
 class ReturnToLaunch(State):
     """
     State machine node triggering the Return to Launch (RTL) sequence.
+    Does a precision landing a little further from the wall on the takeoff base
+    to avoid vslam confusion.
     """
 
     def __init__(self) -> None:
@@ -332,15 +334,10 @@ class ReturnToLaunch(State):
                     )
                     continue
     
-                if self._anchor is not None:
-                    dist = math.hypot(est[0] - self._anchor[0], est[1] - self._anchor[1])
-                    if dist > cfg.duplicate_radius:
-                        continue
-                else:
-                    dist = math.hypot(
-                        base.center[0] - cfg.image_center_x,
-                        base.center[1] - cfg.image_center_y,
-                    )
+                dist = math.hypot(
+                    base.center[0] - cfg.image_center_x,
+                    base.center[1] - cfg.image_center_y,
+                )
                 
                 if dist < best_dist:
                     best_dist = dist
@@ -367,8 +364,8 @@ class ReturnToLaunch(State):
             )
             start = time.time()
             lost = 0
-            centered_streak = 0
-            altitude = cfg.search_alt
+
+            blackboard["visited_bases"].pop(0)
     
             while time.time() - start < cfg.centering_timeout:
                 alt = drone.get_altitude()
@@ -400,25 +397,6 @@ class ReturnToLaunch(State):
                 output_y = self.pid_y.update(erro_x)
                 output_x = self.pid_x.update(erro_y)
                 output_z = 0.0
-    
-                self._save_detection(
-                    frame,
-                    result,
-                    detector,
-                    {
-                        "phase": 1,
-                        "alt": alt,
-                        "target_x": target_x,
-                        "target_y": target_y,
-                        "err_x_px": erro_x_pixel,
-                        "err_y_px": erro_y_pixel,
-                        "err_x_m": erro_x,
-                        "err_y_m": erro_y,
-                        "out_x": output_x,
-                        "out_y": output_y,
-                        "out_z": output_z,
-                    },
-                )
     
                 yasmin.YASMIN_LOG_INFO(
                     f"Detection at: error_x={erro_x:.2f},"
@@ -498,25 +476,6 @@ class ReturnToLaunch(State):
                             and erro_z >= 0
                         )
                         else 0.0
-                    )
-        
-                    self._save_detection(
-                        frame,
-                        result,
-                        detector,
-                        {
-                            "phase": 2,
-                            "alt": alt,
-                            "target_x": target_x,
-                            "target_y": target_y,
-                            "err_x_px": erro_x_pixel,
-                            "err_y_px": erro_y_pixel,
-                            "err_x_m": erro_x,
-                            "err_y_m": erro_y,
-                            "out_x": output_x,
-                            "out_y": output_y,
-                            "out_z": output_z,
-                        },
                     )
         
                     yasmin.YASMIN_LOG_INFO(

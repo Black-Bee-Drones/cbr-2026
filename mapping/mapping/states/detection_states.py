@@ -12,10 +12,9 @@ from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
 from mapping import FrameSaver
 from mapping.config import Config
-from mapping.custom_types import XY, XYZ, VisitedBase
-from mapping.utils.pose import drone_xy_takeoff
+from mapping.custom_types import XY, VisitedBase
 from mapping.utils.detection_functions import (
-    pixel_to_takeoff_frame, ppm, draw_telemetry_overlay, is_duplicate, meters_per_pixel, detection_to_takeoff
+    pixel_to_takeoff_frame, ppm, draw_telemetry_overlay, is_duplicate, detection_to_takeoff
     )
 
 

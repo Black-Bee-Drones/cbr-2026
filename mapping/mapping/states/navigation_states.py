@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Optional
 
 import yasmin
-from nectar.ai import Detection, DetectionResult, Detector
+from nectar.ai import Detection, Detector
 from nectar.control import AltitudeSource, MoveReference, NavigationMethod
 from nectar.control.vehicle.drone import VehicleDrone
 from nectar.vision import ImageHandler
@@ -14,7 +14,7 @@ from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
 from mapping.config import Config
-from mapping.custom_types import XY, XYZ, VisitedBase, Waypoint
+from mapping.custom_types import XYZ, VisitedBase, Waypoint
 from mapping.utils.grid import Grid
 from mapping.utils.pose import drone_xy_takeoff
 from mapping.utils.detection_functions import is_duplicate, detection_to_takeoff, confirm_detections
