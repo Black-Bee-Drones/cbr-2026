@@ -424,8 +424,8 @@ class Initialize(State):
                 class_name=class_name,
                 confidence=self.config.yolo_conf,
                 physical_size_m=(
-                    self.config.delivery_base_width_m,
-                    self.config.delivery_base_length_m,
+                    self.config.delivery_base_side_m,
+                    self.config.delivery_base_side_m,
                 ),
             )
 
@@ -445,68 +445,44 @@ class Initialize(State):
             case "p_rtl":
                 pids.append(
                     PIDController(
-                        kp=config.precision_rtl_pidx_kp,
-                        kd=config.precision_rtl_pidx_kd,
-                        ki=config.precision_rtl_pidx_ki,
-                        setpoint=config.precision_rtl_pidx_setpoint,
-                        output_limits=config.precision_rtl_pidx_output_limits,
-                        integral_limits=config.precision_rtl_pidx_integral_limits,
-                        output_deadband=config.precision_rtl_pidx_output_deadband,
+                        kp=config.precision_rtl_pidxy_kp,
+                        kd=config.precision_rtl_pidxy_kd,
+                        ki=config.precision_rtl_pidxy_ki,
                     )
                 )
 
                 pids.append(
                     PIDController(
-                        kp=config.precision_rtl_pidy_kp,
-                        kd=config.precision_rtl_pidy_kd,
-                        ki=config.precision_rtl_pidy_ki,
-                        setpoint=config.precision_rtl_pidy_setpoint,
-                        output_limits=config.precision_rtl_pidy_output_limits,
-                        integral_limits=config.precision_rtl_pidy_integral_limits,
-                        output_deadband=config.precision_rtl_pidy_output_deadband,
-                    )
-                )
-
-                pids.append(
-                    PIDController(
-                        kp=config.precision_rtl_pidw_kp,
-                        kd=config.precision_rtl_pidw_kd,
-                        ki=config.precision_rtl_pidw_ki,
-                        setpoint=config.precision_rtl_pidw_setpoint,
-                        output_limits=config.precision_rtl_pidw_output_limits,
-                        integral_limits=config.precision_rtl_pidw_integral_limits,
-                        output_deadband=config.precision_rtl_pidw_output_deadband,
+                        kp=config.precision_rtl_pidxy_kp,
+                        kd=config.precision_rtl_pidxy_kd,
+                        ki=config.precision_rtl_pidxy_ki,
                     )
                 )
 
             case "align":
                 pids.append(
                     PIDController(
-                        kp=config.controller_pkg_p_xy,
-                        ki=config.controller_pkg_i_xy,
-                        kd=config.controller_pkg_d_xy,
-                        output_limits=config.pkg_output_limits,
-                        setpoint=0.0,
+                        kp=config.align_pidxy_kp,
+                        ki=config.align_pidxy_ki,
+                        kd=config.align_pidxy_kd,
                     )
                 )
 
                 pids.append(
                     PIDController(
-                        kp=config.controller_pkg_p_xy,
-                        ki=config.controller_pkg_i_xy,
-                        kd=config.controller_pkg_d_xy,
-                        output_limits=config.pkg_output_limits,
-                        setpoint=0.0,
+                        kp=config.align_pidxy_kp,
+                        ki=config.align_pidxy_ki,
+                        kd=config.align_pidxy_kd,
                     )
                 )
 
                 pids.append(
                     PIDController(
-                        kp=config.controller_pkg_yaw_kp,
-                        ki=config.controller_pkg_i_xy,
-                        kd=config.controller_pkg_d_xy,
+                        kp=config.align_pidw_kp,
+                        ki=config.align_pidw_ki,
+                        kd=config.align_pidw_kd,
                         output_limits=(-0.4, 0.4),
-                        setpoint=0.0,
+                        setpoint=90.0,
                     )
                 )
 

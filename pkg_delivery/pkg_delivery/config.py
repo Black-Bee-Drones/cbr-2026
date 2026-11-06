@@ -11,22 +11,9 @@ class Config:
     expect_lidar: bool = True
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
-    # --- Camera
-    # Yanked from IMAV repo - C920e replacing IMX
-    # camera_down_source: str = "opencv"
-    # camera_down_topic: str = "/down_camera"
-    # camera_down_is_compressed: bool = True
-    # camera_down_offset_x: float = 0.11
-    # camera_down_offset_y: float = 0.0
-    # camera_down_hfov: float = radians(86)
-    # camera_down_vfov: float = radians(47)
-    # camera_down_width: int = 640
-    # camera_down_height: int = 640
-    # camera_down_image_center_x: float = 320.0
-    # camera_down_image_center_y: float = 320.0
-
     image_source: str = "C920"
 
+    # --- Camera
     camera_width: int = 640
     camera_width_center: float = camera_width / 2
     camera_width_offset: int = 0
@@ -41,7 +28,6 @@ class Config:
     camera_offset_y: float = 0.0  # meters left of the drone center
 
     # --- Detector
-    yolo_imgsz: int = 320
     ai_model_source: str = "/home/jetson/ros2_ws/src/pkg_delivery/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     yolo_conf: float = 0.65
     base_class_name: str = "base"
@@ -50,8 +36,8 @@ class Config:
 
     # --- Core
     takeoff_height: float = 1.5
-    rtl_height: float = 3.0
-    max_altitude: float = 5.0  # TODO: verify the maximum altitude limit.
+    rtl_height: float = 2.0
+    max_altitude: float = 4.0
 
     precision_rtl_output_vz: float = -0.2
     precision_rtl_lost_tolerance: int = 5
@@ -62,45 +48,30 @@ class Config:
     roof_step_back_x: float = -2.0
     roof_x: float = 0.0
     roof_y: float = 3.0
-    map_altitude: float = 3.5
+    map_altitude: float = 3.0
 
-    map_packages_min_dets_to_confirm: int = 1
+    map_bases_min_dets_to_confirm: int = 3
+    map_bases_detection_timeout: float = 30.0
     arena_base_count: int = 2
-    map_bases_min_dets_to_confirm: int = 1
-    map_bases_detection_timeout: float = 20.0
-    # Z comum da superfície detectada dos pacotes, em metros do takeoff.
-    # Todos ficam lado a lado, na mesma altura de 1,5 m.
-    # None: estima Z pela altitude do drone menos o lidar; o lidar deve medir
-    # uma superfície na mesma altura dos alvos visíveis.
     map_package_surface_height_m: float | None = 1.5
-    # Dimensões reais da área detectada das bases de entrega (metros).
-    # Bases de 1 m × 1 m. Largura/comprimento seguem os lados da OBB;
-    # sem OBB, devem corresponder aos eixos horizontal/vertical da imagem.
-    delivery_base_width_m: float = 1.0
-    delivery_base_length_m: float = 1.0
+
+    delivery_base_side_m: float = 1.0
+
     map_match_distance_m: float = 0.35  # maximum 3D (x, y, z) deviation per target
     map_takeoff_distance_tolerance_m: float = 0.25  # maximum radial variation
     map_match_ambiguity_m: float = 0.05  # minimum assignment cost difference
 
     # --- Catch Align
-    pkg_align_threshold_x = 0.2
-    pkg_align_threshold_y = 0.2
     catch_align_descend_vz = 0.2
 
     # --- Timeouts (seconds)
     precision_rtl_timeout: float = 300.0
-    map_packages_detection_timeout: float = 20.0
+    map_packages_detection_timeout: float = 30.0
     pkg_centering_timeout: float = 30.0
     pkg_descend_timeout: float = 10.0
 
     # --- Packages Constants - Detect Packages
-    controller_pkg_yaw_kp: float = 0.0069
-    controller_pkg_p_xy: float = 0.405
-    controller_pkg_i_xy: float = 0.0
-    controller_pkg_d_xy: float = 0.0
-    pkg_output_limits: tuple[float, float] = (-0.41, 0.41)  # captain's number
-
-    pkg_detect_warmup_frames: int = 2
+    pkg_output_limits: tuple[float, float] = (-0.41, 0.41)
 
     pkg_rejection_radius_max: float = (
         0.35  # Max radius (in meters) to accept a "valid" pkg detection
@@ -116,7 +87,6 @@ class Config:
     pkg_descend_speed: float = (
         0.20  # Vertical speed while descending, in meters per second.
     )
-    pkg_land_height: float = 0.10  # Start landing below this lidar height, in meters.
     pkg_descend_precision: float = 0.02  # Stop margin for each descent step, in meters.
     pkg_grab_height_tolerance: float = (
         0.75  # Tolerance for lidar height to consider it "zero" for the grab action.
@@ -134,41 +104,26 @@ class Config:
         1000  # PWM value to release the package; calibrate for the gripper.
     )
 
-    # descend_kp: float = 0.16
-    # descend_vel_min: float = 0.10
-    # descend_vel_max: float = 0.30
-    # land_wait_time: float = 5.0
-
     # --- Thresholds
     precision_rtl_center_threshold_xy_sqrd: float = 0.0324
-    delivery_base_align_threshold_x: float = 50.0
-    delivery_base_align_threshold_y: float = 50.0
+    delivery_base_align_threshold_xy: float = 50.0
+
+    catch_align_threshold_xy = 0.2
 
     # --- PID
     # PrecisionRTL
-    precision_rtl_pidx_kp: float = 0.1065
-    precision_rtl_pidx_kd: float = 0.0
-    precision_rtl_pidx_ki: float = 0.0
-    precision_rtl_pidx_setpoint: float = 0.0
-    precision_rtl_pidx_output_limits: tuple[float, float] = (-1.0, 1.0)
-    precision_rtl_pidx_integral_limits: tuple[float, float] = (-1.0, 1.0)
-    precision_rtl_pidx_output_deadband: float = 0.0
+    precision_rtl_pidxy_kp: float = 0.1065
+    precision_rtl_pidxy_kd: float = 0.0
+    precision_rtl_pidxy_ki: float = 0.0
 
-    precision_rtl_pidy_kp: float = 0.1065
-    precision_rtl_pidy_kd: float = 0.0
-    precision_rtl_pidy_ki: float = 0.0
-    precision_rtl_pidy_setpoint: float = 0.0
-    precision_rtl_pidy_output_limits: tuple[float, float] = (-1.0, 1.0)
-    precision_rtl_pidy_integral_limits: tuple[float, float] = (-1.0, 1.0)
-    precision_rtl_pidy_output_deadband: float = 0.0
+    # Catch Align
+    align_pidxy_kp: float = 0.0069
+    align_pidxy_ki: float = 0.405
+    align_pidxy_kd: float = 0.0
 
-    precision_rtl_pidw_kp: float = 0.0
-    precision_rtl_pidw_kd: float = 0.0
-    precision_rtl_pidw_ki: float = 0.0
-    precision_rtl_pidw_setpoint: float = 0.0
-    precision_rtl_pidw_output_limits: tuple[float, float] = (-1.0, 1.0)
-    precision_rtl_pidw_integral_limits: tuple[float, float] = (-1.0, 1.0)
-    precision_rtl_pidw_output_deadband: float = 0.0
+    align_pidw_kp: float = 0.0
+    align_pidw_ki: float = 0.0
+    align_pidw_kd: float = 0.0
 
     def __post_init__(self) -> None:
         """Validate fixed camera geometry and mapping tolerances once."""
@@ -200,9 +155,14 @@ class Config:
             self.map_package_surface_height_m
         ):
             raise ValueError("Mapping surface height must be finite or None.")
-        for size in (self.delivery_base_width_m, self.delivery_base_length_m):
-            if size is None or not isfinite(size) or size <= 0:
-                raise ValueError("Delivery base dimensions must be positive meters.")
+
+        if (
+            self.delivery_base_side_m is not None
+            or not isfinite(self.delivery_base_side_m)
+            or self.delivery_base_side_m <= 0
+        ):
+            raise ValueError("Delivery base dimensions must be positive meters.")
+
         if not all(
             isfinite(value) and value > 0
             for value in (
