@@ -1,3 +1,4 @@
+
 from mediapipe.python.solutions.hands import Hands, HandLandmark
 
 #NOTE IMPORTAR  DRONE PARA CONSEGUIR MEXER ELE NO MOVER
@@ -57,4 +58,3 @@ class HAND_DETECTOR:
             int(ring_up_right),
             int(pinky_up_right),
         ]
-        
