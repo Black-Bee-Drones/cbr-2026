@@ -50,21 +50,21 @@ class PkgDeliveryMission(StateMachine):
             "MAP_BASES",
             MapBases(),
             {
-                SUCCEED: "GOTO_PACKAGE",
+                SUCCEED: "MAP_PACKAGES",
+                ABORT: "NORMAL_RTL",
                 CANCEL: "NORMAL_RTL",
-                TIMEOUT: "NORMAL_RTL",
             },
         )
 
-        #        self.add_state(
-        #            "MAP_PACKAGES",
-        #            MapPackages(),
-        #            {
-        #                SUCCEED: "GOTO_PACKAGE",
-        #                ABORT: "NORMAL_RTL",
-        #                TIMEOUT: "NORMAL_RTL",
-        #            },
-        #        )
+        self.add_state(
+            "MAP_PACKAGES",
+            MapPackages(),
+            {
+                SUCCEED: "GOTO_PACKAGE",
+                ABORT: "NORMAL_RTL",
+                CANCEL: "END",
+            },
+        )
 
         self.add_state(
             "GOTO_PACKAGE",
@@ -75,22 +75,14 @@ class PkgDeliveryMission(StateMachine):
             },
         )
 
-        # self.add_state(
-        #     "DETECT_PACKAGE",
-        #     DetectPackage(),
-        #     {SUCCEED: "ALIGN", ABORT: "ALIGN", CANCEL: "NORMAL_RTL"},
-        # )
-
         self.add_state(
             "ALIGN",
             Align(),
             {
-                # RETRY: "DETECT_PACKAGE",
                 SUCCEED: "PRECISION_CATCH",
                 # NORMAL_RTL: "NORMAL_RTL",
                 # PRECISION_RTL: "PRECISION_RTL",
                 CANCEL: "NORMAL_RTL",
-                # TIMEOUT: "DETECT_PACKAGE",
                 ABORT: "NORMAL_RTL",
             },
         )

@@ -19,7 +19,7 @@ class GoToPackage(State):
             current_package = blackboard.get("target_package")
             # Fica melhor se a gente usar bases e não pacotes para a movimentação inicial,
             # a detecção de pacotes a gente faz no movimento de align
-            pkg_x, pkg_y, _ = blackboard.get("mapped_bases")[current_package]
+            pkg_x, pkg_y, _ = blackboard.get("mapped_packages")[current_package]
 
             YASMIN_LOG_INFO(
                 f"Navigating to ({pkg_x}x, {pkg_y}y), package index: {current_package}"

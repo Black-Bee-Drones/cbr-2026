@@ -35,7 +35,7 @@ class GoToRoof(State):
 
             # 1. Step back and Y alignment
             success = drone.move_to(
-                x=config.roof_step_back_x,
+                x=config.roof_x,
                 y=config.roof_y,
                 z=config.map_altitude,
                 reference=MoveReference.TAKEOFF,

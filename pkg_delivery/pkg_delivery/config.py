@@ -3,6 +3,15 @@ from math import isfinite
 from typing import Literal
 
 
+# Delivery base coordinates in the takeoff frame (meters).
+BASE_1_X = 0.0
+BASE_1_Y = 0.0
+BASE_2_X = 0.0
+BASE_2_Y = 0.0
+BASE_3_X = 0.0
+BASE_3_Y = 0.0
+
+
 @dataclass
 class Config:
     # --- Drone
@@ -45,14 +54,20 @@ class Config:
     land_altitude: float = 0.0
 
     # --- Recognition
-    roof_step_back_x: float = -2.0
+    roof_step_back_x: float = 0.0
     roof_x: float = 0.0
-    roof_y: float = 3.0
+    roof_y: float = -3.0
     map_altitude: float = 3.0
 
     map_bases_min_dets_to_confirm: int = 3
     map_bases_detection_timeout: float = 30.0
-    arena_base_count: int = 2
+    arena_base_count: int = 3
+    base_1_x: float = BASE_1_X
+    base_1_y: float = BASE_1_Y
+    base_2_x: float = BASE_2_X
+    base_2_y: float = BASE_2_Y
+    base_3_x: float = BASE_3_X
+    base_3_y: float = BASE_3_Y
     map_package_surface_height_m: float | None = 1.5
 
     delivery_base_side_m: float = 1.0
