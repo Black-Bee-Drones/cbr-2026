@@ -115,6 +115,12 @@ class HumanGuided(State):
                     case [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]:  # Right
                         drone.move_velocity(0.20, 0, 0)
 
+                    case [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]: # yawl left
+                        drone.move_velocity(vyaw=-0.25*3.14)
+
+                    case [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]: # yawl right
+                        drone.move_velocity(vyaw=0.25*3.14)
+
                     case _:
                         drone.move_velocity(0, 0, 0) #fica parado caso perca detecção
                         continue

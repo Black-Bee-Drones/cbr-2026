@@ -37,13 +37,13 @@ class HE(StateMachine):
         self.add_state(
             "GOTO_HUMAN",
             Goto_human(),
-            transitions={SUCCEED:"HUMAN_GUIDED", FAIL:"LAND", TIMEOUT:"LAND", ABORT:"LAND"},
+            transitions={SUCCEED:"HUMAN_GUIDED", ABORT:"LAND"},
         )
 
         self.add_state(
             "HUMAN_GUIDED",
             HumanGuided(),
-            transitions={SUCCEED:"RETURN", ABORT:"LAND", TIMEOUT: "LAND"},
+            transitions={SUCCEED:"RETURN", ABORT:"LAND"},
         )
 
         self.add_state(

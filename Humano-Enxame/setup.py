@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'Humano-Enxame'
+package_name = 'humano_enxame'
 
 setup(
     name=package_name,
@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'mangalarga = Humano-Enxame.mangalarga:main'
+            'mangalarga = humano_enxame.mangalarga:main'
         ],
     },
 )
+    

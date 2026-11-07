@@ -25,7 +25,7 @@ class Initialize(State):
 
     def execute(self, blackboard: Blackboard):
         try:
-             
+
             yasmin.YASMIN_LOG_INFO("Initializing Drone...")
 
             config = (
