@@ -44,7 +44,7 @@ def _capture_nectar_takeoff(drone: VehicleDrone) -> Optional[LocalTarget]:
 
 
 def _resolve_model(cfg: Config) -> str:
-    share = Path(get_package_share_directory("mapping")) / "models" / "best.pt"
+    share = Path(get_package_share_directory("mapping_v3")) / "models" / "best.pt"
     if share.is_file():
         return str(share)
     return cfg.model_source
@@ -154,6 +154,9 @@ class Initialize(State):
             blackboard.set("grid", None)
             blackboard.set("takeoff_xyz", None)
             blackboard.set("takeoff_yaw", None)
+
+            blackboard.set("last_waypoint", None)
+            blackboard.set("resume_point", None)
             # Home TAKEOFF origin; restored after re-takeoff (takeoff() re-stamps).
             blackboard.set("nectar_takeoff_pose", None)
             blackboard.set("visited_bases", empty_visits)
@@ -165,6 +168,7 @@ class Initialize(State):
                 "timestamp": time.time(),
             }
             blackboard.set("visited_bases", [home])
+            blackboard.set("home", XYZ([0,0,0]))
 
             yasmin.YASMIN_LOG_INFO(f"Initialized: search_alt={cfg.search_alt}")
             return SUCCEED
@@ -218,6 +222,7 @@ class Takeoff(State):
                     )
                     return ABORT
                 blackboard.set("nectar_takeoff_pose", captured)
+                blackboard.set("takeoff_yaw", captured.yaw)
                 yasmin.YASMIN_LOG_INFO(
                     f"Saved home TAKEOFF origin "
                     f"({captured.position.x:.2f}, {captured.position.y:.2f}, "
@@ -257,11 +262,12 @@ class Takeoff(State):
 class ReturnToLaunch(State):
     """
     State machine node triggering the Return to Launch (RTL) sequence.
+    Does a precision landing a little further from the wall on the takeoff base
+    to avoid vslam confusion.
     """
 
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
-        self._saver: FrameSaver | None = None
         self._anchor: XY | None = None
 
     def execute(self, blackboard: Blackboard) -> str:
@@ -284,9 +290,6 @@ class ReturnToLaunch(State):
             self.pid_y.reset()
 
             handler.open()
-            if cfg.save_debug_frames:
-                self._saver = FrameSaver(cfg.saved_frames_dir)
-                self._saver.start()
             warmup = cfg.detect_warmup_frames
             for i in range(warmup):  # Takes the warmup frames
                 frame = handler.take_photo()
@@ -317,7 +320,7 @@ class ReturnToLaunch(State):
             result: DetectionResult,
         ) -> tuple:  # Returns a tuple of x and y of the closest detection
             visited = blackboard.get("visited_bases")
-            alt = drone.get_altitude(source=AltitudeSource.VISION)
+            alt = drone.get_altitude(source=AltitudeSource.LIDAR)
             drone_x, drone_y = drone.position.position.x, drone.position.position.y
     
             best = None
@@ -332,15 +335,10 @@ class ReturnToLaunch(State):
                     )
                     continue
     
-                if self._anchor is not None:
-                    dist = math.hypot(est[0] - self._anchor[0], est[1] - self._anchor[1])
-                    if dist > cfg.duplicate_radius:
-                        continue
-                else:
-                    dist = math.hypot(
-                        base.center[0] - cfg.image_center_x,
-                        base.center[1] - cfg.image_center_y,
-                    )
+                dist = math.hypot(
+                    base.center[0] - cfg.image_center_x,
+                    base.center[1] - cfg.image_center_y,
+                )
                 
                 if dist < best_dist:
                     best_dist = dist
@@ -367,8 +365,8 @@ class ReturnToLaunch(State):
             )
             start = time.time()
             lost = 0
-            centered_streak = 0
-            altitude = cfg.search_alt
+
+            blackboard["visited_bases"].pop(0)
     
             while time.time() - start < cfg.centering_timeout:
                 alt = drone.get_altitude()
@@ -400,25 +398,6 @@ class ReturnToLaunch(State):
                 output_y = self.pid_y.update(erro_x)
                 output_x = self.pid_x.update(erro_y)
                 output_z = 0.0
-    
-                self._save_detection(
-                    frame,
-                    result,
-                    detector,
-                    {
-                        "phase": 1,
-                        "alt": alt,
-                        "target_x": target_x,
-                        "target_y": target_y,
-                        "err_x_px": erro_x_pixel,
-                        "err_y_px": erro_y_pixel,
-                        "err_x_m": erro_x,
-                        "err_y_m": erro_y,
-                        "out_x": output_x,
-                        "out_y": output_y,
-                        "out_z": output_z,
-                    },
-                )
     
                 yasmin.YASMIN_LOG_INFO(
                     f"Detection at: error_x={erro_x:.2f},"
@@ -453,6 +432,8 @@ class ReturnToLaunch(State):
                 start = time.time()
         
                 output_x, output_y, output_z = 0.0, 0.0, 0.0
+
+                lost = 0
         
                 while time.time() - start < cfg.precision_landing_timeout:
                     alt = drone.get_altitude()
@@ -483,7 +464,7 @@ class ReturnToLaunch(State):
                     erro_y_pixel = target_y - h // 2
         
                     erro_x = (
-                        erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + 2*cfg.image_offset_x
+                        (erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)) + 2*cfg.image_offset_x
                     )
                     erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
                     erro_z = drone.get_altitude() - cfg.landing_altitude
@@ -498,25 +479,6 @@ class ReturnToLaunch(State):
                             and erro_z >= 0
                         )
                         else 0.0
-                    )
-        
-                    self._save_detection(
-                        frame,
-                        result,
-                        detector,
-                        {
-                            "phase": 2,
-                            "alt": alt,
-                            "target_x": target_x,
-                            "target_y": target_y,
-                            "err_x_px": erro_x_pixel,
-                            "err_y_px": erro_y_pixel,
-                            "err_x_m": erro_x,
-                            "err_y_m": erro_y,
-                            "out_x": output_x,
-                            "out_y": output_y,
-                            "out_z": output_z,
-                        },
                     )
         
                     yasmin.YASMIN_LOG_INFO(

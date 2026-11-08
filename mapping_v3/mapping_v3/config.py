@@ -29,6 +29,15 @@ class Config:
     takeoff_precision: float = 0.2
     landing_altitude: float = 0.8
 
+    pose_lost_timeout: float = 3.0
+
+    search_speed: float = 0.3            # m/s in lane
+    waypoint_tolerance: float = 0.3
+    waypoint_timeout_margin: float = 5.0
+    resume_precision: float = 0.2
+    resume_timeout: float = 20.0
+    expect_lidar: bool = True
+
     duplicate_radius: float = 1.2
 
     model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/mapping/share/models/best.pt"

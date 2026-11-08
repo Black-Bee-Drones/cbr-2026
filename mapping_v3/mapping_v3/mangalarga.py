@@ -10,12 +10,12 @@ from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 from yasmin_ros.yasmin_node import YasminNode
 
 from mapping_v3.states import (
-    CaptureAndDetect,
+    ReturnToResume,
     CenterOnDetection,
     End,
     Initialize,
     LandAndWait,
-    NavigateToWaypoint,
+    SearchContinuous,
     ReturnToLaunch,
     Takeoff,
 )
@@ -35,23 +35,23 @@ class CBRPhase1StateMachine(StateMachine):
         self.add_state(
             "TAKEOFF",
             Takeoff(),
-            transitions={SUCCEED: "NAVIGATE_TO_WAYPOINT", ABORT: "END"},
+            transitions={SUCCEED: "SEARCH_CONTINUOUS", ABORT: "END"},
         )
         self.add_state(
-            "NAVIGATE_TO_WAYPOINT",
-            NavigateToWaypoint(),
+            "SEARCH_CONTINUOUS",
+            SearchContinuous(),
             transitions={
-                SUCCEED: "CAPTURE_AND_DETECT",
+                "DETECTION_FOUND": "CENTER_ON_DETECTION",
                 "ALL_COMPLETE": "RETURN_TO_LAUNCH",
                 ABORT: "RETURN_TO_LAUNCH",
             },
         )
         self.add_state(
-            "CAPTURE_AND_DETECT",
-            CaptureAndDetect(),
+            "RETURN_TO_RESUME",
+            ReturnToResume(),
             transitions={
-                SUCCEED: "NAVIGATE_TO_WAYPOINT",
-                "DETECTION_FOUND": "CENTER_ON_DETECTION",
+                SUCCEED: "SEARCH_CONTINUOUS",
+                "ALL_COMPLETE": "RETURN_TO_LAUNCH",
                 ABORT: "RETURN_TO_LAUNCH",
             },
         )
@@ -60,7 +60,7 @@ class CBRPhase1StateMachine(StateMachine):
             CenterOnDetection(),
             transitions={
                 SUCCEED: "LAND_AND_WAIT",
-                ABORT: "NAVIGATE_TO_WAYPOINT",
+                ABORT: "RETURN_TO_RESUME",
             },
         )
         self.add_state(
@@ -75,7 +75,7 @@ class CBRPhase1StateMachine(StateMachine):
             "TAKEOFF_AFTER_LANDING",
             Takeoff(),
             transitions={
-                SUCCEED: "NAVIGATE_TO_WAYPOINT",
+                SUCCEED: "RETURN_TO_RESUME",
                 ABORT: "RETURN_TO_LAUNCH",
             },
         )

@@ -15,6 +15,18 @@ class VisitedBase(TypedDict):
     z: float
     timestamp: float
 
+@dataclass(frozen=True)
+class TakeoffPose:
+    """Drone pose in the takeoff frame (x forward, y left, yaw CCW)."""
+
+    x: float
+    y: float
+    yaw: float
+
+    @property
+    def xy(self) -> XY:
+        return (self.x, self.y)
+
 
 @dataclass
 class Waypoint(TypedDict, total=False):
@@ -24,3 +36,12 @@ class Waypoint(TypedDict, total=False):
     visited: bool
     column: int
     row: int
+
+class DetectionDict(TypedDict, total=False):
+    center: Point2
+    confidence: float
+    class_id: int
+    bbox: Union[Tuple[float, float, float, float], List[float]]
+    area: int
+    estimated_position: XY
+    

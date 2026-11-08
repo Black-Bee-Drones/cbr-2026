@@ -90,7 +90,7 @@ class CenterOnDetection(State):
         result: DetectionResult,
     ) -> tuple:  # Returns a tuple of x and y of the closest detection
         visited = blackboard.get("visited_bases")
-        alt = drone.get_altitude(source=AltitudeSource.VISION)
+        alt = drone.get_altitude(source=AltitudeSource.LIDAR)
         drone_x, drone_y = drone.position.position.x, drone.position.position.y
 
         best = None
@@ -164,7 +164,7 @@ class CenterOnDetection(State):
             erro_y_pixel = target_y - h // 2
 
             erro_x = (
-                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
+                (erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)) + cfg.image_offset_x
                 #offset because the camera is not centered in the drone
             )
 
@@ -256,7 +256,7 @@ class CenterOnDetection(State):
             erro_y_pixel = target_y - h // 2
 
             erro_x = (
-                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
+                (erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)) + cfg.image_offset_x
             )
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
             erro_z = drone.get_altitude() - cfg.landing_altitude
@@ -358,7 +358,7 @@ class LandAndWait(State):
                 return ABORT
             drone_x = position.position.x
             drone_y = position.position.y
-            altitude = drone.get_altitude(source=AltitudeSource.LIDAR)
+            altitude = drone.get_altitude(source=AltitudeSource.VISION)
             yaw = position.yaw
             drone_pose = (drone_x, drone_y)
 
