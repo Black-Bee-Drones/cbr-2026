@@ -18,11 +18,14 @@ class Land(State):
         try:
             yasmin.YASMIN_LOG_INFO("LANDING")
 
-            drone.land()
+            if drone.land():
 
-            yasmin.YASMIN_LOG_INFO("LANDING completo")
+                yasmin.YASMIN_LOG_INFO("LANDING completo")
 
-            return SUCCEED
+                return SUCCEED
+
+            else:
+                return ABORT
 
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"LANDING falhou: {e}")
