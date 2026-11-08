@@ -4,7 +4,7 @@ import yasmin
 import nectar
 
 from yasmin_ros import set_ros_loggers
-from yasmin import StateMachine
+from yasmin import StateMachine, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, FAIL, TIMEOUT, ABORT
 from yasmin_ros.yasmin_node import YasminNode
 
@@ -61,25 +61,44 @@ class HE(StateMachine):
         )
 
         self.set_start_state("INITIALIZE")
-
+        
 def main():
-    rclpy.init()
-
-    set_ros_loggers()
-
-    nectar.use_executor(YasminNode.get_instance()._executor) 
-
-    he_sm = HE()
+    if not rclpy.ok():
+        rclpy.init()
 
     try:
-        final_outcome = he_sm()
-        yasmin.YASMIN_LOG_INFO(final_outcome)
-    except KeyboardInterrupt:
-        if he_sm.is_running():
-            he_sm.cancel_state()
-    
-    if rclpy.ok():
-        rclpy.shutdown()
+        set_ros_loggers()
+        nectar.use_executor(YasminNode.get_instance()._executor)
 
+        he_sm = HE()
+        blackboard = Blackboard()
+
+        try:
+            final_outcome = he_sm(blackboard=blackboard)
+            yasmin.YASMIN_LOG_INFO(final_outcome)
+
+        except KeyboardInterrupt:
+            if he_sm.is_running():
+                he_sm.cancel_state()
+
+            if "drone" in blackboard:
+                drone = blackboard["drone"]
+                try:
+                    drone.move_velocity(0.0, 0.0, 0.0)
+                except Exception as e:
+                    yasmin.YASMIN_LOG_ERROR(f"Falha ao parar o drone: {e}")
+
+                try:
+                    if not drone.land():
+                        yasmin.YASMIN_LOG_ERROR(
+                            "O comando de pouso falhou ou expirou."
+                        )
+                except Exception as e:
+                    yasmin.YASMIN_LOG_ERROR(f"Falha ao comandar pouso: {e}")
+
+    finally:
+        if rclpy.ok():
+            rclpy.shutdown()
+            
 if (__name__ == "__main__"):
     main()
