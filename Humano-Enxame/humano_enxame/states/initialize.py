@@ -8,8 +8,9 @@ from nectar.control import (
     MavrosConfig,
     PoseSource
 )
+from nectar.vision import ImageHandler, OpenCVConfig, ROSConfig
 
-from nectar.vision import ImageHandler, ROSConfig
+from ..constants import SIM_MODE
 
 
 
@@ -27,9 +28,16 @@ class Initialize(State):
 
             yasmin.YASMIN_LOG_INFO("Initializing Drone...")
 
-            config = (
-                MavrosConfig(pose_source=PoseSource.VISION ) #NOTE vision pois é indoor
-            )
+            if SIM_MODE:
+                # O Nectar indoor SITL expõe MAVROS em SERIAL0 (TCP 5760) e
+                # usa ExternalNav para estimar a posição no Gazebo.
+                config = MavrosConfig(
+                    pose_source=PoseSource.VISION,
+                    connection_string="tcp://127.0.0.1:5760",
+                    expect_lidar=True,
+                )
+            else:
+                config = MavrosConfig(pose_source=PoseSource.VISION)
             drone = DroneFactory.create("mavros", config)
             blackboard["drone"] = drone
             yasmin.YASMIN_LOG_INFO("Drone succesfully created!.")
@@ -44,10 +52,18 @@ class Initialize(State):
             yasmin.YASMIN_LOG_INFO("Initializing Camera...")
 
 
-            camera = ImageHandler(
-                image_source='/webcam', #muda dependendo do tópico da camera
-                config=ROSConfig(topic="/webcam"),
-            )
+            if SIM_MODE:
+                # Na simulação, a IA usa a webcam USB ligada a este computador.
+                camera = ImageHandler(
+                    image_source="webcam",
+                    config=OpenCVConfig(device_index=0),
+                )
+            else:
+                # No hardware, consome o tópico ROS da câmera do drone.
+                camera = ImageHandler(
+                    image_source="/webcam",
+                    config=ROSConfig(topic="/webcam"),
+                )
             
             camera.open()
             frame = camera.take_photo()

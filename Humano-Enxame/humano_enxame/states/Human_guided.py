@@ -45,8 +45,8 @@ class HumanGuided(State):
         self.command_times = 0
         self.command = ""
         self.last_command = ""
-        _hand_detector = YOLO("models/hand_detector/best.pt")
-        _gesture_classifier = YOLO("models/gesture_classifier/best.pt")
+        self._hand_detector = YOLO("models/hand_detector/best.pt")
+        self._gesture_classifier = YOLO("models/gesture_classifier/best.pt")
 
 
 
@@ -162,13 +162,12 @@ class HumanGuided(State):
             yasmin.YASMIN_LOG_INFO(f"ERROR DUE TO: {e}")
             return ABORT
 
-    @staticmethod
-    def _detection_unpacking(frame):
+    def _detection_unpacking(self, frame):
         """
         Recebe uma imagem em BGR e retorna uma tupla de (mão_direita, mão_esquerda)
         para usar no command
         """
-        det = HumanGuided._hand_detector(
+        det = self._hand_detector(
             frame, conf=MIN_DET_CONF, verbose=False
         )[0]
 
@@ -195,7 +194,7 @@ class HumanGuided(State):
 
             crops.append(cv2.resize(crop, (size, size)))
 
-        results = HumanGuided._gesture_classifier(crops, verbose=False)
+        results = self._gesture_classifier(crops, verbose=False)
 
         labels = []
         for r in results:
@@ -206,11 +205,10 @@ class HumanGuided(State):
         right_label, left_label = labels
         return (right_label, left_label)
     
-    @staticmethod
-    def _choose_command(frame):
+    def _choose_command(self, frame):
         
         
-        match HumanGuided._detection_unpacking(frame):
+        match self._detection_unpacking(frame):
             case ("ok", "ok"):  # Landed gesture
                 return "Land"
                     

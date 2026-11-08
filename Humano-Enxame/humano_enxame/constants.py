@@ -3,6 +3,10 @@ AQUI COLOCAR VARIAVEIS QUE VÃO SER UTILIZADAS NO DECORRER DO PROJETO
 
 """
 
+# True para executar contra ArduPilot SITL/Gazebo pelo MAVROS.
+# False mantém as configurações para o drone real.
+SIM_MODE = False
+
 #VALORES DE INTIALIZE
 IMAGE_WIDTH = 500
 IMAGE_HEIGHT = 300

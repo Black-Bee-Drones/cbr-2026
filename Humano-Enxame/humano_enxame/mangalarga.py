@@ -52,8 +52,6 @@ class HE(StateMachine):
             transitions={SUCCEED:"LAND", ABORT:"LAND"},
         )
 
-        #NOTE talvez criar novo estado aqui
-
         self.add_state(
             "LAND",
             Land(),
