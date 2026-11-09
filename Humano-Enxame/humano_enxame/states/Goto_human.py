@@ -2,7 +2,8 @@ import yasmin
 
 from ..constants import (
     DRONE_X_VALUE,
-    DRONE_Z_VALUE
+    DRONE_Z_VALUE,
+    SIM_MODE
 )
 from nectar.control import MavrosDrone, MoveReference
 from yasmin import Blackboard, State
@@ -22,6 +23,9 @@ class Goto_human(State):
         if "camera" not in blackboard:
             yasmin.YASMIN_LOG_ERROR("Camera not available")
             return ABORT
+        
+        if SIM_MODE:
+            return SUCCEED
 
         drone: MavrosDrone = blackboard["drone"]
         camera = blackboard["camera"]

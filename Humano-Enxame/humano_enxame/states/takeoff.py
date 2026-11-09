@@ -21,16 +21,14 @@ class Takeoff(State):
         try:
             yasmin.YASMIN_LOG_INFO("Starting TAKEOFF...")
 
-            try:
-                drone.takeoff(TAKEOFF_HEIGHT, max_retries=10, timeout=30.0, precision=0.2)
-            except:
+            if drone.takeoff(TAKEOFF_HEIGHT, max_retries=10, timeout=30.0, precision=0.2):
+                yasmin.YASMIN_LOG_INFO("TAKEOFF completed.")
+                drone.delay(2)
+                return SUCCEED
+            else:
                 yasmin.YASMIN_LOG_INFO("TAKEOFF FAILED... ABORTING")
                 return ABORT
-            drone.delay(2)
             
-            yasmin.YASMIN_LOG_INFO("TAKEOFF completed.")
-
-            return SUCCEED
 
         except KeyboardInterrupt:
             yasmin.YASMIN_LOG_INFO("ABORTING")

@@ -1,6 +1,9 @@
 import time
+from pathlib import Path
 import yasmin
 import numpy as np
+import timm
+import torch
 from ultralytics import YOLO
 import cv2
 
@@ -14,7 +17,6 @@ from nectar.control import (
 
 
 from ..constants import (
-    CROP_SIZE,
     MIN_DET_CONF,
     MIN_CLS_CONF,
     SECONDS_HOLD_GESTURE,
@@ -32,7 +34,11 @@ from ..constants import (
 
 class HumanGuided(State):
 
-    def __init__(self):
+    def __init__(
+        self,
+        detector_path="models/hand_detector/best.pt",
+        classifier_path=None,
+    ):
 
         super().__init__(
             outcomes=[
@@ -45,10 +51,33 @@ class HumanGuided(State):
         self.command_times = 0
         self.command = ""
         self.last_command = ""
-        self._hand_detector = YOLO("models/hand_detector/best.pt")
-        self._gesture_classifier = YOLO("models/gesture_classifier/best.pt")
+        self.device = torch.device(
+            "cuda" if torch.cuda.is_available() else "cpu"
+        )
+        self._hand_detector = YOLO(detector_path)
 
+        if classifier_path is None:
+            project_root = Path(__file__).resolve().parents[2]
+            classifier_path = (
+                project_root / "models" / "gesture_classifier" / "best.pt"
+            )
 
+        checkpoint = torch.load(
+            str(classifier_path), map_location="cpu", weights_only=True
+        )
+        self.classes = checkpoint["classes"]
+        self.crop_size = checkpoint["tamanho"]
+        self.padding = checkpoint["padding"]
+        self.mean = np.array(checkpoint["media"], dtype=np.float32)
+        self.std = np.array(checkpoint["desvio"], dtype=np.float32)
+
+        self._gesture_classifier = timm.create_model(
+            checkpoint["modelo"],
+            pretrained=False,
+            num_classes=len(self.classes),
+        )
+        self._gesture_classifier.load_state_dict(checkpoint["state_dict"])
+        self._gesture_classifier.to(self.device).eval()
 
 
     def execute(self, blackboard: Blackboard):
@@ -183,57 +212,71 @@ class HumanGuided(State):
 
         boxes = sorted(boxes, key=lambda b: (b[0] + b[2]) / 2)
 
-        h, w = frame.shape[:2]
-        size = CROP_SIZE
         crops = []
-        for x1, y1, x2, y2 in boxes:
-            x1, y1 = max(0, x1), max(0, y1)
-            x2, y2 = min(w, x2), min(h, y2)
+        h, w = frame.shape[:2]
+        for box in boxes:
+            x1, y1, x2, y2 = box
+            pad_x = int((x2 - x1) * self.padding)
+            pad_y = int((y2 - y1) * self.padding)
+            x1, y1 = max(0, x1 - pad_x), max(0, y1 - pad_y)
+            x2, y2 = min(w, x2 + pad_x), min(h, y2 + pad_y)
 
             crop = frame[y1:y2, x1:x2]
             if crop.size == 0:
                 return None
 
-            crops.append(cv2.resize(crop, (size, size)))
+            crop = cv2.resize(
+                crop,
+                (self.crop_size, self.crop_size),
+                interpolation=cv2.INTER_LINEAR,
+            )
+            crop = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB).astype(np.float32)
+            crop /= 255.0
+            crop = (crop - self.mean) / self.std
+            crops.append(torch.from_numpy(crop.transpose(2, 0, 1)))
 
-        results = self._gesture_classifier(crops, verbose=False)
-
-        labels = []
-        for r in results:
-            idx = r.probs.top1
-            conf = float(r.probs.top1conf)
-            labels.append(r.names[idx] if conf >= MIN_CLS_CONF else None)
+        batch = torch.stack(crops).to(self.device)
+        with torch.inference_mode():
+            probabilities = torch.softmax(self._gesture_classifier(batch), dim=1)
+        confidences, indices = probabilities.max(dim=1)
+        labels = [
+            self.classes[index] if confidence >= MIN_CLS_CONF else None
+            for index, confidence in zip(indices.tolist(), confidences.tolist())
+        ]
 
         right_label, left_label = labels
         return (right_label, left_label)
     
     def _choose_command(self, frame):
         
+        resultado = self._detection_unpacking(frame)
         
-        match self._detection_unpacking(frame):
+        yasmin.YASMIN_LOG_INFO(f"resultado: {resultado}")
+        
+        match resultado:
             case ("ok", "ok"):  # Landed gesture
                 return "Land"
                     
             case ("indicador", "indicador"):  # Up
                 return "Up"
-            case ("punho", "punho"):  # Down
+            case ("fechada", "fechada"):  # Down
                 return "Down"
             
-            case ("polegar_indicador", "polegar_indicador"):  # Foreward
+            case ("l", "l"):  # Foreward
                 return "Foreward"
-            case ("rock", "rock"):  # Backward
+            case ("chifre", "chifre"):  # Backward
                 return "Backward"
-            case ("polegar", "aberta"):  # Left
+            case ("indicador", "aberta"):  # Left
                 return "Left"
-            case ("aberta", "polegar"):  # Right
+            case ("aberta", "indicador"):  # Right
                 return "Right"
             
-            case ("punho", "mindinho"): # yawl left
+            case ("fechada", "indicador"): # yawl left
                 return "Yawl_left"
-            case ("mindinho", "punho"): # yawl right
+            case ("indicador", "fechada"): # yawl right
                 return "Yawl_right"
-            case ("medio_anilar_minimo", "medio_anilar_minimo"): #Return
-                return "Return"
+            case ("v", "v"):
+                return  "Return"
             case _:
                 return "Nothing" 
             

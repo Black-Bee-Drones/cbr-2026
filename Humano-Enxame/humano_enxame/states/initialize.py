@@ -2,6 +2,7 @@ import yasmin
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 from yasmin_ros.yasmin_node import YasminNode
+import time
 
 from nectar.control import (
     DroneFactory,
@@ -66,7 +67,12 @@ class Initialize(State):
                 )
             
             camera.open()
-            frame = camera.take_photo()
+            frame = None
+            deadline = time.monotonic() + 5
+            while frame is None and time.monotonic() < deadline:
+                frame = camera.take_photo()
+                if frame is None:
+                    time.sleep(0.1)
 
             if frame is None:
                 yasmin.YASMIN_LOG_ERROR("Failed to get frame from camera.")

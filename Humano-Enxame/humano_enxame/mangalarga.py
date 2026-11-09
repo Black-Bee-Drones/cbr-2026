@@ -42,7 +42,9 @@ class HE(StateMachine):
 
         self.add_state(
             "HUMAN_GUIDED",
-            HumanGuided(),
+            HumanGuided(
+                detector_path="models/hand_detector/best.pt",
+            ),
             transitions={SUCCEED:"RETURN", ABORT:"LAND"},
         )
 
