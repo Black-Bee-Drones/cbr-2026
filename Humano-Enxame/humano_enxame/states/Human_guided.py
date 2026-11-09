@@ -104,8 +104,10 @@ class HumanGuided(State):
 
                 self.return_start = None
                 
-
+                yasmin.YASMIN_LOG_INFO(f"Command detected: {self.command}" if self.command != "Nothing" else  f"Nothing...")
+                
                 match self.command:
+                    
                     
                     case "Land":  # Landed gesture
                         
