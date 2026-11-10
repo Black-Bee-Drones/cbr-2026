@@ -16,6 +16,7 @@ class Goto_human(State):
 
     def execute(self, blackboard: Blackboard):
         cfg : Config = blackboard["config"]
+        
         if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR("Drone not available...")
             return ABORT

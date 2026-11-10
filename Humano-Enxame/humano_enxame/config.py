@@ -6,7 +6,7 @@ class Config:
 
     # True para executar contra ArduPilot SITL/Gazebo pelo MAVROS.
     # False mantém as configurações para o drone real.
-    sim_mode: bool = True
+    sim_mode: bool = False
 
     # VALORES DE INITIALIZE
     image_width: float = 500.0
