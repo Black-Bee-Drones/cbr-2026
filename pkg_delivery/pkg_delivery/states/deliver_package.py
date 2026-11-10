@@ -1,0 +1,98 @@
+"""DELIVER_PACKAGE: fly to a free configured base, servo over it, land, release, take off.
+
+Same visual servo as PICKUP_PACKAGE without the yaw alignment (the mapping
+heading is held). Base positions are known in advance (Config.base_1..3).
+"""
+
+from __future__ import annotations
+
+from nectar.control import MoveReference
+from nectar.control.vehicle.drone import VehicleDrone
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
+
+from pkg_delivery.config import Config
+from pkg_delivery.navigation.approach import approach_and_land
+from pkg_delivery.navigation.common import hold, retakeoff
+
+NEXT_PACKAGE = "next_package"
+
+
+class DeliverPackage(State):
+    def __init__(self) -> None:
+        super().__init__(outcomes=[NEXT_PACKAGE, SUCCEED, ABORT, CANCEL])
+
+    def execute(self, blackboard: Blackboard) -> str:
+        drone: VehicleDrone = blackboard.get("drone")
+        cfg: Config = blackboard.get("config")
+        bases = blackboard.get("mapped_bases")
+        used: list[int] = list(blackboard.get("used_bases"))
+
+        try:
+            free = [i for i in range(len(bases)) if i not in used]
+            if not free:
+                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] No free delivery base")
+                return SUCCEED
+            index = min(free)
+            base = bases[index]
+            YASMIN_LOG_INFO(
+                f"[DELIVER_PACKAGE] Base {index + 1} at "
+                f"({base[0]:.2f}, {base[1]:.2f}, {base[2]:.2f})"
+            )
+
+            if not drone.move_to(
+                z=cfg.map_altitude, yaw=cfg.map_yaw_deg, reference=MoveReference.TAKEOFF
+            ):
+                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to climb")
+                return ABORT
+            if not drone.move_to(
+                x=base[0],
+                y=base[1],
+                z=cfg.map_altitude,
+                yaw=cfg.map_yaw_deg,
+                reference=MoveReference.TAKEOFF,
+            ):
+                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to reach the base")
+                return ABORT
+            hold(drone)
+
+            lock = approach_and_land(blackboard, base, "base", align_yaw=False)
+            if lock is None:
+                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Approach failed")
+                return ABORT
+
+            drone.delay(cfg.gripper_wait_time)
+            if not drone.do_servo(
+                aux_out=cfg.pkg_catch_servo_aux_out, pwm_value=cfg.pkg_drop_servo_pwm
+            ):
+                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to open the gripper")
+                return ABORT
+            drone.delay(cfg.gripper_wait_time)
+
+            used.append(index)
+            blackboard.set("used_bases", used)
+            blackboard.set("carrying", False)
+            YASMIN_LOG_INFO(
+                f"\033[1;34m[DELIVER_PACKAGE] Delivered {len(used)}/"
+                f"{cfg.arena_package_count} at base {index + 1}\033[0;0m"
+            )
+
+            if not retakeoff(
+                drone, cfg.retakeoff_height, cfg.takeoff_max_retries,
+                blackboard.get("takeoff_pose"), cfg.retakeoff_timeout,
+            ):
+                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Re-takeoff failed")
+                return CANCEL  # still on the base: END lands/disarms safely
+
+            if len(used) < cfg.arena_package_count and len(used) < len(bases):
+                return NEXT_PACKAGE
+            return SUCCEED
+
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
+            hold(drone)
+            return CANCEL
+
+        except Exception as e:
+            YASMIN_LOG_ERROR(f"[DELIVER_PACKAGE] failed: {e}")
+            return ABORT

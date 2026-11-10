@@ -4,7 +4,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from traceback import format_exc
-from typing import Final, Literal
+from typing import Final
 
 import cv2
 import numpy as np
@@ -13,7 +13,6 @@ from nectar.control import (
     DroneFactory,
     MavlinkConfig,
     MavrosConfig,
-    PIDController,
     PoseSource,
 )
 from nectar.control.vehicle.drone import VehicleDrone
@@ -22,8 +21,9 @@ from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
-from pkg_delivery import Config
+from pkg_delivery.config import Config
 from pkg_delivery.battery_telemetry import VoltageMonitor
+from pkg_delivery.navigation.common import bb_get
 from pkg_delivery.states.recognition.mapping_utils import detect_takeoff_objects
 
 _JPEG_QUALITY: Final = 80
@@ -124,31 +124,14 @@ class Initialize(State):
                 # Store the models on the blackboard for other states.
                 blackboard.set("ai_detector", self.ai_detector)
 
-                blackboard.set("target_package", 0)
-
-                blackboard.set("mapped_packages", [])
-                blackboard.set("mapped_bases", [])
+                blackboard.set("target_package", None)
+                blackboard.set("handled_packages", [])
+                blackboard.set("resume_point", None)
+                blackboard.set("carrying", False)
+                blackboard.set("active_surface_height", None)
+                # Delivery bases are known in advance (rules): straight from config.
+                blackboard.set("mapped_bases", list(self.config.delivery_bases))
                 blackboard.set("used_bases", [])
-                blackboard.set("collected_packages", [])
-
-                pidx, pidy, pidw = self._build_pid("p_rtl")
-                blackboard.set("precision_rtl_pidx", pidx)
-                blackboard.set("precision_rtl_pidy", pidy)
-                blackboard.set("precision_rtl_pidw", pidw)
-
-                pidx, pidy, pidw = self._build_pid("align")
-                blackboard.set("align_pidx", pidx)
-                blackboard.set("align_pidy", pidy)
-                blackboard.set("align_pidw", pidw)
-
-                if (
-                    type(self.config.pkg_catch_servo_aux_out) is not int
-                    or self.config.pkg_catch_servo_aux_out < 0
-                    or type(self.config.pkg_catch_servo_pwm) is not int
-                    or self.config.pkg_catch_servo_pwm <= 0
-                ):
-                    YASMIN_LOG_ERROR("Invalid pickup servo parameters in Config.")
-                    return ABORT
 
             camera.open()
             if camera.take_photo(wait_for_new=True):
@@ -222,6 +205,7 @@ class Initialize(State):
         if self.config.image_source.startswith("/"):
             return ImageHandler(
                 self.config.image_source,
+                image_processing_callback=callback,
                 config=ROSConfig(topic=self.config.image_source),
             )
         if self.config.image_source == "C920":
@@ -390,33 +374,38 @@ class Initialize(State):
 
     def _vision_callback(self, frame: np.ndarray) -> dict:
         """
-        Dynamic callback:  Checks which state is active through the blackboard
-        Use blackboard.set("active_detector", "") in execute of
+        Dynamic callback: checks which detector is active through the blackboard.
+
+        States select it with blackboard.set("active_detector", "package" | "base"
+        | "none"). When "active_surface_height" is set, detections are projected
+        onto that known surface height (takeoff frame) instead of estimating the
+        distance from the base size.
         """
-
-        if self.ai_detector is None:
-            YASMIN_LOG_WARN("No detector available to _vision_callback")
-
-        active_model = (
-            self.blackboard.get("active_detector") if self.blackboard else "none"
-        )
-
         vision_data = {"base_result": None, "pkg_result": None, "frame": frame}
-        class_name = ""
-        key = ""
+        blackboard = getattr(self, "blackboard", None)
+        if blackboard is None or getattr(self, "ai_detector", None) is None:
+            return vision_data
 
-        YASMIN_LOG_INFO(f"Running vision callback on {active_model} model")
-
+        active_model = bb_get(blackboard, "active_detector", "none")
         if active_model == "base":
             class_name = self.config.base_class_name
             key = "base_result"
-        if active_model == "package":
+        elif active_model == "package":
             class_name = self.config.pkg_class_name
             key = "pkg_result"
+        else:
+            return vision_data
+
+        takeoff_pose = bb_get(blackboard, "takeoff_pose")
+        if takeoff_pose is None:
+            return vision_data
 
         try:
             detection_options = {}
-            if active_model == "base":
+            surface_height = bb_get(blackboard, "active_surface_height")
+            if surface_height is not None:
+                detection_options["surface_height_m"] = surface_height
+            elif active_model == "base":
                 detection_options["physical_size_m"] = (
                     self.config.delivery_base_side_m,
                     self.config.delivery_base_side_m,
@@ -425,8 +414,8 @@ class Initialize(State):
             vision_data[key], annotated_frame = detect_takeoff_objects(
                 frame,
                 self.ai_detector,
-                self.blackboard.get("drone"),
-                self.blackboard.get("takeoff_pose"),
+                blackboard.get("drone"),
+                takeoff_pose,
                 self.config,
                 class_name=class_name,
                 confidence=self.config.yolo_conf,
@@ -442,52 +431,3 @@ class Initialize(State):
 
         return vision_data
 
-    def _build_pid(self, state: Literal["p_rtl", "align"]) -> list[PIDController]:
-        pids: list[PIDController] = []
-        config = self.config
-        match state:
-            case "p_rtl":
-                pids.append(
-                    PIDController(
-                        kp=config.precision_rtl_pidxy_kp,
-                        kd=config.precision_rtl_pidxy_kd,
-                        ki=config.precision_rtl_pidxy_ki,
-                    )
-                )
-
-                pids.append(
-                    PIDController(
-                        kp=config.precision_rtl_pidxy_kp,
-                        kd=config.precision_rtl_pidxy_kd,
-                        ki=config.precision_rtl_pidxy_ki,
-                    )
-                )
-
-            case "align":
-                pids.append(
-                    PIDController(
-                        kp=config.align_pidxy_kp,
-                        ki=config.align_pidxy_ki,
-                        kd=config.align_pidxy_kd,
-                    )
-                )
-
-                pids.append(
-                    PIDController(
-                        kp=config.align_pidxy_kp,
-                        ki=config.align_pidxy_ki,
-                        kd=config.align_pidxy_kd,
-                    )
-                )
-
-                pids.append(
-                    PIDController(
-                        kp=config.align_pidw_kp,
-                        ki=config.align_pidw_ki,
-                        kd=config.align_pidw_kd,
-                        output_limits=(-0.4, 0.4),
-                        setpoint=90.0,
-                    )
-                )
-
-        return pids

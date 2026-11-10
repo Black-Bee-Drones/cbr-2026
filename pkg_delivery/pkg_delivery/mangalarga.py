@@ -1,11 +1,35 @@
+"""Phase 2 entry point: python3 -m pkg_delivery.mangalarga [--config default|sitl]."""
+
+import argparse
+import dataclasses
+import sys
+
 import nectar
 import rclpy
 import yasmin
+from rclpy.utilities import remove_ros_args
 from yasmin import Blackboard
 from yasmin_ros import set_ros_loggers
 from yasmin_ros.yasmin_node import YasminNode
 
+from pkg_delivery.config import CONFIG_PROFILES, Config
 from pkg_delivery.mission_state_machine import PkgDeliveryMission
+
+
+def parse_config(argv: list[str]) -> Config:
+    parser = argparse.ArgumentParser(prog="mangalarga")
+    parser.add_argument("--config", default="default", choices=sorted(CONFIG_PROFILES))
+    parser.add_argument("--map-alt", dest="map_altitude", type=float)
+    parser.add_argument("--map-speed", dest="map_speed", type=float)
+    parser.add_argument("--lane-length", dest="map_lane_length", type=float)
+    parser.add_argument("--model", dest="ai_model_source")
+    parser.add_argument("--conf", dest="yolo_conf", type=float)
+    parser.add_argument("--camera", dest="image_source")
+    args = vars(parser.parse_args(argv))
+
+    profile = CONFIG_PROFILES[args.pop("config")]
+    overrides = {k: v for k, v in args.items() if v is not None}
+    return dataclasses.replace(profile(), **overrides)
 
 
 def mangalarga() -> None:
@@ -16,11 +40,13 @@ def mangalarga() -> None:
     if executor is not None:
         nectar.use_executor(executor)
 
+    config = parse_config(remove_ros_args(sys.argv)[1:])
     blackboard = Blackboard()
     sm = None
 
     try:
-        sm = PkgDeliveryMission()
+        yasmin.YASMIN_LOG_INFO(f"Phase 2 config={config}")
+        sm = PkgDeliveryMission(config)
         outcome = sm(blackboard=blackboard)
         yasmin.YASMIN_LOG_INFO(f"Outcome: {outcome}")
 
@@ -33,7 +59,8 @@ def mangalarga() -> None:
 
     finally:
         nectar.shutdown()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":

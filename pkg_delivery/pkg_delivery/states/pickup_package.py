@@ -1,0 +1,65 @@
+"""PICKUP_PACKAGE: visual servo over the package, land on its base, grab, take off.
+
+Velocity commands center the drone over the package and align it with the
+package OBB, with vz = 0. Once centered (Config.center_tolerance and
+pickup_yaw_tolerance_deg) it descends at Config.descend_speed and lands below
+landing_altitude, as the rules require the landing gear inside the base.
+"""
+
+from __future__ import annotations
+
+from nectar.control.vehicle.drone import VehicleDrone
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
+
+from pkg_delivery.config import Config
+from pkg_delivery.navigation.approach import approach_and_land
+from pkg_delivery.navigation.common import hold, retakeoff
+
+
+class PickupPackage(State):
+    def __init__(self) -> None:
+        super().__init__(outcomes=[SUCCEED, ABORT, CANCEL])
+
+    def execute(self, blackboard: Blackboard) -> str:
+        drone: VehicleDrone = blackboard.get("drone")
+        cfg: Config = blackboard.get("config")
+        target = blackboard.get("target_package")
+
+        try:
+            YASMIN_LOG_INFO(
+                f"[PICKUP_PACKAGE] Approaching package at "
+                f"({target[0]:.2f}, {target[1]:.2f}, {target[2]:.2f})"
+            )
+            lock = approach_and_land(blackboard, target, "package", align_yaw=cfg.pickup_align_yaw)
+            if lock is None:
+                YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Approach failed")
+                return ABORT
+
+            drone.delay(cfg.gripper_wait_time)
+            if not drone.do_servo(
+                aux_out=cfg.pkg_catch_servo_aux_out, pwm_value=cfg.pkg_catch_servo_pwm
+            ):
+                YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Failed to close the gripper")
+                return ABORT
+            drone.delay(cfg.gripper_wait_time)
+            YASMIN_LOG_INFO("[PICKUP_PACKAGE] Gripper closed")
+
+            if not retakeoff(
+                drone, cfg.retakeoff_height, cfg.takeoff_max_retries,
+                blackboard.get("takeoff_pose"), cfg.retakeoff_timeout,
+            ):
+                YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Re-takeoff failed")
+                return CANCEL  # still on the base: END lands/disarms safely
+
+            blackboard.set("carrying", True)
+            return SUCCEED
+
+        except KeyboardInterrupt:
+            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
+            hold(drone)
+            return CANCEL
+
+        except Exception as e:
+            YASMIN_LOG_ERROR(f"[PICKUP_PACKAGE] failed: {e}")
+            return ABORT

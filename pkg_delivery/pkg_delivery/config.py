@@ -1,15 +1,23 @@
+"""Mission parameters for Phase 2 (package delivery).
+
+Frames used everywhere in this package:
+* takeoff frame: origin and heading of the FIRST takeoff (on the 0.5 m pad),
+  x forward (towards the wall), y left (towards the Phase 4 maze), z up.
+* body frame: FLU (x forward, y left, z up), what move_velocity expects.
+* image: u to the right, v down; image top = drone nose.
+"""
+
 from dataclasses import dataclass
 from math import isfinite
 from typing import Literal
 
 
-# Delivery base coordinates in the takeoff frame (meters).
-BASE_1_X = 0.0
-BASE_1_Y = 0.0
-BASE_2_X = 0.0
-BASE_2_Y = 0.0
-BASE_3_X = 0.0
-BASE_3_Y = 0.0
+# Delivery base positions in the takeoff frame (meters). The rules give them in
+# advance; fill these in at the arena. Z is the base surface height relative to
+# the takeoff frame (floor = -0.5 because the takeoff pad is 0.5 m high).
+BASE_1 = (0.0, 0.0, -0.5)
+BASE_2 = (0.0, 0.0, -0.5)
+BASE_3 = (0.0, 0.0, -0.5)
 
 
 @dataclass
@@ -43,132 +51,159 @@ class Config:
     pkg_class_name: str = "package"
     cross_class_name: str = "cross"
 
-    # --- Core
+    # --- Takeoff (TAKEOFF state)
     takeoff_height: float = 1.5
-    rtl_height: float = 2.0
-    max_altitude: float = 4.0
+    confirm_takeoff: bool = True  # wait for ENTER before the first takeoff
+    # After takeoff: BODY move (x back, y left), then turn in place.
+    takeoff_offset_x: float = -1.0
+    takeoff_offset_y: float = 1.0
+    map_yaw_deg: float = -90.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
+    # Re-takeoff after landing on a base: altitude above that base.
+    retakeoff_height: float = 1.0
+    retakeoff_timeout: float = 15.0  # s, nectar settle wait (see navigation.common.retakeoff)
+    takeoff_max_retries: int = 5
 
-    precision_rtl_output_vz: float = -0.2
-    precision_rtl_lost_tolerance: int = 5
+    # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
+    map_altitude: float = 3.0  # takeoff frame
+    # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
+    map_lane_length: float = 5.0
+    map_speed: float = 0.3
+    map_waypoint_tolerance: float = 0.2
+    map_lane_timeout_margin: float = 15.0  # s added to length / speed
+    pose_lost_timeout: float = 2.0
+    search_conf: float = 0.65  # min YOLO confidence for a search hit (>= yolo_conf)
+    # Search hits must lie within this distance of the lane (takeoff x = 0).
+    # The 2 m-wide maze roof spans takeoff x in [-1.25, 0.75]; in Gazebo the
+    # drone's own legs were detected as packages at x ~ 1.3.
+    search_corridor_half_width: float = 1.25
+    detect_confirm_frames: int = 3
+    detect_confirm_radius: float = 0.5  # same package between consecutive frames
+    duplicate_radius: float = 1.0  # closer than this to a handled package -> ignore
+    # Kits sit on the Phase 4 roof: 1.5 m above the floor, the takeoff pad is
+    # 0.5 m high, so the roof is 1.0 m above the takeoff frame.
+    map_package_surface_height_m: float | None = 1.0
+    resume_precision: float = 0.15
+    resume_timeout: float = 40.0
 
-    land_altitude: float = 0.0
+    # --- PICKUP_PACKAGE / DELIVER_PACKAGE (visual servo, from mapping_v2)
+    approach_kp: float = 0.41
+    approach_ki: float = 0.0
+    approach_kd: float = 0.0
+    approach_vel_max: float = 0.44
+    approach_integral_limit: float = 0.10
+    lock_radius: float = 0.8  # max jump of the tracked target between frames
+    center_tolerance: float = 0.15  # m, horizontal error to start descending
+    descend_tolerance: float = 0.25  # m, horizontal error allowed while descending
+    descend_speed: float = 0.2
+    landing_altitude: float = 0.8  # above the target surface; below it, drone.land()
+    center_confirm_frames: int = 3
+    lost_timeout: float = 2.0
+    approach_timeout: float = 60.0
+    yaw_kp: float = 0.8
+    yaw_rate_max: float = 0.3  # rad/s
+    pickup_yaw_tolerance_deg: float = 3.0  # package long axis vs drone axis
+    # Ignore the OBB angle when long/short side < this (kit is 19.5 x 13 cm,
+    # 1.5); near-square boxes swap their long side between frames.
+    pickup_min_aspect: float = 1.3
+    # Align the drone with the package long axis before descending.
+    pickup_align_yaw: bool = True
+    # Sign of the yaw command from the OBB angle error. +1.0 from geometry:
+    # cv2 angles grow clockwise in the image (y down) and a CCW drone yaw
+    # turns the scene clockwise in a down camera with image top = nose. Not
+    # verified in flight: flip if the drone turns away from the package axis.
+    pickup_yaw_sign: float = 1.0
+    # Height above the target: "vision" = pose z - target z (works over the
+    # roof in SITL), "lidar" = downward rangefinder.
+    surface_alt_source: Literal["vision", "lidar"] = "vision"
+    gripper_wait_time: float = 1.0
 
-    # --- Recognition
-    roof_step_back_x: float = 0.0
-    roof_x: float = 0.0
-    roof_y: float = -3.0
-    map_altitude: float = 3.0
-
-    arena_base_count: int = 3
-    base_1_x: float = BASE_1_X
-    base_1_y: float = BASE_1_Y
-    base_2_x: float = BASE_2_X
-    base_2_y: float = BASE_2_Y
-    base_3_x: float = BASE_3_X
-    base_3_y: float = BASE_3_Y
-    map_package_surface_height_m: float | None = 1.5
-
+    # --- Delivery
+    arena_package_count: int = 3
+    base_1: tuple[float, float, float] = BASE_1
+    base_2: tuple[float, float, float] = BASE_2
+    base_3: tuple[float, float, float] = BASE_3
     delivery_base_side_m: float = 1.0
 
-
-    # --- Catch Align
-    catch_align_descend_vz = 0.2
-
-    # --- Timeouts (seconds)
-    precision_rtl_timeout: float = 300.0
-    pkg_centering_timeout: float = 30.0
-    pkg_descend_timeout: float = 10.0
-
-    # --- Packages Constants - Detect Packages
-    pkg_output_limits: tuple[float, float] = (-0.41, 0.41)
-
-    pkg_rejection_radius_max: float = (
-        0.35  # Max radius (in meters) to accept a "valid" pkg detection
-    )
-
-    pkg_center_threshold_px: float = 70.0
-    pkg_center_threshold: float = 0.18
-    pkg_center_yaw_tolerance_deg: float = 3.0  # degrees tolerance to consider the longitudinal axis aligned with the 19.5 cm face of the pkg
-
-    pkg_center_required_frames: int = 3
-
-    pkg_descend_step: float = 0.20  # Fixed descent step after alignment, in meters.
-    pkg_descend_speed: float = (
-        0.20  # Vertical speed while descending, in meters per second.
-    )
-    pkg_descend_precision: float = 0.02  # Stop margin for each descent step, in meters.
-    pkg_grab_height_tolerance: float = (
-        0.75  # Tolerance for lidar height to consider it "zero" for the grab action.
-    )
-
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
-    pkg_catch_servo_pwm: int = 1500  # PWM value to actuate the catch servo.
-    pkg_drop_height: float = (
-        0.0  # Lidar height for releasing the package; zero is allowed.
-    )
-    pkg_drop_height_tolerance: float = (
-        0.05  # Allowed margin above the drop height, in meters.
-    )
-    pkg_drop_servo_pwm: int = (
-        1000  # PWM value to release the package; calibrate for the gripper.
-    )
+    pkg_catch_servo_pwm: int = 1500  # PWM value to close the gripper.
+    pkg_drop_servo_pwm: int = 1000  # PWM value to release; calibrate for the gripper.
 
-    # --- Thresholds
-    precision_rtl_center_threshold_xy_sqrd: float = 0.0324
-    delivery_base_align_threshold_xy: float = 50.0
-
-    catch_align_threshold_xy = 0.2
-
-    # --- PID
-    # PrecisionRTL
-    precision_rtl_pidxy_kp: float = 0.1065
-    precision_rtl_pidxy_kd: float = 0.0
-    precision_rtl_pidxy_ki: float = 0.0
-
-    # Catch Align
-    align_pidxy_kp: float = 0.0069
-    align_pidxy_ki: float = 0.405
-    align_pidxy_kd: float = 0.0
-
-    align_pidw_kp: float = 0.0
-    align_pidw_ki: float = 0.0
-    align_pidw_kd: float = 0.0
+    # --- RTL
+    rtl_height: float = 3.0  # transit altitude, above the maze roof
 
     def __post_init__(self) -> None:
         """Validate fixed camera geometry and mapping tolerances once."""
         if not all(
             isfinite(size) and size > 0
-            for size in (
-                self.camera_width,
-                self.camera_height,
-            )
+            for size in (self.camera_width, self.camera_height)
         ):
             raise ValueError("Invalid camera resolution.")
         if not all(
             isfinite(fov) and 0 < fov < 180
-            for fov in (
-                self.camera_fov_h,
-                self.camera_fov_v,
-            )
+            for fov in (self.camera_fov_h, self.camera_fov_v)
         ):
             raise ValueError("Camera fields of view must be between 0 and 180 degrees.")
         if not all(
-            isfinite(offset)
-            for offset in (
-                self.camera_offset_x,
-                self.camera_offset_y,
-            )
+            isfinite(offset) for offset in (self.camera_offset_x, self.camera_offset_y)
         ):
             raise ValueError("Camera offsets must be finite.")
         if self.map_package_surface_height_m is not None and not isfinite(
             self.map_package_surface_height_m
         ):
             raise ValueError("Mapping surface height must be finite or None.")
-
         if (
-            self.delivery_base_side_m is not None
+            self.delivery_base_side_m is None
             or not isfinite(self.delivery_base_side_m)
             or self.delivery_base_side_m <= 0
         ):
             raise ValueError("Delivery base dimensions must be positive meters.")
+        if (
+            type(self.pkg_catch_servo_aux_out) is not int
+            or self.pkg_catch_servo_aux_out < 0
+            or self.pkg_catch_servo_pwm <= 0
+            or self.pkg_drop_servo_pwm <= 0
+        ):
+            raise ValueError("Invalid gripper servo parameters.")
 
+    @property
+    def delivery_bases(self) -> list[tuple[float, float, float]]:
+        return [self.base_1, self.base_2, self.base_3]
+
+
+@dataclass
+class SITLConfig(Config):
+    """ArduPilot SITL + Gazebo (pkg_delivery/launch/sitl_gazebo.launch.py)."""
+
+    connection_string: str = "tcp:127.0.0.1:5762"
+    expect_lidar: bool = False
+    image_source: str = "/down_camera"
+    camera_fov_h: float = 87.0
+    camera_fov_v: float = 58.0
+    ai_model_source: str = (
+        "/home/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
+    )
+    # The synthetic Gazebo kit (plain red box) scores 0.6-0.7 from 2 m above the
+    # roof but drops to ~0.2 from 1.1 m, so the real 0.65 threshold loses it
+    # mid-descent. The approach tracks down to 0.1; the search needs 0.5 (0.1
+    # confirmed a false package at the wall). Revisit once the sim kit has a
+    # real-photo texture.
+    yolo_conf: float = 0.1
+    search_conf: float = 0.5
+    # YOLO's OBB on the synthetic kit is near-square (aspect ~1.05 vs 1.5 for
+    # the real kit) and its angle is noise, so yaw alignment can't converge.
+    pickup_align_yaw: bool = False
+    confirm_takeoff: bool = False
+    center_tolerance: float = 0.10
+    center_confirm_frames: int = 5
+    # Gazebo delivery bases (gen_phase2_arena.py), world (wx, wy, wz) converted
+    # to the takeoff frame (pad at (-3, -3.25), facing -y): x = -3.25 - wy,
+    # y = wx + 3, z = wz - 0.5.
+    base_1: tuple[float, float, float] = (-3.75, 3.0, -0.5)  # world (0.0, 0.5) floor
+    base_2: tuple[float, float, float] = (-5.25, 0.5, -0.5)  # world (-2.5, 2.0) floor
+    base_3: tuple[float, float, float] = (-2.25, 6.0, 0.51)  # world (3.0, -1.0) pedestal
+
+
+CONFIG_PROFILES = {
+    "default": Config,
+    "sitl": SITLConfig,
+}

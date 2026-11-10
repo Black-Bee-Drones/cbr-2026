@@ -1,6 +1,3 @@
-from .go_to_roof import GoToRoof
-from .map_packages import MapPackages
-from .map_bases import MapBases
+from .mapping_utils import detect_takeoff_objects
 
-__all__ = ["GoToRoof", "MapPackages", "MapBases"]
-
+__all__ = ["detect_takeoff_objects"]

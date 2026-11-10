@@ -54,7 +54,8 @@ def detect_takeoff_objects(
         raise ValueError(f"Class missing from model: {class_name}")
 
     # 1. Captura a telemetria antes da inferência. Não há sincronização por tempo.
-    current_pose = deepcopy(drone.local_pose)
+    # Vision pose: the same frame as the takeoff reference (navigation/frames.py).
+    current_pose = deepcopy(drone.position)
     surface_height = surface_height_m
     if surface_height is None:
         surface_height = config.map_package_surface_height_m
