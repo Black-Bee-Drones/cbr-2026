@@ -59,8 +59,6 @@ class Config:
     roof_y: float = -3.0
     map_altitude: float = 3.0
 
-    map_bases_min_dets_to_confirm: int = 3
-    map_bases_detection_timeout: float = 30.0
     arena_base_count: int = 3
     base_1_x: float = BASE_1_X
     base_1_y: float = BASE_1_Y
@@ -72,16 +70,12 @@ class Config:
 
     delivery_base_side_m: float = 1.0
 
-    map_match_distance_m: float = 0.35  # maximum 3D (x, y, z) deviation per target
-    map_takeoff_distance_tolerance_m: float = 0.25  # maximum radial variation
-    map_match_ambiguity_m: float = 0.05  # minimum assignment cost difference
 
     # --- Catch Align
     catch_align_descend_vz = 0.2
 
     # --- Timeouts (seconds)
     precision_rtl_timeout: float = 300.0
-    map_packages_detection_timeout: float = 30.0
     pkg_centering_timeout: float = 30.0
     pkg_descend_timeout: float = 10.0
 
@@ -178,12 +172,3 @@ class Config:
         ):
             raise ValueError("Delivery base dimensions must be positive meters.")
 
-        if not all(
-            isfinite(value) and value > 0
-            for value in (
-                self.map_match_distance_m,
-                self.map_takeoff_distance_tolerance_m,
-                self.map_match_ambiguity_m,
-            )
-        ):
-            raise ValueError("Mapping tolerances must be finite and positive.")

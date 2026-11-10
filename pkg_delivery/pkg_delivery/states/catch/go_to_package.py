@@ -17,12 +17,12 @@ class GoToPackage(State):
             config: Config = blackboard.get("config")
 
             current_package = blackboard.get("target_package")
-            # Fica melhor se a gente usar bases e não pacotes para a movimentação inicial,
-            # a detecção de pacotes a gente faz no movimento de align
-            pkg_x, pkg_y, _ = blackboard.get("mapped_packages")[current_package]
+            package_x, package_y, _ = blackboard.get("mapped_packages")[
+                current_package
+            ]
 
             YASMIN_LOG_INFO(
-                f"Navigating to ({pkg_x}x, {pkg_y}y), package index: {current_package}"
+                f"Navigating to ({package_x}, {package_y}), package index: {current_package}"
             )
             if not drone.move_to(
                 z=config.takeoff_height, reference=MoveReference.TAKEOFF
@@ -31,8 +31,8 @@ class GoToPackage(State):
                 return ABORT
 
             success = drone.move_to(
-                x=pkg_x,
-                y=pkg_y,
+                x=package_x,
+                y=package_y,
                 z=config.takeoff_height,
                 reference=MoveReference.TAKEOFF,
             )

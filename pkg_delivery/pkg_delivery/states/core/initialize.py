@@ -415,6 +415,13 @@ class Initialize(State):
             key = "pkg_result"
 
         try:
+            detection_options = {}
+            if active_model == "base":
+                detection_options["physical_size_m"] = (
+                    self.config.delivery_base_side_m,
+                    self.config.delivery_base_side_m,
+                )
+
             vision_data[key], annotated_frame = detect_takeoff_objects(
                 frame,
                 self.ai_detector,
@@ -423,10 +430,7 @@ class Initialize(State):
                 self.config,
                 class_name=class_name,
                 confidence=self.config.yolo_conf,
-                physical_size_m=(
-                    self.config.delivery_base_side_m,
-                    self.config.delivery_base_side_m,
-                ),
+                **detection_options,
             )
 
         except Exception:

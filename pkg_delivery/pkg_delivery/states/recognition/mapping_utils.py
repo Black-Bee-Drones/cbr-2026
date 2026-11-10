@@ -1,4 +1,4 @@
-"""Converte detecções em posições (x, y, z) e confirma o mapa.
+"""Converte detecções em posições (x, y, z) no referencial do takeoff.
 
 Todas as posições estão em metros no referencial do takeoff:
 X aponta para a frente, Y para a esquerda e Z para cima.
@@ -9,10 +9,8 @@ Entrega: estima a distância de CADA base pelas dimensões reais e pela caixa
 na imagem. O tamanho configurado deve corresponder à área detectada inteira.
 """
 
-from collections.abc import Iterable
 from copy import deepcopy
-from itertools import product
-from math import cos, dist, hypot, isfinite, radians, sin
+from math import cos, isfinite, radians, sin
 
 import numpy as np
 from nectar.ai import Detection, DetectionResult, Detector
@@ -25,6 +23,7 @@ from numpy.typing import NDArray
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN
 
 from pkg_delivery.config import Config
+
 
 Point3D = tuple[float, float, float]
 
@@ -219,140 +218,3 @@ def _validate_poses(
             raise ValueError("Pose contains nonfinite coordinates.")
 
 
-class MapTracker:
-    """Confirma as mesmas bases/pacotes em várias fotos, usando posições 3D.
-
-    A primeira foto escolhe os alvos de maior confiança. As seguintes precisam
-    encontrar todos eles perto das posições iniciais, sem associações ambíguas.
-    O mapa final contém a média de (x, y, z) de cada alvo, em metros do takeoff.
-    """
-
-    def __init__(
-        self,
-        config: Config,
-        *,
-        required_count: int = 3,
-        min_confirmations: int = 3,
-    ) -> None:
-        counts = (required_count, min_confirmations)
-        if any(type(value) is not int or value < 1 for value in counts):
-            raise ValueError("Counts must be positive integers.")
-
-        self.required_count = required_count
-        self.min_confirmations = min_confirmations
-
-        self._match_radius = config.map_match_distance_m
-        self._radial_tolerance = config.map_takeoff_distance_tolerance_m
-        self._ambiguity_margin = config.map_match_ambiguity_m
-        self._anchors: list[Point3D] = []
-        self._position_sums: list[Point3D] = []
-        self._confirmations = 0
-
-    @property
-    def confirmations(self) -> int:
-        """Quantidade de fotos aceitas nesta tentativa."""
-        return self._confirmations
-
-    @property
-    def confirmed(self) -> bool:
-        """Indica se já há fotos suficientes para publicar o mapa."""
-        return self._confirmations >= self.min_confirmations
-
-    @property
-    def positions(self) -> list[Point3D]:
-        """Média das posições aceitas, mantendo a mesma ordem dos alvos."""
-        return [
-            (x / self._confirmations, y / self._confirmations, z / self._confirmations)
-            for x, y, z in self._position_sums
-        ]
-
-    def update(self, candidates: Iterable[Point3D]) -> bool:
-        """Aceita uma foto completa e atualiza as médias; ignora fotos inválidas."""
-        if self.confirmed:
-            return False
-
-        points = [
-            (x, y, z)
-            for x, y, z in candidates
-            if all(isfinite(value) for value in (x, y, z))
-        ]
-        if len(points) < self.required_count:
-            return False
-
-        if not self._anchors:
-            # Os candidatos chegam em ordem de confiança. A ordenação XYZ
-            # apenas define uma ordem estável para os alvos escolhidos.
-            matched = sorted(points[: self.required_count])
-        else:
-            matched = self._match_positions(points)
-
-        if matched is None or len(set(matched)) != self.required_count:
-            return False
-
-        # Só altera o mapa depois de aceitar TODOS os alvos desta foto.
-        if not self._anchors:
-            self._anchors = matched.copy()
-            self._position_sums = matched.copy()
-        else:
-            self._position_sums = [
-                (sum_x + x, sum_y + y, sum_z + z)
-                for (sum_x, sum_y, sum_z), (x, y, z) in zip(
-                    self._position_sums, matched
-                )
-            ]
-        self._confirmations += 1
-        return True
-
-    def _candidate_matches(
-        self,
-        points: list[Point3D],
-        anchor: Point3D,
-        mean: Point3D,
-    ) -> list[tuple[int, float]]:
-        """Lista os candidatos próximos de um alvo: (índice, distância 3D)."""
-        matches = []
-        for index, point in enumerate(points):
-            distance_to_mean = dist(mean, point)
-            distance_to_anchor = dist(anchor, point)
-            takeoff_distance_change = abs(hypot(*point) - hypot(*anchor))
-            if (
-                distance_to_mean <= self._match_radius
-                and distance_to_anchor <= self._match_radius
-                and takeoff_distance_change <= self._radial_tolerance
-            ):
-                matches.append((index, distance_to_mean))
-
-        matches.sort(key=lambda match: match[1])
-        # N+1 opções preservam as duas melhores associações completas.
-        # Para três alvos, isso limita a busca a 4³ = 64 combinações.
-        return matches[: self.required_count + 1]
-
-    def _match_positions(self, points: list[Point3D]) -> list[Point3D] | None:
-        """Associa uma detecção a cada alvo; rejeita ausência ou ambiguidade."""
-        choices_by_target = [
-            self._candidate_matches(points, anchor, mean)
-            for anchor, mean in zip(self._anchors, self.positions)
-        ]
-        if any(not choices for choices in choices_by_target):
-            return None
-
-        best_indices = None
-        best_cost = second_cost = float("inf")
-        for assignment in product(*choices_by_target):
-            indices = [index for index, _ in assignment]
-            if len(set(indices)) != self.required_count:
-                continue  # A mesma detecção não pode representar dois alvos.
-
-            cost = sum(distance for _, distance in assignment)
-            if cost < best_cost:
-                second_cost = best_cost
-                best_cost = cost
-                best_indices = indices
-            else:
-                second_cost = min(second_cost, cost)
-
-        if best_indices is None:
-            return None
-        if second_cost - best_cost < self._ambiguity_margin:
-            return None
-        return [points[index] for index in best_indices]

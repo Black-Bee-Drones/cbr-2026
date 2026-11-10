@@ -1,4 +1,4 @@
-"""Load configured delivery base coordinates into the mission blackboard."""
+"""Load configured delivery base coordinates into the takeoff frame."""
 
 from traceback import format_exc
 
@@ -7,7 +7,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 
 class MapBases(State):
-    """Store delivery base coordinates (x, y, z) in the takeoff frame."""
+    """Store the predefined delivery coordinates in the mission blackboard."""
 
     def __init__(self) -> None:
         super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
@@ -15,13 +15,13 @@ class MapBases(State):
     def execute(self, blackboard: Blackboard) -> str:
         try:
             config = blackboard.get("config")
-            mapped_bases = [
+            configured_bases = [
                 (config.base_1_x, config.base_1_y, 0.0),
                 (config.base_2_x, config.base_2_y, 0.0),
                 (config.base_3_x, config.base_3_y, 0.0),
             ]
-            blackboard.set("mapped_bases", mapped_bases)
-            YASMIN_LOG_INFO(f"Configured delivery bases: {mapped_bases}")
+            blackboard.set("mapped_bases", configured_bases)
+            YASMIN_LOG_INFO(f"Configured delivery bases: {configured_bases}")
             return SUCCEED
 
         except KeyboardInterrupt:

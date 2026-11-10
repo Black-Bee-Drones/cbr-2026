@@ -79,6 +79,12 @@ class PrecisionDrop(State):
             ]
             if remaining and len(used) < len(blackboard.get("mapped_bases")):
                 blackboard.set("target_package", remaining[0])
+                next_bases = [
+                    index
+                    for index in range(len(blackboard.get("mapped_bases")))
+                    if index not in used
+                ]
+                blackboard.set("target_base", min(next_bases))
                 return NEXT_PACKAGE
             return SUCCEED
 

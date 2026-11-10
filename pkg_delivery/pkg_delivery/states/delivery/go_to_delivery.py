@@ -1,6 +1,5 @@
 """Navigate to a mapped free base using the takeoff reference frame."""
 
-from math import dist
 from traceback import format_exc
 
 from nectar.control import MoveReference
@@ -18,19 +17,14 @@ class GoToDelivery(State):
             config = blackboard.get("config")
             bases = blackboard.get("mapped_bases")
             used = blackboard.get("used_bases")
-            package = blackboard.get("mapped_packages")[
-                blackboard.get("target_package")
-            ]
-
             available = [index for index in range(len(bases)) if index not in used]
 
             if not available:
                 YASMIN_LOG_ERROR("No mapped free base is available for delivery.")
                 return ABORT
 
-            index = min(
-                available, key=lambda candidate: dist(bases[candidate], package)
-            )
+            # Usa a próxima coordenada predefinida ainda disponível.
+            index = min(available)
 
             x, y, _ = bases[index]
 
