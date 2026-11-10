@@ -9,35 +9,38 @@ import cv2
 
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
+from pathlib import Path
+
 
 
 from nectar.control import (
     MavrosDrone,
 )
 
+from config import Config
 
-from ..constants import (
-    MIN_DET_CONF,
-    MIN_CLS_CONF,
-    SECONDS_HOLD_GESTURE,
-    LAND_TRESHOLD,
-    UP_TRESHOLD,
-    DOWN_TRESHOLD,
-    FOREWARD_TRESHOLD,
-    BACKWARD_TRESHOLD,
-    LEFT_TRESHOLD,
-    RIGHT_TRESHOLD,
-    YAWL_LEFT_TRESHOLD,
-    YAWL_RIGHT_TRESHOLD
-)
+# from ..constants import (
+#     MIN_DET_CONF,
+#     MIN_CLS_CONF,
+#     SECONDS_HOLD_GESTURE,
+#     LAND_TRESHOLD,
+#     UP_TRESHOLD,
+#     DOWN_TRESHOLD,
+#     FOREWARD_TRESHOLD,
+#     BACKWARD_TRESHOLD,
+#     LEFT_TRESHOLD,
+#     RIGHT_TRESHOLD,
+#     YAWL_LEFT_TRESHOLD,
+#     YAWL_RIGHT_TRESHOLD
+# )
 
 
 class HumanGuided(State):
 
     def __init__(
         self,
-        detector_path="models/hand_detector/best.pt",
-        classifier_path=None,
+        # detector_path="models/hand_detector/best.pt",
+        #classifier_path=None,
     ):
 
         super().__init__(
@@ -46,7 +49,11 @@ class HumanGuided(State):
                 ABORT
             ]
         )
+        _ROOT = Path(__file__).resolve().parents[2]   # pasta Humano-Enxame/
 
+        detector_path: str = str(_ROOT / 'models/hand_detector/best.pt')
+        classifier_path: str = str(_ROOT / 'models/gesture_classifier/best.pt')
+                
         self.return_start = None
         self.command_times = 0
         self.command = ""
@@ -55,12 +62,6 @@ class HumanGuided(State):
             "cuda" if torch.cuda.is_available() else "cpu"
         )
         self._hand_detector = YOLO(detector_path)
-
-        if classifier_path is None:
-            project_root = Path(__file__).resolve().parents[2]
-            classifier_path = (
-                project_root / "models" / "gesture_classifier" / "best.pt"
-            )
 
         checkpoint = torch.load(
             str(classifier_path), map_location="cpu", weights_only=True
@@ -81,6 +82,8 @@ class HumanGuided(State):
 
 
     def execute(self, blackboard: Blackboard):
+        
+        cfg : Config = blackboard['config']
 
         if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR(
@@ -98,6 +101,7 @@ class HumanGuided(State):
 
         camera = blackboard["camera"]
 
+        
 
         try:
 
@@ -114,22 +118,10 @@ class HumanGuided(State):
 
                 
                 
-                self.command = self._choose_command(frame)
+                self.command = self._choose_command(frame, cfg)
                 self._update_treshold()
 
 
-                if self.command == "Return":
-                    drone.move_velocity(0, 0, 0) # ele vai ficar parado esperandoos 2s p confirmar o gesto
-
-                    if self.return_start is None:
-                        self.return_start = time.monotonic()
-                        yasmin.YASMIN_LOG_INFO("RETURN gesture detected")
-
-                    elif time.monotonic() - self.return_start >= SECONDS_HOLD_GESTURE:
-                        yasmin.YASMIN_LOG_INFO('RETURN confirmed')
-                        return SUCCEED
-
-                    continue
 
                 self.return_start = None
                 
@@ -137,51 +129,55 @@ class HumanGuided(State):
                 
                 match self.command:
                     
+                    case "Return":
+                        if self.command_times >= cfg.return_treshold:
+                            yasmin.YASMIN_LOG_INFO("Return detected... SUCEEDING")
+                            return SUCCEED
+                    
                     
                     case "Land":  # Landed gesture
                         
-                        if self.command_times >= LAND_TRESHOLD:
+                        if self.command_times >= cfg.land_treshold:
                             drone.land()
                             drone.takeoff(1.7, max_retries=10, timeout=30.0, precision=0.2)
                             drone.delay(2)
-                            self.last_command = self.command
-                            
+                            self.last_command = self.command       
 
         
                     case "Up":  # 
-                        if self.command_times >= UP_TRESHOLD:
+                        if self.command_times >= cfg.up_treshold:
                             drone.move_velocity(0, 0, 0.10)
                             self.last_command = self.command
                     case "Down":  # Down
-                        if self.command_times >= DOWN_TRESHOLD:
+                        if self.command_times >= cfg.down_treshold:
                             drone.move_velocity(0, 0, -0.10)
                             self.last_command = self.command                        
                     case "Foreward":  # Foreward
-                        if self.command_times >= FOREWARD_TRESHOLD:
+                        if self.command_times >= cfg.foreward_treshold:
                             drone.move_velocity(0.30, 0, 0)
                             self.last_command = self.command                        
 
                     case "Backward":  # Backward
-                        if self.command_times >= BACKWARD_TRESHOLD:
+                        if self.command_times >= cfg.backward_treshold:
                             drone.move_velocity(-0.30, 0, 0)
                             self.last_command = self.command                        
 
                     case "Left":  # Left
-                        if self.command_times >= LEFT_TRESHOLD:
+                        if self.command_times >= cfg.left_treshold:
                             drone.move_velocity(0, 0.20, 0)
                             self.last_command = self.command                        
                     case "Right":  # Right
-                        if self.command_times >= RIGHT_TRESHOLD:
+                        if self.command_times >= cfg.right_treshold:
                             drone.move_velocity(0, -0.20, 0)
                             self.last_command = self.command                        
 
                     case "Yawl_left": # yawl left
-                        if self.command_times >= YAWL_LEFT_TRESHOLD:
+                        if self.command_times >= cfg.yawl_left_treshold:
                             drone.move_velocity(vyaw=0.25*3.14)
                             self.last_command = self.command                        
 
                     case "Yawl_right": # yawl right
-                        if self.command_times >= YAWL_RIGHT_TRESHOLD:
+                        if self.command_times >= cfg.yawl_right_treshold:
                             drone.move_velocity(vyaw=-0.25*3.14)
                             self.last_command = self.command
 
@@ -193,13 +189,15 @@ class HumanGuided(State):
             yasmin.YASMIN_LOG_INFO(f"ERROR DUE TO: {e}")
             return ABORT
 
-    def _detection_unpacking(self, frame):
+    def _detection_unpacking(self, frame, cfg : Config):
         """
         Recebe uma imagem em BGR e retorna uma tupla de (mão_direita, mão_esquerda)
         para usar no command
         """
+    
+        
         det = self._hand_detector(
-            frame, conf=MIN_DET_CONF, verbose=False
+            frame, conf=cfg.min_det_conf, verbose=False
         )[0]
 
         if det.boxes is None or len(det.boxes) < 2:
@@ -240,21 +238,21 @@ class HumanGuided(State):
             probabilities = torch.softmax(self._gesture_classifier(batch), dim=1)
         confidences, indices = probabilities.max(dim=1)
         labels = [
-            self.classes[index] if confidence >= MIN_CLS_CONF else None
+            self.classes[index] if confidence >= cfg.min_cls_conf else None
             for index, confidence in zip(indices.tolist(), confidences.tolist())
         ]
 
         right_label, left_label = labels
         return (right_label, left_label)
     
-    def _choose_command(self, frame):
+    def _choose_command(self, frame, cfg : Config):
         
-        resultado = self._detection_unpacking(frame)
+        resultado = self._detection_unpacking(frame, cfg)
         
         yasmin.YASMIN_LOG_INFO(f"resultado: {resultado}")
         
         match resultado:
-            case ("ok", "ok"):  # Landed gesture
+            case ("l", "l"):  # Landed gesture
                 return "Land"
                     
             case ("indicador", "indicador"):  # Up

@@ -1,0 +1,100 @@
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Config:
+
+    # True para executar contra ArduPilot SITL/Gazebo pelo MAVROS.
+    # False mantém as configurações para o drone real.
+    sim_mode: bool = True
+
+    # VALORES DE INITIALIZE
+    image_width: float = 500.0
+    image_height: float = 300.0
+
+    # VALORES DE TAKEOFF (metros)
+    takeoff_height: float = 1.7
+    takeoff_max_retries: int = 10
+    takeoff_timeout: float = 30.0
+    takeoff_precision: float = 0.2
+    post_takeoff_delay: float = 2.0
+
+    # VALORES DE GOTO_HUMAN
+    drone_y_value: float = 0.7
+    drone_x_value: float = 5.0
+    goto_timeout: float = 30.0
+
+    limit_x_left: float = 340.0
+    limit_x_right: float = 300.0
+
+    limit_y_up: float = 260.0
+    limit_y_down: float = 220.0
+
+    foreward_fast_treshold: float = 200.0
+    foreward_stop_treshold: float = 300.0
+    foreward_fast_velocity: float = 30.0
+    foreward_slow_velocity: float = 10.0
+
+    blank_maximun: float = 20.0
+
+    # VALORES DE HUMAN_GUIDED
+    crop_size: int = 240
+    min_det_conf: float = 0.25
+    min_cls_conf: float = 0.25
+
+    land_treshold: int = 7
+    up_treshold: int = 5
+    return_treshold : int = 7
+    down_treshold: int = 5
+    foreward_treshold: int = 5
+    backward_treshold: int = 5
+    left_treshold: int = 5
+    right_treshold: int = 5
+    yawl_left_treshold: int = 5
+    yawl_right_treshold: int = 5
+
+    # Velocidades dos comandos de gesto (m/s e rad/s)
+    up_velocity: float = 0.10
+    down_velocity: float = 0.10
+    foreward_velocity: float = 0.30
+    backward_velocity: float = 0.30
+    lateral_velocity: float = 0.20
+    yaw_velocity: float = 0.25 * 3.14
+
+    # Tempo para ativação do gesto de RETURN (segundos)
+    seconds_hold_gesture: float = 2.0
+
+    max_frames_landed: int = 30
+
+    # VALORES DE HANDS DETECTOR
+    dominance_ratio: float = 1.20
+    min_movement: float = 0.05
+
+    # VALORES PARA O ESTADO DE RETURN (metros e segundos)
+    return_safe_height_m: float = 2.0     # acima da area cinza (1,5 m) + margem
+    return_min_airborne_m: float = 0.3    # abaixo disso o drone esta no chao
+    return_precision_m: float = 0.15      # o quao perto de (0,0) conta como "chegou"
+    return_timeout_s: float = 60.0        # tempo maximo de cada etapa
+
+    # DRONE (real)
+    drone_type: str = 'mavros'
+    connection_string: str = 'serial:///dev/ttyUSB0:921600'
+    expect_lidar: bool = True
+    start_driver: bool = False
+    vision_pose_topic: str = '/mavros/vision_pose/pose_cov'
+
+    # DRONE (simulação - Nectar indoor SITL, MAVROS em SERIAL0 / TCP 5760)
+    sim_connection_string: str = 'tcp://127.0.0.1:5760'
+    sim_expect_lidar: bool = True
+
+    # MODELS
+    hand_detector_path: str = 'models/hand_detector/best.pt'
+    gesture_classifier_path: str = 'models/gesture_classifier/best.pt'
+
+    # CAMERA (real: tópico ROS do drone)
+    image_source: str = '/camera/color/image_raw'
+    camera_timeout: float = 5.0
+
+    # CAMERA (simulação: webcam USB local)
+    sim_image_source: str = 'webcam'
+    sim_camera_device_index: int = 0

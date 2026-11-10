@@ -4,12 +4,7 @@ from nectar.control import MavrosDrone, MoveReference
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 
-from ..constants import (
-    RETURN_SAFE_HEIGHT_M,
-    RETURN_MIN_AIRBORNE_M,
-    RETURN_PRECISION_M,
-    RETURN_TIMEOUT_S,
-)
+from config import Config
 
 
 class Return(State):
@@ -20,6 +15,9 @@ class Return(State):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
     def execute(self, blackboard: Blackboard):
+        
+        cfg : Config = blackboard["config"]
+        
         if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR("Drone not available...")
             return ABORT
@@ -40,18 +38,18 @@ class Return(State):
                 f"RETURN: posição atual x={pos.x:.2f} y={pos.y:.2f} z={pos.z:.2f}"
             )
 
-            if pos.z < RETURN_MIN_AIRBORNE_M:
+            if pos.z < cfg.return_min_airborne_m:
                 yasmin.YASMIN_LOG_ERROR("RETURN: drone parece estar no chão")
                 return ABORT
 
             # 1) Sobe na vertical até a altura segura (nunca desce aqui)
-            target_z = max(pos.z, RETURN_SAFE_HEIGHT_M)
+            target_z = max(pos.z, cfg.return_safe_height_m)
             yasmin.YASMIN_LOG_INFO(f"RETURN: subindo para {target_z:.2f} m")
             reached = drone.move_to(
                 z=target_z,
                 reference=MoveReference.TAKEOFF,
-                timeout=RETURN_TIMEOUT_S,
-                precision=RETURN_PRECISION_M,
+                timeout=cfg.return_timeout_s,
+                precision=cfg.return_precision_m,
             )
             if not reached:
                 yasmin.YASMIN_LOG_ERROR("RETURN: não chegou na altura segura")
@@ -64,8 +62,8 @@ class Return(State):
                 y=0.0,
                 z=target_z,
                 reference=MoveReference.TAKEOFF,
-                timeout=RETURN_TIMEOUT_S,
-                precision=RETURN_PRECISION_M,
+                timeout=cfg.return_timeout_s,
+                precision=cfg.return_precision_m,
             )
             if not reached:
                 yasmin.YASMIN_LOG_ERROR("RETURN: não chegou em cima da base")

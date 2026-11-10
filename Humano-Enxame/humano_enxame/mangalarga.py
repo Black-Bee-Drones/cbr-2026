@@ -7,8 +7,8 @@ from yasmin_ros import set_ros_loggers
 from yasmin import StateMachine, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, FAIL, TIMEOUT, ABORT
 from yasmin_ros.yasmin_node import YasminNode
-
-from .states import (
+from config import Config
+from humano_enxame.states import (
     Initialize,
     Takeoff,
     Goto_human,
@@ -19,12 +19,12 @@ from .states import (
 
 
 class HE(StateMachine):
-    def __init__(self):
+    def __init__(self, config : Config):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
         self.add_state(
             "INITIALIZE",
-            Initialize(),
+            Initialize(config),
             transitions={SUCCEED:"TAKEOFF", ABORT:ABORT},
         )
 
@@ -42,9 +42,11 @@ class HE(StateMachine):
 
         self.add_state(
             "HUMAN_GUIDED",
-            HumanGuided(
-                detector_path="models/hand_detector/best.pt",
-            ),
+            # HumanGuided(
+            #     detector_path=config.hand_detector_path,
+            #     classifier_path=config.gesture_classifier_path
+            # ),
+            HumanGuided(),
             transitions={SUCCEED:"RETURN", ABORT:"LAND"},
         )
 
@@ -70,7 +72,8 @@ def main():
         set_ros_loggers()
         nectar.use_executor(YasminNode.get_instance()._executor)
 
-        he_sm = HE()
+        cfg = Config()
+        he_sm = HE(cfg)
         blackboard = Blackboard()
 
         try:

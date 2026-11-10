@@ -5,6 +5,9 @@ from ..constants import (
     DRONE_Z_VALUE,
     SIM_MODE
 )
+
+from config import Config
+
 from nectar.control import MavrosDrone, MoveReference
 from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
@@ -17,6 +20,7 @@ class Goto_human(State):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
     def execute(self, blackboard: Blackboard):
+        cfg : Config = blackboard["config"]
         if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR("Drone not available...")
             return ABORT
@@ -31,26 +35,26 @@ class Goto_human(State):
         camera = blackboard["camera"]
 
         try:
-            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined x = {DRONE_X_VALUE} ")
+            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined y = {cfg.drone_y_value} ")
             reached = drone.move_to(
-                x=DRONE_X_VALUE,
+                y=cfg.drone_y_value,
                 reference=MoveReference.BODY,
                 timeout=30,
             )
             if not reached:
-                yasmin.YASMIN_LOG_ERROR(f"Failed to go to x, ABORTING")
+                yasmin.YASMIN_LOG_ERROR(f"Failed to go to y, ABORTING")
                 return ABORT
 
             
-            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined z = {DRONE_Z_VALUE} ")
+            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined x = {cfg.drone_x_value} ")
             reached = drone.move_to(
-                z=DRONE_Z_VALUE,
+                x=cfg.drone_x_value,
                 reference=MoveReference.BODY,
                 timeout=30,
             )
             
             if not reached:
-                yasmin.YASMIN_LOG_ERROR(f"Failed to go to z, ABORTING")
+                yasmin.YASMIN_LOG_ERROR(f"Failed to go to x, ABORTING")
                 return ABORT
         
             return SUCCEED

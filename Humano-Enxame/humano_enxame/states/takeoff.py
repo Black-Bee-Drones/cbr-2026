@@ -3,15 +3,15 @@ from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 from nectar.control import MavrosDrone
 
-from ..constants import (
-    TAKEOFF_HEIGHT,
-)
+from config import Config
 
 class Takeoff(State):
     def __init__(self):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
     def execute(self, blackboard: Blackboard):
+        
+        cfg: Config = blackboard["config"]
         if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR("Drone not available...")
             return ABORT
@@ -21,7 +21,7 @@ class Takeoff(State):
         try:
             yasmin.YASMIN_LOG_INFO("Starting TAKEOFF...")
 
-            if drone.takeoff(TAKEOFF_HEIGHT, max_retries=10, timeout=30.0, precision=0.2):
+            if drone.takeoff(cfg.takeoff_height, max_retries=10, timeout=30.0, precision=0.2):
                 yasmin.YASMIN_LOG_INFO("TAKEOFF completed.")
                 drone.delay(2)
                 return SUCCEED
