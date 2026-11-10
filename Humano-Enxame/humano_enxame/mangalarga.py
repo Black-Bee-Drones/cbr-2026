@@ -8,7 +8,7 @@ from yasmin import StateMachine, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, FAIL, TIMEOUT, ABORT
 from yasmin_ros.yasmin_node import YasminNode
 from config import Config
-from humano_enxame.states import (
+from states import (
     Initialize,
     Takeoff,
     Goto_human,

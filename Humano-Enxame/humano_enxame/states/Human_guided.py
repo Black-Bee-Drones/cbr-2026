@@ -260,21 +260,21 @@ class HumanGuided(State):
             case ("fechada", "fechada"):  # Down
                 return "Down"
             
-            case ("l", "l"):  # Foreward
+            case ("l", "fechada"):  # Foreward
                 return "Foreward"
-            case ("chifre", "chifre"):  # Backward
+            case ("l", "aberta"):  # Backward
                 return "Backward"
-            case ("indicador", "aberta"):  # Left
+            case ("fechada", "aberta"):  # Left
                 return "Left"
-            case ("aberta", "indicador"):  # Right
+            case ("aberta", "fechada"):  # Right
                 return "Right"
             
-            case ("fechada", "indicador"): # yawl left
+            case ("indicador", "fechada"): # yawl left
                 return "Yawl_left"
-            case ("indicador", "fechada"): # yawl right
+            case ("fechada", "indicador"): # yawl right
                 return "Yawl_right"
-            case ("v", "v"):
-                return  "Return"
+            case ("indicador", "l"):
+                return  "Retu1rn"
             case _:
                 return "Nothing" 
             

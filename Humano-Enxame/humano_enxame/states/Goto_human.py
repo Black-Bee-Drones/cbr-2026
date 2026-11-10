@@ -1,10 +1,5 @@
 import yasmin
 
-from ..constants import (
-    DRONE_X_VALUE,
-    DRONE_Z_VALUE,
-    SIM_MODE
-)
 
 from config import Config
 
@@ -28,8 +23,8 @@ class Goto_human(State):
             yasmin.YASMIN_LOG_ERROR("Camera not available")
             return ABORT
         
-        if SIM_MODE:
-            return SUCCEED
+        # if SIM_MODE:
+        #     return SUCCEED
 
         drone: MavrosDrone = blackboard["drone"]
         camera = blackboard["camera"]

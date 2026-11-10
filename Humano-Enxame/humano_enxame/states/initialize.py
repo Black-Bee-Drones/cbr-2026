@@ -21,8 +21,13 @@ from config import Config
 
 
 
-def __build_drone(cfg : Config) -> Drone:
+def _build_drone(cfg : Config) -> Drone:
+    
+    yasmin.YASMIN_LOG_WARN("ENTROU!")
+    
     if cfg.sim_mode == False:
+        
+        yasmin.YASMIN_LOG_WARN("ENTROU!")
         
         if cfg.drone_type == 'mavros':
             drone_config = (
@@ -34,6 +39,9 @@ def __build_drone(cfg : Config) -> Drone:
             )
                 
         elif cfg.drone_type == 'mavlink':
+            
+            yasmin.YASMIN_LOG_WARN("ENTROU!")
+            
             drone_config = (
                 MavlinkConfig(
                     pose_source=PoseSource.VISION,
@@ -43,10 +51,15 @@ def __build_drone(cfg : Config) -> Drone:
                     
                 )
             )
+            
+            yasmin.YASMIN_LOG_WARN("ENTROU!")
         
         else:
             raise ValueError(f"Unsupported drone_type: {cfg.drone_type}")
     else:
+        
+        
+        
         if cfg.drone_type == "mavros":
             drone_config = MavrosConfig(
                             pose_source=PoseSource.VISION,
@@ -54,26 +67,28 @@ def __build_drone(cfg : Config) -> Drone:
                             expect_lidar=True,
                         )
         elif cfg.drone_type == "mavlink":
-                drone_config = MavlinkConfig(
-                                    pose_source=PoseSource.VISION,
-                                    connection_string="tcp://127.0.0.1:5762",
-                                    expect_lidar=True,
-                                )
+            drone_config = MavlinkConfig(
+                                pose_source=PoseSource.VISION,
+                                connection_string="tcp://127.0.0.1:5762",
+                                expect_lidar=True,
+                            )
         else:
             raise ValueError(f"Unsupported drone_type: {cfg.drone_type}")
         
-        drone = DroneFactory.create(cfg.drone_type, drone_config)
+        yasmin.YASMIN_LOG_WARN("PASSOU!")
         
-        if not isinstance(drone, VehicleDrone):
-            raise TypeError(
-                f"Expected VehicleDrone for drone_type={cfg.drone_type!r}, "
-                f"got {type(drone).__name__}"
-            )
-            
-        return drone
+    drone = DroneFactory.create(cfg.drone_type, drone_config)
+        
+    if not isinstance(drone, VehicleDrone):
+        raise TypeError(
+            f"Expected VehicleDrone for drone_type={cfg.drone_type!r}, "
+            f"got {type(drone).__name__}"
+        )
+        
+    return drone
 
 
-def __build_camera(cfg : Config) -> ImageHandler:
+def _build_camera(cfg : Config) -> ImageHandler:
     
     if cfg.sim_mode == True:
         camera = ImageHandler(
@@ -135,7 +150,7 @@ class Initialize(State):
             # else:
             #     raise ValueError(f"Unsupported drone_type: {cfg.drone_type}")
                 
-            drone = __build_drone(cfg=cfg)
+            drone = _build_drone(cfg=cfg)
             
             if not isinstance(drone, VehicleDrone):
                 raise TypeError(
@@ -151,14 +166,14 @@ class Initialize(State):
         #     return ABORT
         
             #---- HUMAN DETECTOR -----
-            if self.detector is None:
-                raise AttributeError("Detector wasn't initialized!!") 
-            blackboard["detector"] = self.detector
+            # if self.detector is None:
+            #     raise AttributeError("Detector wasn't initialized!!") 
+            # blackboard["detector"] = self.detector
 
             #---- CAMERA ----
             yasmin.YASMIN_LOG_INFO("Initializing Camera...")
             
-            camera = __build_camera(cfg)
+            camera = _build_camera(cfg)
             
             blackboard['camera'] = camera
             

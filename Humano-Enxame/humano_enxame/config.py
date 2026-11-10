@@ -21,7 +21,7 @@ class Config:
 
     # VALORES DE GOTO_HUMAN
     drone_y_value: float = 0.7
-    drone_x_value: float = 5.0
+    drone_x_value: float = 1.5
     goto_timeout: float = 30.0
 
     limit_x_left: float = 340.0
@@ -77,13 +77,13 @@ class Config:
     return_timeout_s: float = 60.0        # tempo maximo de cada etapa
 
     # DRONE (real)
-    drone_type: str = 'mavros'
-    connection_string: str = 'serial:///dev/ttyUSB0:921600'
+    drone_type: str = 'mavlink'
+    connection_string: str = 'udp:127.0.0.1:14551'
     expect_lidar: bool = True
     start_driver: bool = False
     vision_pose_topic: str = '/mavros/vision_pose/pose_cov'
 
-    # DRONE (simulação - Nectar indoor SITL, MAVROS em SERIAL0 / TCP 5760)
+    # DRONE (sim)
     sim_connection_string: str = 'tcp://127.0.0.1:5760'
     sim_expect_lidar: bool = True
 
