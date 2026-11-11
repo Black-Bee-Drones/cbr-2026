@@ -393,6 +393,9 @@ class Initialize(State):
         elif active_model == "package":
             class_name = self.config.pkg_class_name
             key = "pkg_result"
+        elif active_model == "cross":
+            class_name = self.config.cross_class_name
+            key = "cross_result"
         else:
             return vision_data
 

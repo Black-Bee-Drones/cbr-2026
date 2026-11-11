@@ -56,7 +56,7 @@ class DeliverPackage(State):
                 return ABORT
             hold(drone)
 
-            lock = approach_and_land(blackboard, base, "base", align_yaw=False)
+            lock = approach_and_land(blackboard, base, "cross", align_yaw=False)
             if lock is None:
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Approach failed")
                 return ABORT

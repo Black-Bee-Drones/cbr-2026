@@ -15,9 +15,9 @@ from typing import Literal
 # Delivery base positions in the takeoff frame (meters). The rules give them in
 # advance; fill these in at the arena. Z is the base surface height relative to
 # the takeoff frame (floor = -0.5 because the takeoff pad is 0.5 m high).
-BASE_1 = (0.0, 0.0, -0.5)
-BASE_2 = (0.0, 0.0, -0.5)
-BASE_3 = (0.0, 0.0, -0.5)
+BASE_1 = (-3.2, 1.3, 0.0)
+BASE_2 = (-3.2, 1.3, 0.0)
+BASE_3 = (-3.2, 1.3, 0.0)
 
 
 @dataclass
@@ -45,7 +45,7 @@ class Config:
     camera_offset_y: float = 0.0  # meters left of the drone center
 
     # --- Detector
-    ai_model_source: str = "/home/jetson/ros2_ws/src/pkg_delivery/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
+    ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     yolo_conf: float = 0.65
     base_class_name: str = "base"
     pkg_class_name: str = "package"
@@ -64,12 +64,12 @@ class Config:
     takeoff_max_retries: int = 5
 
     # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
-    map_altitude: float = 3.0  # takeoff frame
+    map_altitude: float = 1.5  # takeoff frame
     # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
-    map_lane_length: float = 5.0
+    map_lane_length: float = 4.0
     map_speed: float = 0.3
     map_waypoint_tolerance: float = 0.2
-    map_lane_timeout_margin: float = 15.0  # s added to length / speed
+    map_lane_timeout_margin: float = 25.0  # s added to length / speed
     pose_lost_timeout: float = 2.0
     search_conf: float = 0.65  # min YOLO confidence for a search hit (>= yolo_conf)
     # Search hits must lie within this distance of the lane (takeoff x = 0).
@@ -93,9 +93,9 @@ class Config:
     approach_integral_limit: float = 0.10
     lock_radius: float = 0.8  # max jump of the tracked target between frames
     center_tolerance: float = 0.15  # m, horizontal error to start descending
-    descend_tolerance: float = 0.25  # m, horizontal error allowed while descending
+    descend_tolerance: float = 0.05  # m, horizontal error allowed while descending
     descend_speed: float = 0.2
-    landing_altitude: float = 0.8  # above the target surface; below it, drone.land()
+    landing_altitude: float = 0.4  # above the target surface; below it, drone.land()
     center_confirm_frames: int = 3
     lost_timeout: float = 2.0
     approach_timeout: float = 60.0
