@@ -119,6 +119,7 @@ class Config:
 
     # --- Delivery
     arena_package_count: int = 3
+    packages_to_deliver: int = 3
     base_1: tuple[float, float, float] = BASE_1
     base_2: tuple[float, float, float] = BASE_2
     base_3: tuple[float, float, float] = BASE_3
@@ -157,6 +158,15 @@ class Config:
             or self.delivery_base_side_m <= 0
         ):
             raise ValueError("Delivery base dimensions must be positive meters.")
+        if (
+            type(self.packages_to_deliver) is not int
+            or not 1 <= self.packages_to_deliver <= min(
+                self.arena_package_count, len(self.delivery_bases)
+            )
+        ):
+            raise ValueError(
+                "Packages to deliver must be between 1 and the available packages/bases."
+            )
         if (
             type(self.pkg_catch_servo_aux_out) is not int
             or self.pkg_catch_servo_aux_out < 0

@@ -22,6 +22,7 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--map-alt", dest="map_altitude", type=float)
     parser.add_argument("--map-speed", dest="map_speed", type=float)
     parser.add_argument("--lane-length", dest="map_lane_length", type=float)
+    parser.add_argument("--packages-to-deliver", type=int, choices=(1, 2, 3))
     parser.add_argument("--model", dest="ai_model_source")
     parser.add_argument("--conf", dest="yolo_conf", type=float)
     parser.add_argument("--camera", dest="image_source")
