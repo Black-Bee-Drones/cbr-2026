@@ -1,6 +1,7 @@
 """Visual servo over a target, descend once centered, then land.
 
-Port of mapping_v2 ApproachBase, shared by PICKUP_PACKAGE and DELIVER_PACKAGE.
+Port of mapping_v2 ApproachBase, shared by PICKUP_PACKAGE ("package") and
+DELIVER_PACKAGE ("cross" on the delivery base).
 Detections come from the camera callback (Initialize._vision_callback), which
 already returns (Detection, (x, y, z)) in the takeoff frame.
 """
@@ -29,7 +30,7 @@ from pkg_delivery.navigation.frames import (
 
 Point3D = tuple[float, float, float]
 
-_RESULT_KEY = {"package": "pkg_result", "base": "base_result"}
+_RESULT_KEY = {"package": "pkg_result", "base": "base_result", "cross": "cross_result"}
 
 
 def _make_pid(cfg: Config) -> PIDController:
@@ -72,7 +73,7 @@ def _package_yaw_error_deg(detection, min_aspect: float) -> Optional[float]:
 def approach_and_land(
     blackboard: Blackboard,
     target: Point3D,
-    detector: Literal["package", "base"],
+    detector: Literal["package", "base", "cross"],
     align_yaw: bool,
 ) -> Optional[Point3D]:
     """Center over `target` (takeoff frame), descend, land. Returns the final lock or None.

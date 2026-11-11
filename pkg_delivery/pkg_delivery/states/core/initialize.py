@@ -377,11 +377,13 @@ class Initialize(State):
         Dynamic callback: checks which detector is active through the blackboard.
 
         States select it with blackboard.set("active_detector", "package" | "base"
-        | "none"). When "active_surface_height" is set, detections are projected
+        | "cross" | "none"). When "active_surface_height" is set, detections are projected
         onto that known surface height (takeoff frame) instead of estimating the
         distance from the base size.
         """
-        vision_data = {"base_result": None, "pkg_result": None, "frame": frame}
+        vision_data = {
+            "base_result": None, "pkg_result": None, "cross_result": None, "frame": frame
+        }
         blackboard = getattr(self, "blackboard", None)
         if blackboard is None or getattr(self, "ai_detector", None) is None:
             return vision_data

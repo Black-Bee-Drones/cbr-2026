@@ -1,7 +1,8 @@
-"""DELIVER_PACKAGE: fly to a free configured base, servo over it, land, release, take off.
+"""DELIVER_PACKAGE: fly to a free configured base, servo over its cross, land, release, take off.
 
-Same visual servo as PICKUP_PACKAGE without the yaw alignment (the mapping
-heading is held). Base positions are known in advance (Config.base_1..3).
+Same visual servo as PICKUP_PACKAGE, tracking the YOLO "cross" class on the
+base, without the yaw alignment (the mapping heading is held). Base positions
+are known in advance (Config.base_1..3).
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ class DeliverPackage(State):
             blackboard.set("carrying", False)
             YASMIN_LOG_INFO(
                 f"\033[1;34m[DELIVER_PACKAGE] Delivered {len(used)}/"
-                f"{cfg.arena_package_count} at base {index + 1}\033[0;0m"
+                f"{cfg.packages_to_deliver} at base {index + 1}\033[0;0m"
             )
 
             if not retakeoff(
@@ -84,7 +85,7 @@ class DeliverPackage(State):
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Re-takeoff failed")
                 return CANCEL  # still on the base: END lands/disarms safely
 
-            if len(used) < cfg.arena_package_count and len(used) < len(bases):
+            if len(used) < cfg.packages_to_deliver and len(used) < len(bases):
                 return NEXT_PACKAGE
             return SUCCEED
 
