@@ -24,13 +24,10 @@ from nectar.vision import C920Config, ImageHandler, ROSConfig
 from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
-from mapping_v3 import FrameSaver
 from mapping_v3.config import Config
 from mapping_v3.custom_types import XY, XYZ, VisitedBase
 from mapping_v3.utils.grid import Grid
-from mapping_v3.utils.detection_functions import (
-    detection_to_takeoff, is_duplicate, ppm
-)
+from mapping_v3.utils.detection_functions import detection_to_takeoff, is_duplicate, ppm
 
 
 def _capture_nectar_takeoff(drone: VehicleDrone) -> Optional[LocalTarget]:
@@ -168,7 +165,7 @@ class Initialize(State):
                 "timestamp": time.time(),
             }
             blackboard.set("visited_bases", [home])
-            blackboard.set("home", XYZ([0,0,0]))
+            blackboard.set("home", XYZ([0, 0, 0]))
 
             yasmin.YASMIN_LOG_INFO(f"Initialized: search_alt={cfg.search_alt}")
             return SUCCEED
@@ -196,7 +193,7 @@ class Takeoff(State):
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
         try:
-            input("mestre solis sabe das coisas (enter pra dar takeoff) ")
+            # input("mestre solis sabe das coisas (enter pra dar takeoff) ")
             ok = drone.takeoff(
                 altitude=cfg.takeoff_altitude,
                 max_retries=cfg.takeoff_max_retries,
@@ -313,191 +310,197 @@ class ReturnToLaunch(State):
             return ABORT
 
     def _pick(
-            self,
-            blackboard: Blackboard,
-            drone: MavlinkDrone,
-            cfg: Config,
-            result: DetectionResult,
-        ) -> tuple:  # Returns a tuple of x and y of the closest detection
-            visited = blackboard.get("visited_bases")
-            alt = drone.get_altitude(source=AltitudeSource.LIDAR)
-            drone_x, drone_y = drone.position.position.x, drone.position.position.y
-    
-            best = None
-            best_est = None
-            best_dist = float("inf") #Infinite number
-    
-            for base in result.filter_by_class("base"):
-                est = detection_to_takeoff(base, drone_x, drone_y, alt, cfg)
-                if is_duplicate(est, visited, cfg.duplicate_radius):
-                    yasmin.YASMIN_LOG_INFO(
-                        f"Ignoring base at ({est[0]:.2f}, {est[1]:.2f}): already visited/takeoff"
-                    )
-                    continue
-    
-                dist = math.hypot(
-                    base.center[0] - cfg.image_center_x,
-                    base.center[1] - cfg.image_center_y,
+        self,
+        blackboard: Blackboard,
+        drone: MavlinkDrone,
+        cfg: Config,
+        result: DetectionResult,
+    ) -> tuple:  # Returns a tuple of x and y of the closest detection
+        visited = blackboard.get("visited_bases")
+        alt = drone.get_altitude(source=AltitudeSource.LIDAR)
+        drone_x, drone_y = drone.position.position.x, drone.position.position.y
+
+        best = None
+        best_est = None
+        best_dist = float("inf")  # Infinite number
+
+        for base in result.filter_by_class("base"):
+            est = detection_to_takeoff(base, drone_x, drone_y, alt, cfg)
+            if is_duplicate(est, visited, cfg.duplicate_radius):
+                yasmin.YASMIN_LOG_INFO(
+                    f"Ignoring base at ({est[0]:.2f}, {est[1]:.2f}): already visited/takeoff"
                 )
-                
-                if dist < best_dist:
-                    best_dist = dist
-                    best = base.center
-                    best_est = est
-    
-            if best_est is not None:
-                self._anchor = best_est
-    
-            return best
+                continue
+
+            dist = math.hypot(
+                base.center[0] - cfg.image_center_x,
+                base.center[1] - cfg.image_center_y,
+            )
+
+            if dist < best_dist:
+                best_dist = dist
+                best = base.center
+                best_est = est
+
+        if best_est is not None:
+            self._anchor = best_est
+
+        return best
 
     def _phase1(
-            self,
-            blackboard: Blackboard,
-            drone: MavlinkDrone,
-            detector: Detector,
-            handler: ImageHandler,
-            cfg: Config,
-        ) -> bool:
-            yasmin.YASMIN_LOG_INFO(
-                f"Center phase 1 (hold altitude), "
-                f"thresh={cfg.center_threshold_px:.0f}px, "
-                f"confirm={cfg.center_confirm_frames}"
-            )
-            start = time.time()
-            lost = 0
+        self,
+        blackboard: Blackboard,
+        drone: MavlinkDrone,
+        detector: Detector,
+        handler: ImageHandler,
+        cfg: Config,
+    ) -> bool:
+        yasmin.YASMIN_LOG_INFO(
+            f"Center phase 1 (hold altitude), "
+            f"thresh={cfg.center_threshold_px:.0f}px, "
+            f"confirm={cfg.center_confirm_frames}"
+        )
+        start = time.time()
+        lost = 0
 
-            blackboard["visited_bases"].pop(0)
-    
-            while time.time() - start < cfg.centering_timeout:
-                alt = drone.get_altitude()
-                frame = handler.take_photo()
-                result = detector.detect(frame)
-    
-                h, w = cfg.camera_height, cfg.camera_width
-                target = self._pick(blackboard, drone, cfg, result)
-                if target is None:
-                    lost += 1
-                    drone.move_velocity(0.0, 0.0, 0.0, 0.0)
-                    if lost > cfg.max_lost_frames:
-                        yasmin.YASMIN_LOG_ERROR("No valid base in view")
-                        return False
-                    continue
-                lost = 0
-                target_x, target_y = target
-    
-                erro_x_pixel = target_x - w // 2
-                erro_y_pixel = target_y - h // 2
-    
-                erro_x = (
-                    erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + 2*cfg.image_offset_x
-                    #offset because the camera is not centered in the drone
+        blackboard["visited_bases"].pop(0)
+
+        while time.time() - start < cfg.centering_timeout:
+            alt = drone.get_altitude()
+            frame = handler.take_photo()
+            result = detector.detect(frame)
+
+            h, w = cfg.camera_height, cfg.camera_width
+            target = self._pick(blackboard, drone, cfg, result)
+            if target is None:
+                lost += 1
+                drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+                if lost > cfg.max_lost_frames:
+                    yasmin.YASMIN_LOG_ERROR("No valid base in view")
+                    return False
+                continue
+            lost = 0
+            target_x, target_y = target
+
+            erro_x_pixel = target_x - w // 2
+            erro_y_pixel = target_y - h // 2
+
+            erro_x = (
+                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
+                + 2 * cfg.image_offset_x
+                # offset because the camera is not centered in the drone
+            )
+
+            erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
+
+            output_y = self.pid_y.update(erro_x)
+            output_x = self.pid_x.update(erro_y)
+            output_z = 0.0
+
+            yasmin.YASMIN_LOG_INFO(
+                f"Detection at: error_x={erro_x:.2f},"
+                f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
+                f"error_y_px={erro_y_pixel:.2f} output_x={output_x:.2f},"
+                f"output_y={output_y:.2f}, drone_h={drone.get_altitude()}"
+            )
+
+            drone.move_velocity(vx=output_x, vy=output_y, vz=output_z, vyaw=0.0)
+
+            if (
+                abs(erro_x) <= cfg.center_threshold
+                and abs(erro_y) <= cfg.center_threshold
+            ):
+                yasmin.YASMIN_LOG_INFO("Phase 1 successfull, changing into phase 2...")
+                return True
+
+        drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+        yasmin.YASMIN_LOG_ERROR("TIMEOUT for phase 1...")
+        return False
+
+    def _phase2(
+        self,
+        blackboard: Blackboard,
+        drone: MavlinkDrone,
+        detector: Detector,
+        handler: ImageHandler,
+        cfg: Config,
+    ) -> bool:
+        yasmin.YASMIN_LOG_INFO(f"Center Phase 2 Threshold: {cfg.center_threshold} ->")
+
+        start = time.time()
+
+        output_x, output_y, output_z = 0.0, 0.0, 0.0
+
+        lost = 0
+
+        while time.time() - start < cfg.precision_landing_timeout:
+            alt = drone.get_altitude()
+            frame = handler.take_photo()
+            result = detector.detect(frame)
+
+            if (
+                len(result) == 0 and alt > cfg.landing_altitude
+            ):  # NOTE: When the drone loses detection (Melhorar aq)
+                yasmin.YASMIN_LOG_ERROR("LOST DETECTION IN PHASE 1...")
+                drone.move_velocity(
+                    vx=output_x,
+                    vy=output_y,
+                    vz=output_z,
+                    vyaw=0.0,
+                    # Should continue to the direction of the base
                 )
-    
-                erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
-    
-                output_y = self.pid_y.update(erro_x)
-                output_x = self.pid_x.update(erro_y)
-                output_z = 0.0
-    
-                yasmin.YASMIN_LOG_INFO(
-                    f"Detection at: error_x={erro_x:.2f},"
-                    f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
-                    f"error_y_px={erro_y_pixel:.2f} output_x={output_x:.2f},"
-                    f"output_y={output_y:.2f}, drone_h={drone.get_altitude()}"
-                )
-    
-                drone.move_velocity(vx=output_x, vy=output_y, vz=output_z, vyaw=0.0)
-    
+                continue
+
+            h, w = cfg.camera_height, cfg.camera_width
+            target = self._pick(blackboard, drone, cfg, result)
+            if target is None:
+                lost += 1
+                drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+                if lost > cfg.max_lost_frames:
+                    yasmin.YASMIN_LOG_ERROR("No valid base in view")
+                    return False
+                continue
+            lost = 0
+            target_x, target_y = target
+
+            erro_x_pixel = target_x - w // 2
+            erro_y_pixel = target_y - h // 2
+
+            erro_x = (
+                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
+            ) + 2 * cfg.image_offset_x
+            erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
+            erro_z = drone.get_altitude() - cfg.landing_altitude
+
+            output_y = self.pid_y.update(erro_x)
+            output_x = self.pid_x.update(erro_y)
+            output_z = (
+                -0.3
                 if (
                     abs(erro_x) <= cfg.center_threshold
                     and abs(erro_y) <= cfg.center_threshold
-                ):
-                    yasmin.YASMIN_LOG_INFO("Phase 1 successfull, changing into phase 2...")
-                    return True
-    
-            drone.move_velocity(0.0, 0.0, 0.0, 0.0)
-            yasmin.YASMIN_LOG_ERROR("TIMEOUT for phase 1...")
-            return False
-    
-    def _phase2(
-                self,
-                blackboard: Blackboard,
-                drone: MavlinkDrone,
-                detector: Detector,
-                handler: ImageHandler,
-                cfg: Config,
-            ) -> bool:
-                yasmin.YASMIN_LOG_INFO(f"Center Phase 2 Threshold: {cfg.center_threshold} ->")
-        
-                start = time.time()
-        
-                output_x, output_y, output_z = 0.0, 0.0, 0.0
+                    and erro_z >= 0
+                )
+                else 0.0
+            )
 
-                lost = 0
-        
-                while time.time() - start < cfg.precision_landing_timeout:
-                    alt = drone.get_altitude()
-                    frame = handler.take_photo()
-                    result = detector.detect(frame)
-        
-                    if (len(result) == 0 and alt>cfg.landing_altitude): #NOTE: When the drone loses detection (Melhorar aq)
-                        yasmin.YASMIN_LOG_ERROR("LOST DETECTION IN PHASE 1...")
-                        drone.move_velocity(
-                            vx=output_x, vy=output_y, vz=output_z, vyaw=0.0
-                            #Should continue to the direction of the base
-                        )
-                        continue
-        
-                    h, w = cfg.camera_height, cfg.camera_width
-                    target = self._pick(blackboard, drone, cfg, result)
-                    if target is None:
-                        lost += 1
-                        drone.move_velocity(0.0, 0.0, 0.0, 0.0)
-                        if lost > cfg.max_lost_frames:
-                            yasmin.YASMIN_LOG_ERROR("No valid base in view")
-                            return False
-                        continue
-                    lost = 0
-                    target_x, target_y = target
-        
-                    erro_x_pixel = target_x - w // 2
-                    erro_y_pixel = target_y - h // 2
-        
-                    erro_x = (
-                        (erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)) + 2*cfg.image_offset_x
-                    )
-                    erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
-                    erro_z = drone.get_altitude() - cfg.landing_altitude
-        
-                    output_y = self.pid_y.update(erro_x)
-                    output_x = self.pid_x.update(erro_y)
-                    output_z = (
-                        -0.3
-                        if (
-                            abs(erro_x) <= cfg.center_threshold
-                            and abs(erro_y) <= cfg.center_threshold
-                            and erro_z >= 0
-                        )
-                        else 0.0
-                    )
-        
-                    yasmin.YASMIN_LOG_INFO(
-                        f"Detection at: error_x={erro_x:.2f},"
-                        f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
-                        f"error_y_px={erro_y_pixel:.2f} output_x={output_x:.2f},"
-                        f"output_y={output_y:.2f}, drone_h={drone.get_altitude()}"
-                    )
-        
-                    drone.move_velocity(vx=output_x, vy=output_y, vz=output_z, vyaw=0.0)
-        
-                    if alt <= cfg.landing_altitude:
-                        yasmin.YASMIN_LOG_INFO("Phase 2 Successfull!")
-                        blackboard.set("current_detection", None)
-                        blackboard.set("current_detection_xy", None)
-                        return True
-        
-                drone.move_velocity(0.0, 0.0, 0.0, 0.0)
-                return False
+            yasmin.YASMIN_LOG_INFO(
+                f"Detection at: error_x={erro_x:.2f},"
+                f"error_x_px={erro_x_pixel:.2f}, error_y={erro_y:.2f},"
+                f"error_y_px={erro_y_pixel:.2f} output_x={output_x:.2f},"
+                f"output_y={output_y:.2f}, drone_h={drone.get_altitude()}"
+            )
+
+            drone.move_velocity(vx=output_x, vy=output_y, vz=output_z, vyaw=0.0)
+
+            if alt <= cfg.landing_altitude:
+                yasmin.YASMIN_LOG_INFO("Phase 2 Successfull!")
+                blackboard.set("current_detection", None)
+                blackboard.set("current_detection_xy", None)
+                return True
+
+        drone.move_velocity(0.0, 0.0, 0.0, 0.0)
+        return False
 
 
 class End(State):

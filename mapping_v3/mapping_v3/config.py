@@ -23,7 +23,7 @@ class Config:
     altitude_tolerance: float = 0.1
     position_tolerance: float = 0.14
     search_timeout: float = 60.0
-    takeoff_altitude: float = 2.4
+    takeoff_altitude: float = 1.5
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
     takeoff_precision: float = 0.2

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from typing import Optional
-from collections_abc import Sequence
+from typing import Sequence
 
 from nectar.control.vehicle.types import LocalTarget
 
