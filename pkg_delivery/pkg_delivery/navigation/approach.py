@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import time
+from traceback import format_exc
 from typing import Literal, Optional
 
 from nectar.control import AltitudeSource, PIDController
@@ -207,7 +208,7 @@ def approach_and_land(
         YASMIN_LOG_WARN(f"{tag} timeout after {cfg.approach_timeout}s")
         return None
     except Exception as e:
-        YASMIN_LOG_ERROR(f"{tag} failed: {e}")
+        YASMIN_LOG_ERROR(f"{tag} failed: {e}\n{format_exc()}")
         return None
     finally:
         try:

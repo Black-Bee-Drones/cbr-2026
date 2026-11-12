@@ -213,6 +213,35 @@ class SITLConfig(Config):
     base_3: tuple[float, float, float] = (-2.25, 6.0, 0.51)  # world (3.0, -1.0) pedestal
 
 
+@dataclass(frozen=True)
+class LaunchCommands:
+    """Shell commands that launch/task2.launch.py runs (same as the manual terminals).
+
+    Every field is the default of the launch argument with the same name, so any of
+    them can still be overridden with ``ros2 launch ... <field>:=<value>``.
+    """
+
+    # --- Isaac ROS container (terminal 1)
+    # Brings the container up when none is running. It is `docker run -it --rm`, so
+    # the launch holds its session open on a pseudo-TTY and the container is removed
+    # when the launch stops.
+    isaac_activate: str = "isaac-ros activate"
+    isaac_container: str = ""  # empty = first running container named *isaac_ros*
+    docker_user: str = "admin"
+    vslam_cmd: str = (
+        "ros2 launch isaac_ros_visual_slam isaac_ros_visual_slam_realsense.launch.py"
+    )
+    vslam_kill_pattern: str = "isaac_ros_visual_slam_realsense"  # pkill -f on shutdown
+
+    # --- Vision pose bridge to the Pixhawk (terminal 2); aliases are resolved
+    vp_cmd: str = "vp"
+
+    # --- Mission (terminal 3); `--config <profile>` is appended
+    task_cmd: str = "ros2 run pkg_delivery mangalarga"
+    task_config: str = "default"
+    mission_delay: float = 15.0  # s after VSLAM/vp start, so the EKF has vision
+
+
 CONFIG_PROFILES = {
     "default": Config,
     "sitl": SITLConfig,

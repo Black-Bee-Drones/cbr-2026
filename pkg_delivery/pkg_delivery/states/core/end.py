@@ -1,3 +1,5 @@
+from traceback import format_exc
+
 from nectar.control import VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, Blackboard, State
 
@@ -20,20 +22,20 @@ class End(State):
                     hold(drone)
                     drone.land()
             except Exception as e:
-                YASMIN_LOG_ERROR(f"[END] Cleanup land failed: {e}")
+                YASMIN_LOG_ERROR(f"[END] Cleanup land failed: {e}\n{format_exc()}")
 
         stop_debug = bb_get(blackboard, "stop_debug_handler")
         if stop_debug is not None:
             try:
                 stop_debug()
             except Exception as e:
-                YASMIN_LOG_ERROR(f"[END] Debug saver stop failed: {e}")
+                YASMIN_LOG_ERROR(f"[END] Debug saver stop failed: {e}\n{format_exc()}")
 
         camera = bb_get(blackboard, "camera")
         if camera is not None:
             try:
                 camera.close()
             except Exception as e:
-                YASMIN_LOG_ERROR(f"[END] Camera close failed: {e}")
+                YASMIN_LOG_ERROR(f"[END] Camera close failed: {e}\n{format_exc()}")
 
         return END

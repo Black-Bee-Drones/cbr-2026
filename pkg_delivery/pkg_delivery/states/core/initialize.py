@@ -306,7 +306,7 @@ class Initialize(State):
                             f"OpenCV I/O failure while writing frame: {path}"
                         )
                 except Exception as e:
-                    YASMIN_LOG_ERROR(f"Exception in image saving thread: {e}")
+                    YASMIN_LOG_ERROR(f"Exception in image saving thread: {e}\n{format_exc()}")
 
         save_q: queue.Queue = queue.Queue(maxsize=24)
         self._save_q = save_q

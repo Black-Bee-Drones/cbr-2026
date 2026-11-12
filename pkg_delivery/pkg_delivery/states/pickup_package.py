@@ -8,6 +8,8 @@ landing_altitude, as the rules require the landing gear inside the base.
 
 from __future__ import annotations
 
+from traceback import format_exc
+
 from nectar.control.vehicle.drone import VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
@@ -61,5 +63,5 @@ class PickupPackage(State):
             return CANCEL
 
         except Exception as e:
-            YASMIN_LOG_ERROR(f"[PICKUP_PACKAGE] failed: {e}")
+            YASMIN_LOG_ERROR(f"[PICKUP_PACKAGE] failed: {e}\n{format_exc()}")
             return ABORT

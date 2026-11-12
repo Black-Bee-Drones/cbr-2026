@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import time
+from traceback import format_exc
 from typing import Optional
 
 from nectar.control import MoveReference
@@ -57,7 +58,7 @@ class FindPackage(State):
             return CANCEL
 
         except Exception as e:
-            YASMIN_LOG_ERROR(f"[FIND_PACKAGE] failed: {e}")
+            YASMIN_LOG_ERROR(f"[FIND_PACKAGE] failed: {e}\n{format_exc()}")
             try:
                 hold(drone)
             except Exception:

@@ -7,6 +7,8 @@ are known in advance (Config.base_1..3).
 
 from __future__ import annotations
 
+from traceback import format_exc
+
 from nectar.control import MoveReference
 from nectar.control.vehicle.drone import VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
@@ -95,5 +97,5 @@ class DeliverPackage(State):
             return CANCEL
 
         except Exception as e:
-            YASMIN_LOG_ERROR(f"[DELIVER_PACKAGE] failed: {e}")
+            YASMIN_LOG_ERROR(f"[DELIVER_PACKAGE] failed: {e}\n{format_exc()}")
             return ABORT

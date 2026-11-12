@@ -3,6 +3,7 @@
 import argparse
 import dataclasses
 import sys
+from traceback import format_exc
 
 import nectar
 import rclpy
@@ -56,7 +57,7 @@ def mangalarga() -> None:
             sm.cancel_state()
 
     except Exception as e:
-        yasmin.YASMIN_LOG_ERROR(f"Mission failed: {e}")
+        yasmin.YASMIN_LOG_ERROR(f"Mission failed: {e}\n{format_exc()}")
 
     finally:
         nectar.shutdown()
