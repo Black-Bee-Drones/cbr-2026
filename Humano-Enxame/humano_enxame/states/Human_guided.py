@@ -138,6 +138,7 @@ class HumanGuided(State):
                     case "Land":  # Landed gesture
                         
                         if self.command_times >= cfg.land_treshold:
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mLanding!\033[0m")
                             drone.land()
                             drone.takeoff(1.7, max_retries=10, timeout=30.0, precision=0.2)
                             drone.delay(2)
@@ -146,38 +147,46 @@ class HumanGuided(State):
         
                     case "Up":  # 
                         if self.command_times >= cfg.up_treshold:
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mGoing Up!\033[0m")
                             drone.move_velocity(0, 0, 0.10)
                             self.last_command = self.command
                     case "Down":  # Down
                         if self.command_times >= cfg.down_treshold:
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mGoing Down!\033[0m")
                             drone.move_velocity(0, 0, -0.10)
                             self.last_command = self.command                        
                     case "Foreward":  # Foreward
                         if self.command_times >= cfg.foreward_treshold:
-                            drone.move_velocity(0.30, 0, 0)
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mMoving Foward!\033[0m")
+                            drone.move_velocity(0.10, 0, 0)
                             self.last_command = self.command                        
 
                     case "Backward":  # Backward
                         if self.command_times >= cfg.backward_treshold:
-                            drone.move_velocity(-0.30, 0, 0)
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mMoving Backwards!\033[0m")
+                            drone.move_velocity(-0.10, 0, 0)
                             self.last_command = self.command                        
 
                     case "Left":  # Left
                         if self.command_times >= cfg.left_treshold:
-                            drone.move_velocity(0, 0.20, 0)
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mMoving to Left!\033[0m")
+                            drone.move_velocity(0, 0.10, 0)
                             self.last_command = self.command                        
                     case "Right":  # Right
                         if self.command_times >= cfg.right_treshold:
-                            drone.move_velocity(0, -0.20, 0)
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mMoving to Right!\033[0m")
+                            drone.move_velocity(0, -0.10, 0)
                             self.last_command = self.command                        
 
                     case "Yawl_left": # yawl left
                         if self.command_times >= cfg.yawl_left_treshold:
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mYawing left!\033[0m")
                             drone.move_velocity(vyaw=0.25*3.14)
                             self.last_command = self.command                        
 
                     case "Yawl_right": # yawl right
                         if self.command_times >= cfg.yawl_right_treshold:
+                            yasmin.YASMIN_LOG_INFO(f"\033[92mYawing Right!\033[0m")
                             drone.move_velocity(vyaw=-0.25*3.14)
                             self.last_command = self.command
 
