@@ -150,19 +150,19 @@ class GestureTester:
     def choose_command(self, frame: np.ndarray) -> str:
         """Mapeamento de gestos para comandos enviado pelo usuário."""
         match self.detection_unpacking(frame):
-            case ("ok", "ok"):
+            case ("l", "l"):
                 return "Land"
             case ("indicador", "indicador"):
                 return "Up"
             case ("fechada", "fechada"):
                 return "Down"
-            case ("l", "l"):
+            case ("fechada", "l"):
                 return "Foreward"
-            case ("chifre", "chifre"):
+            case ("aberta", "l"):
                 return "Backward"
-            case ("indicador", "aberta"):
+            case ("aberta", "fechada"):
                 return "Left"
-            case ("aberta", "indicador"):
+            case ("fechada", "aberta"):
                 return "Right"
             case ("fechada", "indicador"):
                 return "Yawl_left"

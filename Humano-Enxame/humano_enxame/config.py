@@ -56,15 +56,20 @@ class Config:
     # Velocidades dos comandos de gesto (m/s e rad/s)
     up_velocity: float = 0.10
     down_velocity: float = 0.10
-    foreward_velocity: float = 0.30
-    backward_velocity: float = 0.30
-    lateral_velocity: float = 0.20
+    foreward_velocity: float = 0.20
+    backward_velocity: float = 0.20
+    lateral_velocity: float = 0.10
     yaw_velocity: float = 0.25 * 3.14
 
     # Tempo para ativação do gesto de RETURN (segundos)
     seconds_hold_gesture: float = 2.0
 
     max_frames_landed: int = 30
+
+    # SALVAMENTO DE IMAGENS (HUMAN_GUIDED) - salva raw/ e overlay/ na home de quem roda
+    save_images: bool = True
+    save_images_dir: str = '~/humano_enxame_images'
+    save_images_every_n: int = 1   # salva 1 a cada N quadros
 
     # VALORES DE HANDS DETECTOR
     dominance_ratio: float = 1.20
@@ -84,7 +89,7 @@ class Config:
     vision_pose_topic: str = '/mavros/vision_pose/pose_cov'
 
     # DRONE (sim)
-    sim_connection_string: str = 'tcp://127.0.0.1:5760'
+    sim_connection_string: str = 'tcp://127.0.0.1:5762'
     sim_expect_lidar: bool = True
 
     # MODELS

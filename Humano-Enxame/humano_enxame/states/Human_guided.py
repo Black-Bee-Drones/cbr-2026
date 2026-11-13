@@ -18,6 +18,7 @@ from nectar.control import (
 )
 
 from config import Config
+from image_saver import ImageSaver, draw_overlay
 
 # from ..constants import (
 #     MIN_DET_CONF,
@@ -80,6 +81,13 @@ class HumanGuided(State):
         self._gesture_classifier.load_state_dict(checkpoint["state_dict"])
         self._gesture_classifier.to(self.device).eval()
 
+        # Salvamento de imagens (somente observação, não afeta a lógica)
+        self._saver = None
+        self._last_boxes = []
+        self._last_labels = None
+        self._last_confs = None
+        self._last_gestures = None
+
 
     def execute(self, blackboard: Blackboard):
         
@@ -101,6 +109,12 @@ class HumanGuided(State):
 
         camera = blackboard["camera"]
 
+        if cfg.save_images and self._saver is None:
+            try:
+                self._saver = ImageSaver(cfg.save_images_dir, every_n=cfg.save_images_every_n)
+            except Exception as e:
+                yasmin.YASMIN_LOG_WARN(f"Não foi possível iniciar o salvamento de imagens: {e}")
+
         
 
         try:
@@ -120,6 +134,9 @@ class HumanGuided(State):
                 
                 self.command = self._choose_command(frame, cfg)
                 self._update_treshold()
+
+                if self._saver is not None:
+                    self._save_images(frame)
 
 
 
@@ -209,6 +226,12 @@ class HumanGuided(State):
             frame, conf=cfg.min_det_conf, verbose=False
         )[0]
 
+        # registro para o overlay salvo (não altera o fluxo)
+        self._last_boxes = [] if det.boxes is None else det.boxes.xyxy.cpu().numpy().astype(int).tolist()
+        self._last_labels = None
+        self._last_confs = None
+        self._last_gestures = None
+
         if det.boxes is None or len(det.boxes) < 2:
             return None
 
@@ -218,6 +241,7 @@ class HumanGuided(State):
 
 
         boxes = sorted(boxes, key=lambda b: (b[0] + b[2]) / 2)
+        self._last_boxes = [list(b) for b in boxes]
 
         crops = []
         h, w = frame.shape[:2]
@@ -250,6 +274,10 @@ class HumanGuided(State):
             self.classes[index] if confidence >= cfg.min_cls_conf else None
             for index, confidence in zip(indices.tolist(), confidences.tolist())
         ]
+
+        self._last_labels = labels
+        self._last_confs = confidences.tolist()
+        self._last_gestures = (labels[0], labels[1])
 
         right_label, left_label = labels
         return (right_label, left_label)
@@ -287,6 +315,21 @@ class HumanGuided(State):
             case _:
                 return "Nothing" 
             
+    def _save_images(self, frame):
+        try:
+            overlay = draw_overlay(
+                frame,
+                self._last_boxes,
+                self._last_labels,
+                self._last_confs,
+                self._last_gestures,
+                self.command,
+                self.command_times,
+            )
+            self._saver.submit(frame, overlay)
+        except Exception as e:
+            yasmin.YASMIN_LOG_WARN(f"Falha ao salvar imagem: {e}")
+
     def _update_treshold(self):
         if self.command in ("Nothing", "Return"):
             self.command_times = 0
