@@ -76,6 +76,8 @@ def approach_and_land(
     target: Point3D,
     detector: Literal["package", "base", "cross"],
     align_yaw: bool,
+    offset_forward: float = 0.0,
+    offset_left: float = 0.0,
 ) -> Optional[Point3D]:
     """Center over `target` (takeoff frame), descend, land. Returns the final lock or None.
 
@@ -147,8 +149,10 @@ def approach_and_land(
             lock = (est[0], est[1], lock[2])  # surface height is known, keep it
             last_seen = time.monotonic()
 
-            # Target offset from the drone in body FLU (+forward, +left).
+            # Convert the target vector to body FLU, then apply offsets in drone axes.
             forward, left = takeoff_to_body(lock[0] - pose.x, lock[1] - pose.y, pose)
+            forward += offset_forward
+            left += offset_left
             # PIDController returns kp * (setpoint - measurement); the
             # measurement is -offset, so the output points towards the target.
             vx = pid_forward.update(-forward)

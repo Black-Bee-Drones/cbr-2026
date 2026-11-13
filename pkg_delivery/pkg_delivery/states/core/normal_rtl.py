@@ -81,7 +81,7 @@ class NormalRTL(State):
             YASMIN_LOG_INFO("Returning to launch location (Normal RTL)")
             drone.rtl(land=False)
             
-            lock = approach_and_land(blackboard, target=(0, 0, rtl_altitude), detector="cross", align_yaw=False)
+            lock = approach_and_land(blackboard, target=(0, 0, rtl_altitude), detector="cross", align_yaw=False, offset_forward=-20.0)
 
             if lock is not None:
                 YASMIN_LOG_INFO("Normal RTL execution successful")
