@@ -19,6 +19,7 @@ class Takeoff(State):
         drone: MavrosDrone  = blackboard["drone"]
 
         try:
+            input("mestre solis sabe das coisas (enter pra dar takeoff) ")
             yasmin.YASMIN_LOG_INFO("Starting TAKEOFF...")
 
             if drone.takeoff(cfg.takeoff_height, max_retries=10, timeout=30.0, precision=0.2):
