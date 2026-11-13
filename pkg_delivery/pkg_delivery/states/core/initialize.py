@@ -24,7 +24,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 from pkg_delivery.battery_telemetry import VoltageMonitor
 from pkg_delivery.config import Config
 from pkg_delivery.navigation.common import bb_get
-from pkg_delivery.states.recognition.mapping_utils import detect_takeoff_objects
+from pkg_delivery.utils import detect_takeoff_objects
 
 _JPEG_QUALITY: Final = 80
 
