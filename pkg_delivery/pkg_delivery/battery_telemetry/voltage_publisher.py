@@ -23,8 +23,8 @@ class BatteryMonitorNode(Node):
             master = mavutil.mavlink_connection(self.connection_string)
             master.wait_heartbeat(timeout=10)  # type: ignore
             self.get_logger().info("Heartbeat received. Voltage monitoring is active.")
-        except Exception as e:
-            self.get_logger().error(f"MAVLink connection failed: {e}\n{format_exc()}")
+        except Exception:
+            self.get_logger().error(f"MAVLink connection failed:\n{format_exc()}")
             return
 
         while rclpy.ok():  # type: ignore
@@ -44,7 +44,7 @@ def main(args=None):
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
-        pass
+        ...
     finally:
         node.destroy_node()
         rclpy.shutdown()

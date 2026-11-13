@@ -57,12 +57,12 @@ class FindPackage(State):
             hold(drone)
             return CANCEL
 
-        except Exception as e:
-            YASMIN_LOG_ERROR(f"[FIND_PACKAGE] failed: {e}\n{format_exc()}")
+        except Exception:
+            YASMIN_LOG_ERROR(f"[FIND_PACKAGE] failed:\n{format_exc()}")
             try:
                 hold(drone)
             except Exception:
-                pass
+                ...
             return ABORT
 
         finally:
@@ -121,14 +121,18 @@ class FindPackage(State):
         handled: list[Point3D],
     ) -> str:
         lane_end_y = cfg.takeoff_offset_y + cfg.map_lane_length
-        target = takeoff_target(0.0, lane_end_y, cfg.map_altitude, cfg.map_yaw_deg, home)
+        target = takeoff_target(
+            0.0, lane_end_y, cfg.map_altitude, cfg.map_yaw_deg, home
+        )
 
         pose = current_pose(drone, home)
         if pose is None:
             YASMIN_LOG_ERROR("[FIND_PACKAGE] No vision pose")
             return ABORT
         distance = abs(lane_end_y - pose.y)
-        deadline = time.monotonic() + distance / cfg.map_speed + cfg.map_lane_timeout_margin
+        deadline = (
+            time.monotonic() + distance / cfg.map_speed + cfg.map_lane_timeout_margin
+        )
         YASMIN_LOG_INFO(
             f"[FIND_PACKAGE] Lane from y={pose.y:.2f} to y={lane_end_y:.2f} "
             f"({distance:.2f} m) at {cfg.map_speed} m/s"
@@ -192,9 +196,11 @@ class FindPackage(State):
             if new:
                 ref = candidate if candidate is not None else (pose.x, pose.y)
                 est = min(new, key=lambda e: math.hypot(e[0] - ref[0], e[1] - ref[1]))
-                if candidate is not None and math.hypot(
-                    est[0] - candidate[0], est[1] - candidate[1]
-                ) <= cfg.detect_confirm_radius:
+                if (
+                    candidate is not None
+                    and math.hypot(est[0] - candidate[0], est[1] - candidate[1])
+                    <= cfg.detect_confirm_radius
+                ):
                     streak += 1
                 else:
                     streak = 1
@@ -210,7 +216,7 @@ class FindPackage(State):
                     f"yaw {math.degrees(pose.yaw):+.0f} | new {len(new)} streak {streak}"
                 )
 
-            if streak >= cfg.detect_confirm_frames:
+            if streak >= cfg.detect_confirm_frames and candidate is not None:
                 hold(drone)
                 package = (candidate[0], candidate[1], candidate[2])
                 handled.append(package)

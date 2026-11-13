@@ -128,9 +128,11 @@ def approach_and_land(
             for det, est in objects:
                 d = math.hypot(est[0] - lock[0], est[1] - lock[1])
                 conf = getattr(det, "confidence", 0.0)
-                if d > cfg.lock_radius or math.hypot(
-                    est[0] - anchor[0], est[1] - anchor[1]
-                ) > cfg.lock_radius:
+                if (
+                    d > cfg.lock_radius
+                    or math.hypot(est[0] - anchor[0], est[1] - anchor[1])
+                    > cfg.lock_radius
+                ):
                     continue
                 if d < best_d - 0.05 or (abs(d - best_d) <= 0.05 and conf > best_conf):
                     match, best_d, best_conf = (det, est), min(d, best_d), conf
@@ -141,7 +143,9 @@ def approach_and_land(
                 pid_forward.reset()
                 pid_left.reset()
                 if time.monotonic() - last_seen > cfg.lost_timeout:
-                    YASMIN_LOG_ERROR(f"{tag} target lost near ({lock[0]:.2f}, {lock[1]:.2f})")
+                    YASMIN_LOG_ERROR(
+                        f"{tag} target lost near ({lock[0]:.2f}, {lock[1]:.2f})"
+                    )
                     return None
                 continue
 
@@ -174,7 +178,9 @@ def approach_and_land(
                 yaw_ok = yaw_aligned
             else:
                 # Hold the mapping heading.
-                vyaw = clamp(-cfg.yaw_kp * wrap_angle(pose.yaw - map_yaw), cfg.yaw_rate_max)
+                vyaw = clamp(
+                    -cfg.yaw_kp * wrap_angle(pose.yaw - map_yaw), cfg.yaw_rate_max
+                )
 
             centered = centered + 1 if (err <= cfg.center_tolerance and yaw_ok) else 0
             if centered >= cfg.center_confirm_frames:
@@ -211,13 +217,13 @@ def approach_and_land(
 
         YASMIN_LOG_WARN(f"{tag} timeout after {cfg.approach_timeout}s")
         return None
-    except Exception as e:
-        YASMIN_LOG_ERROR(f"{tag} failed: {e}\n{format_exc()}")
+    except Exception:
+        YASMIN_LOG_ERROR(f"{tag} failed:\n{format_exc()}")
         return None
     finally:
         try:
             if drone.is_armed:
                 hold(drone)
         except Exception:
-            pass
+            ...
         blackboard.set("active_detector", "none")

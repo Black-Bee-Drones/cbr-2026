@@ -3,6 +3,10 @@
 Same visual servo as PICKUP_PACKAGE, tracking the YOLO "cross" class on the
 base, without the yaw alignment (the mapping heading is held). Base positions
 are known in advance (Config.base_1..3).
+
+With Config.blind_drop (--blind-drop, for a camera blocked by the carried
+package) the drop is blind instead: stay on the configured base position, descend on
+the lidar to blind_drop_altitude, release while hovering and climb back.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 from pkg_delivery.config import Config
 from pkg_delivery.navigation.approach import approach_and_land
+from pkg_delivery.navigation.blind_drop import blind_descend
 from pkg_delivery.navigation.common import hold, retakeoff
 
 NEXT_PACKAGE = "next_package"
@@ -59,10 +64,17 @@ class DeliverPackage(State):
                 return ABORT
             hold(drone)
 
-            lock = approach_and_land(blackboard, base, "cross", align_yaw=False)
-            if lock is None:
-                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Approach failed")
-                return ABORT
+            blind = cfg.blind_drop
+            if blind:
+                YASMIN_LOG_INFO("[DELIVER_PACKAGE] Blind lidar drop")
+                if not blind_descend(drone, cfg, blackboard.get("takeoff_pose"), base):
+                    YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Blind descent failed")
+                    return ABORT
+            else:
+                lock = approach_and_land(blackboard, base, "cross", align_yaw=False)
+                if lock is None:
+                    YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Approach failed")
+                    return ABORT
 
             drone.delay(cfg.gripper_wait_time)
             if not drone.do_servo(
@@ -80,7 +92,18 @@ class DeliverPackage(State):
                 f"{cfg.packages_to_deliver} at base {index + 1}\033[0;0m"
             )
 
-            if not retakeoff(
+            if blind:
+                # Still airborne over the base: climb back to the transit altitude.
+                if not drone.move_to(
+                    x=base[0],
+                    y=base[1],
+                    z=cfg.map_altitude,
+                    yaw=cfg.map_yaw_deg,
+                    reference=MoveReference.TAKEOFF,
+                ):
+                    YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to climb after the drop")
+                    return ABORT
+            elif not retakeoff(
                 drone, cfg.retakeoff_height, cfg.takeoff_max_retries,
                 blackboard.get("takeoff_pose"), cfg.retakeoff_timeout,
             ):
@@ -96,6 +119,6 @@ class DeliverPackage(State):
             hold(drone)
             return CANCEL
 
-        except Exception as e:
-            YASMIN_LOG_ERROR(f"[DELIVER_PACKAGE] failed: {e}\n{format_exc()}")
+        except Exception:
+            YASMIN_LOG_ERROR(f"[DELIVER_PACKAGE] failed:\n{format_exc()}")
             return ABORT

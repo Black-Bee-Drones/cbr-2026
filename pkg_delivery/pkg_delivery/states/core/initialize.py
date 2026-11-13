@@ -21,45 +21,15 @@ from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
-from pkg_delivery.config import Config
 from pkg_delivery.battery_telemetry import VoltageMonitor
+from pkg_delivery.config import Config
 from pkg_delivery.navigation.common import bb_get
 from pkg_delivery.states.recognition.mapping_utils import detect_takeoff_objects
 
 _JPEG_QUALITY: Final = 80
 
-# TODO: fazer o cálculo de quanto cada estado gastou de bateria, é manerinho
-
 
 class Initialize(State):
-    """
-    Subsystem initialization state for the Yasmin state machine.
-
-    Loads the computer vision models (YOLO) in parallel through a
-    ThreadPoolExecutor, creates the drone interface, the camera handler and
-    the battery telemetry, and starts the asynchronous debug image saver.
-
-    Parameters
-    ----------
-    config : Config
-        Instance holding the global mission and vehicle configuration.
-
-    Attributes
-    ----------
-    config : Config
-        System configuration provided to the constructor.
-    blackboard : Optional[Blackboard]
-        Yasmin Blackboard instance used to share data between states.
-    _save_dirs : set of str
-        Debug folders that have already been created on disk.
-    _save_q : Optional[queue.Queue]
-        Thread-safe queue used to enqueue images to be saved without blocking.
-    _save_thread : Optional[threading.Thread]
-        Background thread dedicated to writing images to disk.
-    _debug_root : Optional[pathlib.Path]
-        Root directory where the visual logs of the current run are stored.
-    """
-
     def __init__(self, config: Config):
         """
         Initialize the `Initialize` state.
@@ -78,20 +48,6 @@ class Initialize(State):
         self._debug_root: pathlib.Path = pathlib.Path()
 
     def execute(self, blackboard: Blackboard) -> str:
-        """
-        Run the concurrent initialization of all system components.
-
-        Parameters
-        ----------
-        blackboard : Blackboard
-            Shared data board of the state machine.
-
-        Returns
-        -------
-        str
-            State outcome: `SUCCEED` if every component was initialized
-            correctly, or `CANCEL` if any exception was raised.
-        """
         try:
             blackboard.set("drone", self._make_drone())
             camera = self._make_camera(self._vision_callback)
@@ -150,21 +106,6 @@ class Initialize(State):
             return ABORT
 
     def _make_drone(self) -> VehicleDrone:
-        """
-        Create the drone interface according to the configured drone type.
-
-        Returns
-        -------
-        VehicleDrone
-            Concrete drone control interface.
-
-        Raises
-        ------
-        ValueError
-            If the configured drone type is unknown or unsupported.
-        TypeError
-            If the object built by the factory is not a `VehicleDrone`.
-        """
         match self.config.drone_type:
             case "mavlink":
                 drone_config = MavlinkConfig(
@@ -194,14 +135,6 @@ class Initialize(State):
         return drone
 
     def _make_camera(self, callback) -> ImageHandler:
-        """
-        Create the camera handler according to the configured image source.
-
-        Returns
-        -------
-        ImageHandler
-            Object responsible for capturing and providing image frames.
-        """
         if self.config.image_source.startswith("/"):
             return ImageHandler(
                 self.config.image_source,
@@ -223,28 +156,6 @@ class Initialize(State):
 
     @staticmethod
     def _load_detector(label: str, source: str, conf: float) -> Detector:
-        """
-        Load and initialize a YOLO object detection model.
-
-        Parameters
-        ----------
-        label : str
-            Human-readable detector identifier (e.g.: 'package', 'land').
-        source : str
-            Path to the model file (e.g.: .pt).
-        conf : float
-            Confidence threshold used for detections.
-
-        Returns
-        -------
-        Detector
-            Loaded computer vision detector.
-
-        Raises
-        ------
-        FileNotFoundError
-            If the given path is absolute and the model file does not exist.
-        """
         YASMIN_LOG_INFO(f"Loading Detector({label})...")
         if (
             source
@@ -262,13 +173,6 @@ class Initialize(State):
         return detector
 
     def _start_debug_handler(self) -> None:
-        """
-        Start the asynchronous debug image saving infrastructure.
-
-        Creates a timestamped directory on disk, sets up the FIFO queue and
-        starts the worker thread that writes images without blocking the
-        state machine.
-        """
         self._stop_debug_handler()
         self._save_dirs.clear()
 
@@ -283,15 +187,6 @@ class Initialize(State):
         self._debug_root = debug_root
 
         def save_worker(q: queue.Queue) -> None:
-            """
-            Consume the image queue and write each frame to disk.
-
-            Parameters
-            ----------
-            q : queue.Queue
-                Thread-safe queue holding (path, image) tuples. A `None`
-                item signals the worker to exit.
-            """
             while True:
                 try:
                     item = q.get()
@@ -305,8 +200,10 @@ class Initialize(State):
                         YASMIN_LOG_ERROR(
                             f"OpenCV I/O failure while writing frame: {path}"
                         )
-                except Exception as e:
-                    YASMIN_LOG_ERROR(f"Exception in image saving thread: {e}\n{format_exc()}")
+                except Exception:
+                    YASMIN_LOG_ERROR(
+                        f"Exception in image saving thread:\n{format_exc()}"
+                    )
 
         save_q: queue.Queue = queue.Queue(maxsize=24)
         self._save_q = save_q
@@ -321,12 +218,6 @@ class Initialize(State):
             self.blackboard.set("stop_debug_handler", self._stop_debug_handler)
 
     def _stop_debug_handler(self) -> None:
-        """
-        Signal the saving thread to stop and wait for it to finish.
-
-        Puts a `None` sentinel in the queue so the worker leaves its loop,
-        then joins the thread with a safety timeout.
-        """
         q = self._save_q
         thread = self._save_thread
 
@@ -340,21 +231,6 @@ class Initialize(State):
             thread.join(timeout=3.0)
 
     def _save_jpg(self, folder: str, stem: str, image: np.ndarray) -> None:
-        """
-        Enqueue an image frame to be written to disk asynchronously.
-
-        Frames are silently dropped if the queue is full or if the debug
-        handler is not running.
-
-        Parameters
-        ----------
-        folder : str
-            Destination folder name inside the debug root directory.
-        stem : str
-            Prefix of the file name.
-        image : np.ndarray
-            Frame as a NumPy array (OpenCV BGR) to be saved.
-        """
         q = self._save_q
         debug_root = self._debug_root
 
@@ -370,19 +246,14 @@ class Initialize(State):
         try:
             q.put_nowait((path, image.copy()))
         except queue.Full:
-            pass
+            ...
 
     def _vision_callback(self, frame: np.ndarray) -> dict:
-        """
-        Dynamic callback: checks which detector is active through the blackboard.
-
-        States select it with blackboard.set("active_detector", "package" | "base"
-        | "cross" | "none"). When "active_surface_height" is set, detections are projected
-        onto that known surface height (takeoff frame) instead of estimating the
-        distance from the base size.
-        """
         vision_data = {
-            "base_result": None, "pkg_result": None, "cross_result": None, "frame": frame
+            "base_result": None,
+            "pkg_result": None,
+            "cross_result": None,
+            "frame": frame,
         }
         blackboard = getattr(self, "blackboard", None)
         if blackboard is None or getattr(self, "ai_detector", None) is None:
@@ -435,4 +306,3 @@ class Initialize(State):
         self._save_jpg(key, "annotated", annotated_frame)
 
         return vision_data
-

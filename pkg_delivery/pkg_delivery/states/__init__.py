@@ -1,4 +1,4 @@
-from .core import End, Initialize, NormalRTL, Takeoff
+from .core import End, Initialize, Rtl, Takeoff
 from .deliver_package import NEXT_PACKAGE, DeliverPackage
 from .find_package import LANE_END, PACKAGE_FOUND, FindPackage
 from .pickup_package import PickupPackage
@@ -10,7 +10,7 @@ __all__ = [
     "Initialize",
     "LANE_END",
     "NEXT_PACKAGE",
-    "NormalRTL",
+    "Rtl",
     "PACKAGE_FOUND",
     "PickupPackage",
     "Takeoff",

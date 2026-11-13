@@ -62,6 +62,6 @@ class PickupPackage(State):
             hold(drone)
             return CANCEL
 
-        except Exception as e:
-            YASMIN_LOG_ERROR(f"[PICKUP_PACKAGE] failed: {e}\n{format_exc()}")
+        except Exception:
+            YASMIN_LOG_ERROR(f"[PICKUP_PACKAGE] failed:\n{format_exc()}")
             return ABORT

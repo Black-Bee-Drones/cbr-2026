@@ -24,7 +24,6 @@ from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN
 
 from pkg_delivery.config import Config
 
-
 Point3D = tuple[float, float, float]
 
 
@@ -217,5 +216,3 @@ def _validate_poses(
         values = (pose.position.x, pose.position.y, pose.position.z, pose.yaw)
         if not all(isfinite(value) for value in values):
             raise ValueError("Pose contains nonfinite coordinates.")
-
-

@@ -11,11 +11,10 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import Literal
 
-
 # Delivery base positions in the takeoff frame (meters). The rules give them in
 # advance; fill these in at the arena. Z is the base surface height relative to
 # the takeoff frame (floor = -0.5 because the takeoff pad is 0.5 m high).
-BASE_1 = (-3.2, 1.3, 0.0)
+BASE_1 = (-4.2, 0.0, 0.0)
 BASE_2 = (-3.2, 1.3, 0.0)
 BASE_3 = (-3.2, 1.3, 0.0)
 
@@ -60,7 +59,9 @@ class Config:
     map_yaw_deg: float = -90.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
     # Re-takeoff after landing on a base: altitude above that base.
     retakeoff_height: float = 1.0
-    retakeoff_timeout: float = 15.0  # s, nectar settle wait (see navigation.common.retakeoff)
+    retakeoff_timeout: float = (
+        15.0  # s, nectar settle wait (see navigation.common.retakeoff)
+    )
     takeoff_max_retries: int = 5
 
     # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
@@ -125,12 +126,26 @@ class Config:
     base_3: tuple[float, float, float] = BASE_3
     delivery_base_side_m: float = 1.0
 
+    # --- DELIVER_PACKAGE blind drop (navigation/blind_drop.py, --blind-drop)
+    # True: skip the cross servo (camera blocked by the carried package) and
+    # descend on the lidar over the configured base position instead.
+    blind_drop: bool = False
+    # Lidar reading (m) at which the gripper opens, hovering over the base.
+    blind_drop_altitude: float = 0.5
+    blind_drop_xy_tolerance: float = 0.25  # m from the base center to keep descending
+    blind_drop_timeout: float = 40.0
+
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
     pkg_catch_servo_pwm: int = 1500  # PWM value to close the gripper.
     pkg_drop_servo_pwm: int = 1000  # PWM value to release; calibrate for the gripper.
 
     # --- RTL
-    rtl_height: float = 3.0  # transit altitude, above the maze roof
+    rtl_height: float = 2.0  # transit altitude, above the maze roof
+    # Home cross position in the takeoff frame (meters); Z is the cross surface.
+    rtl_target: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    # Landing offset from the cross in drone axes (meters): (+) forward/left.
+    rtl_offset_forward: float = -0.20
+    rtl_offset_left: float = 0.0
 
     def __post_init__(self) -> None:
         """Validate fixed camera geometry and mapping tolerances once."""
@@ -158,11 +173,10 @@ class Config:
             or self.delivery_base_side_m <= 0
         ):
             raise ValueError("Delivery base dimensions must be positive meters.")
-        if (
-            type(self.packages_to_deliver) is not int
-            or not 1 <= self.packages_to_deliver <= min(
-                self.arena_package_count, len(self.delivery_bases)
-            )
+        if type(
+            self.packages_to_deliver
+        ) is not int or not 1 <= self.packages_to_deliver <= min(
+            self.arena_package_count, len(self.delivery_bases)
         ):
             raise ValueError(
                 "Packages to deliver must be between 1 and the available packages/bases."
@@ -174,6 +188,12 @@ class Config:
             or self.pkg_drop_servo_pwm <= 0
         ):
             raise ValueError("Invalid gripper servo parameters.")
+        if (
+            not 0 < self.blind_drop_altitude < self.map_altitude
+            or self.blind_drop_xy_tolerance <= 0
+            or self.blind_drop_timeout <= 0
+        ):
+            raise ValueError("Invalid blind drop parameters.")
 
     @property
     def delivery_bases(self) -> list[tuple[float, float, float]]:
@@ -189,9 +209,7 @@ class SITLConfig(Config):
     image_source: str = "/down_camera"
     camera_fov_h: float = 87.0
     camera_fov_v: float = 58.0
-    ai_model_source: str = (
-        "/home/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
-    )
+    ai_model_source: str = "/home/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     # The synthetic Gazebo kit (plain red box) scores 0.6-0.7 from 2 m above the
     # roof but drops to ~0.2 from 1.1 m, so the real 0.65 threshold loses it
     # mid-descent. The approach tracks down to 0.1; the search needs 0.5 (0.1
@@ -208,9 +226,13 @@ class SITLConfig(Config):
     # Gazebo delivery bases (gen_phase2_arena.py), world (wx, wy, wz) converted
     # to the takeoff frame (pad at (-3, -3.25), facing -y): x = -3.25 - wy,
     # y = wx + 3, z = wz - 0.5.
-    base_1: tuple[float, float, float] = (-3.75, 3.0, -0.5)  # world (0.0, 0.5) floor
+    base_1: tuple[float, float, float] = (-4.20, 2.1, 0.0)  # world (0.0, 0.5) floor
     base_2: tuple[float, float, float] = (-5.25, 0.5, -0.5)  # world (-2.5, 2.0) floor
-    base_3: tuple[float, float, float] = (-2.25, 6.0, 0.51)  # world (3.0, -1.0) pedestal
+    base_3: tuple[float, float, float] = (
+        -2.25,
+        6.0,
+        0.51,
+    )  # world (3.0, -1.0) pedestal
 
 
 @dataclass(frozen=True)

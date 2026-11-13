@@ -1,6 +1,6 @@
 from .end import End
 from .initialize import Initialize
-from .normal_rtl import NormalRTL
+from .rtl import Rtl
 from .takeoff import Takeoff
 
-__all__ = ["End", "Initialize", "NormalRTL", "Takeoff"]
+__all__ = ["End", "Initialize", "Rtl", "Takeoff"]

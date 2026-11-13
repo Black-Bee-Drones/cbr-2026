@@ -19,8 +19,8 @@ from pkg_delivery.states import (
     End,
     FindPackage,
     Initialize,
-    NormalRTL,
     PickupPackage,
+    Rtl,
     Takeoff,
 )
 from pkg_delivery.states.core.end import END
@@ -67,7 +67,7 @@ class PkgDeliveryMission(StateMachine):
         )
         self.add_state(
             "RTL",
-            NormalRTL(),
+            Rtl(),
             {SUCCEED: "END", ABORT: "END", CANCEL: "END"},
         )
         self.add_state("END", End(), {END: END})

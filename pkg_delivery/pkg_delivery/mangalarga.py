@@ -27,10 +27,29 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--model", dest="ai_model_source")
     parser.add_argument("--conf", dest="yolo_conf", type=float)
     parser.add_argument("--camera", dest="image_source")
+    parser.add_argument(
+        "--blind-drop",
+        action="store_true",
+        default=None,
+        help="Deliver without vision: descend on the lidar over the configured base.",
+    )
+    for i in (1, 2, 3):
+        parser.add_argument(
+            f"--base-{i}",
+            dest=f"base_{i}",
+            type=float,
+            nargs=3,
+            metavar=("X", "Y", "Z"),
+            help=f"Delivery base {i} position in the takeoff frame (meters).",
+        )
     args = vars(parser.parse_args(argv))
 
     profile = CONFIG_PROFILES[args.pop("config")]
-    overrides = {k: v for k, v in args.items() if v is not None}
+    overrides = {
+        k: tuple(v) if isinstance(v, list) else v
+        for k, v in args.items()
+        if v is not None
+    }
     return dataclasses.replace(profile(), **overrides)
 
 
@@ -56,8 +75,8 @@ def mangalarga() -> None:
         if sm is not None and sm.is_running():
             sm.cancel_state()
 
-    except Exception as e:
-        yasmin.YASMIN_LOG_ERROR(f"Mission failed: {e}\n{format_exc()}")
+    except Exception:
+        yasmin.YASMIN_LOG_ERROR(f"Mission failed:\n{format_exc()}")
 
     finally:
         nectar.shutdown()
