@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-DEFAULT_HAND_MODEL = ROOT / "models" / "hand_detector" / "best.pt"
-DEFAULT_CLASSIFIER_MODEL = ROOT / "models" / "gesture_classifier" / "best.pt"
+DEFAULT_HAND_MODEL = ROOT / "models" / "hand_detector" / "detector-treino-solis.pt"
+DEFAULT_CLASSIFIER_MODEL = ROOT / "models" / "gesture_classifier" / "classificador-treino-solis.pt"
 
 
 class GestureTester:
@@ -52,7 +52,9 @@ class GestureTester:
         )
         self.classes = checkpoint["classes"]
         self.crop_size = checkpoint["tamanho"]
-        self.padding = checkpoint["padding"]
+        # Alguns checkpoints (ex.: classificador-treino-solis.pt) não salvam o
+        # padding; nesse caso usa 0.15, o mesmo valor salvo no best.pt.
+        self.padding = checkpoint.get("padding", 0.15)
         self.mean = np.array(checkpoint["media"], dtype=np.float32)
         self.std = np.array(checkpoint["desvio"], dtype=np.float32)
 
