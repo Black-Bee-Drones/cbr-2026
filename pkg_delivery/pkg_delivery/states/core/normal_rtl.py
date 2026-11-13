@@ -1,6 +1,7 @@
 from traceback import format_exc
 
 from nectar.control import MoveReference, VehicleDrone
+from pkg_delivery.navigation.approach import approach_and_land
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
@@ -78,9 +79,11 @@ class NormalRTL(State):
             drone.move_to(z=rtl_altitude, yaw=0, reference=MoveReference.TAKEOFF)
 
             YASMIN_LOG_INFO("Returning to launch location (Normal RTL)")
-            success = drone.rtl(land=True)
+            drone.rtl(land=False)
+            
+            lock = approach_and_land(blackboard, target=(0, 0, rtl_altitude), detector="cross", align_yaw=False)
 
-            if success:
+            if lock is not None:
                 YASMIN_LOG_INFO("Normal RTL execution successful")
                 return SUCCEED
 
