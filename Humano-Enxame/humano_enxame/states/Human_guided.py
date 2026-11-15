@@ -6,6 +6,7 @@ import timm
 import torch
 from ultralytics import YOLO
 import cv2
+from humano_enxame.arm_gesture_detector import ArmGestureDetector
 
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
@@ -43,6 +44,7 @@ class HumanGuided(State):
         # detector_path="models/hand_detector/best.pt",
         #classifier_path=None,
     ):
+        config = Config()
 
         super().__init__(
             outcomes=[
@@ -59,27 +61,31 @@ class HumanGuided(State):
         self.command_times = 0
         self.command = ""
         self.last_command = ""
-        self.device = torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu"
-        )
-        self._hand_detector = YOLO(detector_path)
+        if not config.pose_mode: 
+            self.device = torch.device(
+                "cuda" if torch.cuda.is_available() else "cpu"
+            )
+            self._hand_detector = YOLO(detector_path)
 
-        checkpoint = torch.load(
-            str(classifier_path), map_location="cpu", weights_only=True
-        )
-        self.classes = checkpoint["classes"]
-        self.crop_size = checkpoint["tamanho"]
-        self.padding = checkpoint["padding"]
-        self.mean = np.array(checkpoint["media"], dtype=np.float32)
-        self.std = np.array(checkpoint["desvio"], dtype=np.float32)
+            checkpoint = torch.load(
+                str(classifier_path), map_location="cpu", weights_only=True
+            )
+            self.classes = checkpoint["classes"]
+            self.crop_size = checkpoint["tamanho"]
+            self.padding = checkpoint["padding"]
+            self.mean = np.array(checkpoint["media"], dtype=np.float32)
+            self.std = np.array(checkpoint["desvio"], dtype=np.float32)
 
-        self._gesture_classifier = timm.create_model(
-            checkpoint["modelo"],
-            pretrained=False,
-            num_classes=len(self.classes),
-        )
-        self._gesture_classifier.load_state_dict(checkpoint["state_dict"])
-        self._gesture_classifier.to(self.device).eval()
+            self._gesture_classifier = timm.create_model(
+                checkpoint["modelo"],
+                pretrained=False,
+                num_classes=len(self.classes),
+            )
+            self._gesture_classifier.load_state_dict(checkpoint["state_dict"])
+            self._gesture_classifier.to(self.device).eval()
+        else:
+            self._arm_detector = ArmGestureDetector(str(_ROOT / "models/pose/yolo11n-pose.pt"))
+        
 
         # Salvamento de imagens (somente observação, não afeta a lógica)
         self._saver = None
@@ -283,37 +289,50 @@ class HumanGuided(State):
         return (right_label, left_label)
     
     def _choose_command(self, frame, cfg : Config):
+        if not cfg.pose_mode:
         
-        resultado = self._detection_unpacking(frame, cfg)
-        
-        yasmin.YASMIN_LOG_INFO(f"resultado: {resultado}")
-        
-        match resultado:
-            case ("l", "l"):  # Landed gesture
-                return "Land"
-                    
-            case ("indicador", "indicador"):  # Up
-                return "Up"
-            case ("fechada", "fechada"):  # Down
-                return "Down"
+            resultado = self._detection_unpacking(frame, cfg)
             
-            case ("l", "fechada"):  # Foreward
-                return "Foreward"
-            case ("l", "aberta"):  # Backward
-                return "Backward"
-            case ("fechada", "aberta"):  # Left
-                return "Left"
-            case ("aberta", "fechada"):  # Right
-                return "Right"
+            yasmin.YASMIN_LOG_INFO(f"resultado: {resultado}")
             
-            case ("indicador", "fechada"): # yawl left
-                return "Yawl_left"
-            case ("fechada", "indicador"): # yawl right
-                return "Yawl_right"
-            case ("indicador", "l"):
-                return  "Retu1rn"
-            case _:
-                return "Nothing" 
+            match resultado:
+                case ("l", "l"):  # Landed gesture
+                    return "Land"
+                        
+                case ("indicador", "indicador"):  # Up
+                    return "Up"
+                case ("fechada", "fechada"):  # Down
+                    return "Down"
+                
+                case ("l", "fechada"):  # Foreward
+                    return "Foreward"
+                case ("l", "aberta"):  # Backward
+                    return "Backward"
+                case ("fechada", "aberta"):  # Left
+                    return "Left"
+                case ("aberta", "fechada"):  # Right
+                    return "Right"
+                
+                case ("indicador", "fechada"): # yawl left
+                    return "Yawl_left"
+                case ("fechada", "indicador"): # yawl right
+                    return "Yawl_right"
+                case ("indicador", "l"):
+                    return  "Retu1rn"
+                case _:
+                    return "Nothing" 
+        else:  
+            
+            command = self._arm_detector.detect(frame, cfg.min_det_conf)
+
+            # mantém o overlay salvo funcionando
+            self._last_boxes = self._arm_detector._last_boxes
+            self._last_labels = self._arm_detector._last_states
+            self._last_confs = None
+            self._last_gestures = self._arm_detector._last_states
+
+            yasmin.YASMIN_LOG_INFO(f"resultado: {command}")
+            return command
             
     def _save_images(self, frame):
         try:
@@ -331,7 +350,7 @@ class HumanGuided(State):
             yasmin.YASMIN_LOG_WARN(f"Falha ao salvar imagem: {e}")
 
     def _update_treshold(self):
-        if self.command in ("Nothing", "Return"):
+        if self.command in ("Nothing"):
             self.command_times = 0
         elif self.command != self.last_command:
             self.command_times = 1

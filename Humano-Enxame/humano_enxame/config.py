@@ -6,7 +6,8 @@ class Config:
 
     # True para executar contra ArduPilot SITL/Gazebo pelo MAVROS.
     # False mantém as configurações para o drone real.
-    sim_mode: bool = False
+    sim_mode: bool = True
+    pose_mode: bool = False
 
     # VALORES DE INITIALIZE
     image_width: float = 500.0
@@ -39,8 +40,8 @@ class Config:
 
     # VALORES DE HUMAN_GUIDED
     crop_size: int = 240
-    min_det_conf: float = 0.25
-    min_cls_conf: float = 0.25
+    min_det_conf: float = 0.5
+    min_cls_conf: float = 0.5
 
     land_treshold: int = 7
     up_treshold: int = 5
@@ -102,4 +103,4 @@ class Config:
 
     # CAMERA (simulação: webcam USB local)
     sim_image_source: str = 'webcam'
-    sim_camera_device_index: int = 0
+    sim_camera_device_index: int = 1
