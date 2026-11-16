@@ -125,7 +125,7 @@ class Config:
     pickup_yaw_sign: float = 1.0
     # Height above the target: "vision" = pose z - target z (works over the
     # roof in SITL), "lidar" = downward rangefinder.
-    surface_alt_source: Literal["vision", "lidar"] = "vision"
+    surface_alt_source: Literal["vision", "lidar"] = "lidar"
     gripper_wait_time: float = 1.0
 
     # --- Delivery
