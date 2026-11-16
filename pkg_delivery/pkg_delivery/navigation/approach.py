@@ -126,8 +126,11 @@ def approach_and_land(
             # (centers within 5 cm) are broken by confidence.
             objects = data.get(key) or []
             base_row = {
-                "pose_x": pose.x, "pose_y": pose.y, "pose_z": pose.z,
-                "pose_yaw_deg": math.degrees(pose.yaw), "n_det": len(objects),
+                "pose_x": pose.x,
+                "pose_y": pose.y,
+                "pose_z": pose.z,
+                "pose_yaw_deg": math.degrees(pose.yaw),
+                "n_det": len(objects),
             }
             # The first match may be up to lock_radius from the search estimate;
             # after that the target is static, so a jump of more than
@@ -153,9 +156,18 @@ def approach_and_land(
                 hold(drone)
                 if log is not None:
                     log.log(
-                        {**base_row, "detected": 0, "target_x": lock[0], "target_y": lock[1],
-                         "vx": 0.0, "vy": 0.0, "vz": 0.0, "vyaw": 0.0,
-                         "centered": 0, "descending": 0},
+                        {
+                            **base_row,
+                            "detected": 0,
+                            "target_x": lock[0],
+                            "target_y": lock[1],
+                            "vx": 0.0,
+                            "vy": 0.0,
+                            "vz": 0.0,
+                            "vyaw": 0.0,
+                            "centered": 0,
+                            "descending": 0,
+                        },
                         raw=data.get("frame"),
                     )
                 # Keep `descending`: near the landing height the weak detection
@@ -202,9 +214,7 @@ def approach_and_land(
                 yaw_ok = yaw_aligned
             else:
                 # Hold the mapping heading.
-                vyaw = clamp(
-                    -cfg.yaw_kp * wrap_angle(pose.yaw - map_yaw), cfg.yaw_rate_max
-                )
+                vyaw = 0
 
             centered = centered + 1 if (err <= cfg.center_tolerance and yaw_ok) else 0
             if centered >= cfg.center_confirm_frames:
@@ -219,11 +229,24 @@ def approach_and_land(
             if log is not None:
                 conf = getattr(det, "confidence", None)
                 log.log(
-                    {**base_row, "height": height, "detected": 1, "conf": conf,
-                     "target_x": lock[0], "target_y": lock[1],
-                     "err_fwd_m": forward, "err_left_m": left, "err_m": err,
-                     "yaw_err_deg": yaw_err_deg, "vx": vx, "vy": vy, "vz": vz, "vyaw": vyaw,
-                     "centered": centered, "descending": descending},
+                    {
+                        **base_row,
+                        "height": height,
+                        "detected": 1,
+                        "conf": conf,
+                        "target_x": lock[0],
+                        "target_y": lock[1],
+                        "err_fwd_m": forward,
+                        "err_left_m": left,
+                        "err_m": err,
+                        "yaw_err_deg": yaw_err_deg,
+                        "vx": vx,
+                        "vy": vy,
+                        "vz": vz,
+                        "vyaw": vyaw,
+                        "centered": centered,
+                        "descending": descending,
+                    },
                     raw=data.get("frame"),
                     annotated=data.get("annotated"),
                     target_px=getattr(det, "center", None),
@@ -250,9 +273,7 @@ def approach_and_land(
             now = time.monotonic()
             if now - last_vel_log >= 0.1:  # 10 Hz
                 last_vel_log = now
-                YASMIN_LOG_INFO(
-                    f"{tag} vel vx {vx:+.3f} vy {vy:+.3f} vyaw {vyaw:+.3f}"
-                )
+                YASMIN_LOG_INFO(f"{tag} vel vx {vx:+.3f} vy {vy:+.3f} vyaw {vyaw:+.3f}")
             if now - last_log >= 1.0:
                 last_log = now
                 YASMIN_LOG_INFO(

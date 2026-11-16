@@ -185,6 +185,7 @@ class Initialize(State):
     def _make_stepper(self) -> StepperMotor:
         config = StepperConfig(pins=self.config.stepper_pins)
         motor = StepperMotor(config)
+        motor.home()
         return motor
 
     @staticmethod
