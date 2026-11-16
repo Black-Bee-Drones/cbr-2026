@@ -22,7 +22,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 from pkg_delivery.config import Config
 from pkg_delivery.navigation.approach import approach_and_land
 from pkg_delivery.navigation.blind_drop import blind_descend
-from pkg_delivery.navigation.common import hold, retakeoff
+from pkg_delivery.navigation.common import bb_get, hold, retakeoff
 
 NEXT_PACKAGE = "next_package"
 
@@ -38,6 +38,9 @@ class DeliverPackage(State):
         bases = blackboard.get("mapped_bases")
         used: list[int] = list(blackboard.get("used_bases"))
 
+        log = bb_get(blackboard, "detection_logger")
+        if log is not None:
+            log.start("deliver_package")
         try:
             free = [i for i in range(len(bases)) if i not in used]
             if not free:
@@ -126,3 +129,7 @@ class DeliverPackage(State):
         except Exception:
             YASMIN_LOG_ERROR(f"[DELIVER_PACKAGE] failed:\n{format_exc()}")
             return ABORT
+
+        finally:
+            if log is not None:
+                log.end()

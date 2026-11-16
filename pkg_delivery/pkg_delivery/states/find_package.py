@@ -24,7 +24,7 @@ from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboar
 from yasmin_ros.basic_outcomes import ABORT, CANCEL
 
 from pkg_delivery.config import Config
-from pkg_delivery.navigation.common import hold
+from pkg_delivery.navigation.common import bb_get, hold
 from pkg_delivery.navigation.frames import current_pose, takeoff_target
 from pkg_delivery.navigation.lane_tracker import LaneTracker
 
@@ -46,6 +46,9 @@ class FindPackage(State):
         handled: list[Point3D] = blackboard.get("handled_packages")
         resume: Optional[tuple[float, float]] = blackboard.get("resume_point")
 
+        log = bb_get(blackboard, "detection_logger")
+        if log is not None:
+            log.start("find_package")
         try:
             if not self._position(drone, cfg, resume):
                 return ABORT
@@ -67,6 +70,8 @@ class FindPackage(State):
 
         finally:
             blackboard.set("active_detector", "none")
+            if log is not None:
+                log.end()
 
     @staticmethod
     def _position(
@@ -141,6 +146,7 @@ class FindPackage(State):
         blackboard.set("active_surface_height", cfg.map_package_surface_height_m)
         blackboard.set("active_detector", "package")
 
+        log = bb_get(blackboard, "detection_logger")
         tracker = LaneTracker(drone, cfg.map_speed, cfg.map_waypoint_tolerance)
         lane_sign: Optional[float] = None
         candidate: Optional[Point3D] = None
@@ -181,8 +187,8 @@ class FindPackage(State):
             objects = data.get("pkg_result") if isinstance(data, dict) else None
             # Only confident hits start or extend a candidate; yolo_conf may
             # be lower so the approach can keep tracking close up.
-            new = [
-                est
+            hits = [
+                (det, est)
                 for det, est in (objects or [])
                 if getattr(det, "confidence", 1.0) >= cfg.search_conf
                 # Kits are on the maze roof along the lane (takeoff x = 0).
@@ -192,6 +198,7 @@ class FindPackage(State):
                     for h in handled
                 )
             ]
+            new = [est for _, est in hits]
 
             if new:
                 ref = candidate if candidate is not None else (pose.x, pose.y)
@@ -207,6 +214,9 @@ class FindPackage(State):
                 candidate = est
             else:
                 streak, candidate = 0, None
+
+            if log is not None:
+                FindPackage._log_frame(log, data, pose, cmd, dx, objects, hits, candidate, streak)
 
             now = time.monotonic()
             if now - last_log >= 1.0:
@@ -228,3 +238,39 @@ class FindPackage(State):
                     f"{package[2]:.2f}), resume point ({pose.x:.2f}, {pose.y:.2f})"
                 )
                 return PACKAGE_FOUND
+
+    @staticmethod
+    def _log_frame(log, data, pose, cmd, dx, objects, hits, candidate, streak) -> None:
+        """One CSV row per lane frame; det-*.jpg when a search hit is present."""
+        vx, vy, vz, vyaw = cmd
+        row = {
+            "pose_x": pose.x, "pose_y": pose.y, "pose_z": pose.z,
+            "pose_yaw_deg": math.degrees(pose.yaw),
+            "n_det": len(objects or []), "detected": int(bool(hits)),
+            "vx": vx, "vy": vy, "vz": vz, "vyaw": vyaw,
+            "streak": streak, "lane_dx": dx,
+        }
+        frame = data.get("frame") if isinstance(data, dict) else None
+        if not hits:
+            # Best sub-threshold detection still shows up in the CSV.
+            if objects:
+                row["conf"] = max(getattr(d, "confidence", 0.0) for d, _ in objects)
+            log.log(row, raw=frame)
+            return
+        ref = candidate if candidate is not None else (pose.x, pose.y)
+        det, est = min(hits, key=lambda h: math.hypot(h[1][0] - ref[0], h[1][1] - ref[1]))
+        conf = getattr(det, "confidence", None)
+        row.update({
+            "conf": conf, "target_x": est[0], "target_y": est[1],
+        })
+        log.log(
+            row,
+            raw=frame,
+            annotated=data.get("annotated"),
+            target_px=getattr(det, "center", None),
+            lines=[
+                f"hit ({est[0]:+.2f}, {est[1]:+.2f}) conf {conf or float('nan'):.2f}",
+                f"streak {streak}  lane dx {dx:+.2f} m",
+                f"cmd vx {vx:+.2f} vy {vy:+.2f} vz {vz:+.2f} vyaw {vyaw:+.2f}",
+            ],
+        )

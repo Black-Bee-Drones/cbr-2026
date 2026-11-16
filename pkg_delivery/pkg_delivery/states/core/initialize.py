@@ -1,12 +1,7 @@
 import pathlib
-import queue
-import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 from traceback import format_exc
-from typing import Final
 
-import cv2
 import numpy as np
 from nectar.actuators.stepper import StepperConfig, StepperMotor
 from nectar.ai import Detector
@@ -22,15 +17,36 @@ from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
+from pkg_delivery.detection_log import DetectionLogger
 from pkg_delivery.battery_telemetry import VoltageMonitor
 from pkg_delivery.config import Config
 from pkg_delivery.navigation.common import bb_get
 from pkg_delivery.utils import detect_takeoff_objects
 
-_JPEG_QUALITY: Final = 80
+# TODO: fazer o cálculo de quanto cada estado gastou de bateria, é manerinho
 
 
 class Initialize(State):
+    """
+    Subsystem initialization state for the Yasmin state machine.
+
+    Loads the computer vision models (YOLO) in parallel through a
+    ThreadPoolExecutor, creates the drone interface, the camera handler and
+    the battery telemetry, and (with log_detections) the detection logger.
+
+    Parameters
+    ----------
+    config : Config
+        Instance holding the global mission and vehicle configuration.
+
+    Attributes
+    ----------
+    config : Config
+        System configuration provided to the constructor.
+    blackboard : Optional[Blackboard]
+        Yasmin Blackboard instance used to share data between states.
+    """
+
     def __init__(self, config: Config):
         """
         Initialize the `Initialize` state.
@@ -43,10 +59,6 @@ class Initialize(State):
         super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.config: Config = config
         self.blackboard: Blackboard
-        self._save_dirs: set[str] = set()
-        self._save_q: queue.Queue = queue.Queue()
-        self._save_thread: threading.Thread = threading.Thread()
-        self._debug_root: pathlib.Path = pathlib.Path()
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
@@ -69,7 +81,16 @@ class Initialize(State):
                 )
 
                 self.blackboard = blackboard
-                self._start_debug_handler()
+                blackboard.set("detection_logger", None)
+                if self.config.log_detections:
+                    logger = DetectionLogger(
+                        self.config.detections_dir,
+                        center_tolerance=self.config.center_tolerance,
+                        vel_limit=self.config.approach_vel_max,
+                    )
+                    blackboard.set("detection_logger", logger)
+                    # RTL and END call this on the way out.
+                    blackboard.set("stop_debug_handler", logger.close)
 
                 self.ai_detector = fut_model.result()
 
@@ -105,7 +126,11 @@ class Initialize(State):
 
         except Exception:
             YASMIN_LOG_ERROR(format_exc())
-            self._stop_debug_handler()
+            logger = getattr(self, "blackboard", None) and bb_get(
+                self.blackboard, "detection_logger"
+            )
+            if logger is not None:
+                logger.close()
             return ABORT
 
     def _make_drone(self) -> VehicleDrone:
@@ -180,88 +205,13 @@ class Initialize(State):
 
         return detector
 
-    def _start_debug_handler(self) -> None:
-        self._stop_debug_handler()
-        self._save_dirs.clear()
-
-        start = datetime.now()
-        debug_root = (
-            pathlib.Path.home()
-            / "ros2_ws"
-            / "cbr26"
-            / start.strftime("%Y-%m-%d_%H-%M-%S")
-        )
-        debug_root.mkdir(parents=True, exist_ok=True)
-        self._debug_root = debug_root
-
-        def save_worker(q: queue.Queue) -> None:
-            while True:
-                try:
-                    item = q.get()
-                    if item is None:
-                        return
-                    path, image = item
-                    success = cv2.imwrite(
-                        str(path), image, [int(cv2.IMWRITE_JPEG_QUALITY), _JPEG_QUALITY]
-                    )
-                    if not success:
-                        YASMIN_LOG_ERROR(
-                            f"OpenCV I/O failure while writing frame: {path}"
-                        )
-                except Exception:
-                    YASMIN_LOG_ERROR(
-                        f"Exception in image saving thread:\n{format_exc()}"
-                    )
-
-        save_q: queue.Queue = queue.Queue(maxsize=24)
-        self._save_q = save_q
-
-        save_thread = threading.Thread(target=save_worker, args=(save_q,), daemon=True)
-        self._save_thread = save_thread
-        save_thread.start()
-
-        if self.blackboard is not None:
-            self.blackboard.set("debug_root", self._debug_root)
-            self.blackboard.set("save_jpg", self._save_jpg)
-            self.blackboard.set("stop_debug_handler", self._stop_debug_handler)
-
-    def _stop_debug_handler(self) -> None:
-        q = self._save_q
-        thread = self._save_thread
-
-        if q is not None and thread is not None and thread.is_alive():
-            try:
-                q.put(None, timeout=1.0)
-            except queue.Full:
-                YASMIN_LOG_ERROR(
-                    "Image queue is full; stopping saver thread without sentinel."
-                )
-            thread.join(timeout=3.0)
-
-    def _save_jpg(self, folder: str, stem: str, image: np.ndarray) -> None:
-        q = self._save_q
-        debug_root = self._debug_root
-
-        if image is None or debug_root is None or q is None:
-            return
-
-        if folder not in self._save_dirs:
-            (debug_root / folder).mkdir(parents=True, exist_ok=True)
-            self._save_dirs.add(folder)
-
-        now = datetime.now()
-        path = debug_root / folder / now.strftime(f"{stem}-%Y-%m-%d_%H-%M-%S-%f.jpg")
-        try:
-            q.put_nowait((path, image.copy()))
-        except queue.Full:
-            ...
-
     def _vision_callback(self, frame: np.ndarray) -> dict:
         vision_data = {
             "base_result": None,
             "pkg_result": None,
             "cross_result": None,
             "frame": frame,
+            "annotated": None,  # YOLO drawing, for the detection log
         }
         blackboard = getattr(self, "blackboard", None)
         if blackboard is None or getattr(self, "ai_detector", None) is None:
@@ -310,7 +260,22 @@ class Initialize(State):
             YASMIN_LOG_WARN(format_exc())
             return vision_data
 
-        self._save_jpg(key, "raw", frame)
-        self._save_jpg(key, "annotated", annotated_frame)
+        if self.config.self_mask_px and vision_data[key]:
+            vision_data[key] = self._drop_self_detections(vision_data[key], frame)
+        vision_data["annotated"] = annotated_frame
 
         return vision_data
+
+    def _drop_self_detections(self, objects: list, frame: np.ndarray) -> list:
+        """Remove detections centered in Config.self_mask_px (the drone's own legs)."""
+        h, w = frame.shape[:2]
+        sx, sy = w / self.config.camera_width, h / self.config.camera_height
+        kept = []
+        for det, est in objects:
+            u, v = det.center
+            if not any(
+                x1 * sx <= u <= x2 * sx and y1 * sy <= v <= y2 * sy
+                for x1, y1, x2, y2 in self.config.self_mask_px
+            ):
+                kept.append((det, est))
+        return kept

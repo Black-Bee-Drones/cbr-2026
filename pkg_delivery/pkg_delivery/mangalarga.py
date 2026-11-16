@@ -42,6 +42,11 @@ def parse_config(argv: list[str]) -> Config:
             metavar=("X", "Y", "Z"),
             help=f"Delivery base {i} position in the takeoff frame (meters).",
         )
+    parser.add_argument(
+        "--log_detections", "--log-detections", dest="log_detections", type=int,
+        choices=(0, 1), help="1: save frames, detections and controller CSVs",
+    )
+    parser.add_argument("--detections-dir", dest="detections_dir")
     args = vars(parser.parse_args(argv))
 
     profile = CONFIG_PROFILES[args.pop("config")]

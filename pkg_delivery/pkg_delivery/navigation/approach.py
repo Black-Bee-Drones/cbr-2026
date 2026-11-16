@@ -20,6 +20,7 @@ from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard
 
 from pkg_delivery.config import Config
+from pkg_delivery.detection_log import DetectionLogger
 from pkg_delivery.navigation.common import hold
 from pkg_delivery.navigation.frames import (
     TakeoffPose,
@@ -92,6 +93,7 @@ def approach_and_land(
     home: LocalTarget = blackboard.get("takeoff_pose")
     key = _RESULT_KEY[detector]
     tag = f"[{detector.upper()} APPROACH]"
+    log: Optional[DetectionLogger] = blackboard.get("detection_logger")
 
     lock: Point3D = target
     anchor = lock  # targets don't move: never follow a detection away from here
@@ -104,6 +106,7 @@ def approach_and_land(
     centered = 0
     descending = False
     yaw_aligned = False  # last reliable yaw verdict (pickup only)
+    tracking = False  # after the first match the lock may only move track_radius
 
     try:
         while time.monotonic() - start < cfg.approach_timeout:
@@ -122,14 +125,23 @@ def approach_and_land(
             # which moves with the drone. Overlapping OBBs of the same object
             # (centers within 5 cm) are broken by confidence.
             objects = data.get(key) or []
+            base_row = {
+                "pose_x": pose.x, "pose_y": pose.y, "pose_z": pose.z,
+                "pose_yaw_deg": math.degrees(pose.yaw), "n_det": len(objects),
+            }
+            # The first match may be up to lock_radius from the search estimate;
+            # after that the target is static, so a jump of more than
+            # track_radius is another object (in Gazebo, the drone's own leg
+            # took over whenever the weak sim kit dropped out for a frame).
+            radius = cfg.track_radius if tracking else cfg.lock_radius
             match = None
-            best_d = cfg.lock_radius
+            best_d = radius
             best_conf = -1.0
             for det, est in objects:
                 d = math.hypot(est[0] - lock[0], est[1] - lock[1])
                 conf = getattr(det, "confidence", 0.0)
                 if (
-                    d > cfg.lock_radius
+                    d > radius
                     or math.hypot(est[0] - anchor[0], est[1] - anchor[1])
                     > cfg.lock_radius
                 ):
@@ -139,7 +151,18 @@ def approach_and_land(
 
             if match is None:
                 hold(drone)
-                centered, descending = 0, False
+                if log is not None:
+                    log.log(
+                        {**base_row, "detected": 0, "target_x": lock[0], "target_y": lock[1],
+                         "vx": 0.0, "vy": 0.0, "vz": 0.0, "vyaw": 0.0,
+                         "centered": 0, "descending": 0},
+                        raw=data.get("frame"),
+                    )
+                # Keep `descending`: near the landing height the weak detection
+                # drops out for a few frames, and clearing it here left the drone
+                # hovering below landing_altitude until the target was lost.
+                # The error check below still stops the descent if it drifted.
+                centered = 0
                 pid_forward.reset()
                 pid_left.reset()
                 if time.monotonic() - last_seen > cfg.lost_timeout:
@@ -151,6 +174,7 @@ def approach_and_land(
 
             det, est = match
             lock = (est[0], est[1], lock[2])  # surface height is known, keep it
+            tracking = True
             last_seen = time.monotonic()
 
             # Convert the target vector to body FLU, then apply offsets in drone axes.
@@ -192,6 +216,26 @@ def approach_and_land(
             height = _height_above(drone, pose, lock, cfg)
             if height is not None and height <= cfg.landing_altitude:
                 vz = 0.0
+            if log is not None:
+                conf = getattr(det, "confidence", None)
+                log.log(
+                    {**base_row, "height": height, "detected": 1, "conf": conf,
+                     "target_x": lock[0], "target_y": lock[1],
+                     "err_fwd_m": forward, "err_left_m": left, "err_m": err,
+                     "yaw_err_deg": yaw_err_deg, "vx": vx, "vy": vy, "vz": vz, "vyaw": vyaw,
+                     "centered": centered, "descending": descending},
+                    raw=data.get("frame"),
+                    annotated=data.get("annotated"),
+                    target_px=getattr(det, "center", None),
+                    lines=[
+                        f"err fwd {forward:+.2f} left {left:+.2f} m",
+                        f"h {height if height is not None else float('nan'):.2f} m"
+                        f" conf {conf if conf is not None else float('nan'):.2f}",
+                        f"cmd vx {vx:+.2f} vy {vy:+.2f} vz {vz:+.2f} vyaw {vyaw:+.2f}",
+                        f"centered {centered} {'DESC' if descending else 'HOLD Z'}",
+                    ],
+                )
+            if height is not None and height <= cfg.landing_altitude:
                 if descending:
                     hold(drone)
                     YASMIN_LOG_INFO(

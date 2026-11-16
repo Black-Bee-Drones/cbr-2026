@@ -51,6 +51,10 @@ class Config:
     # --- Detector
     ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     yolo_conf: float = 0.65
+    # Image boxes (x1, y1, x2, y2 in camera_width x camera_height pixels) where
+    # the drone sees its own legs; detections centered inside are dropped. Find
+    # them in a --log_detections 1 flight (det-*.jpg).
+    self_mask_px: tuple[tuple[int, int, int, int], ...] = ()
     base_class_name: str = "base"
     pkg_class_name: str = "package"
     cross_class_name: str = "cross"
@@ -97,7 +101,8 @@ class Config:
     approach_kd: float = 0.0
     approach_vel_max: float = 0.44
     approach_integral_limit: float = 0.10
-    lock_radius: float = 0.8  # max jump of the tracked target between frames
+    lock_radius: float = 0.8  # first match: max distance from the search estimate
+    track_radius: float = 0.3  # then: max jump of the tracked target between frames
     center_tolerance: float = 0.15  # m, horizontal error to start descending
     descend_tolerance: float = 0.05  # m, horizontal error allowed while descending
     descend_speed: float = 0.2
@@ -143,6 +148,12 @@ class Config:
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
     pkg_catch_servo_pwm: int = 1500  # PWM value to close the gripper.
     pkg_drop_servo_pwm: int = 1000  # PWM value to release; calibrate for the gripper.
+
+    # --- Detection log (--log_detections 1): every FIND/PICKUP/DELIVER frame,
+    # detection frames with the controller overlay and a CSV per state entry.
+    # See pkg_delivery/detection_log/detection_logger.py.
+    log_detections: int = 0
+    detections_dir: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/detections"
 
     # --- RTL
     rtl_height: float = 2.0  # transit altitude, above the maze roof
@@ -225,7 +236,18 @@ class SITLConfig(Config):
     # YOLO's OBB on the synthetic kit is near-square (aspect ~1.05 vs 1.5 for
     # the real kit) and its angle is noise, so yaw alignment can't converge.
     pickup_align_yaw: bool = False
+    # YOLO loses the synthetic kit below ~0.6 m above it (conf < 0.1), so the
+    # real 0.4 m never triggers land() in Gazebo.
+    landing_altitude: float = 0.7
+    # Gazebo drone leg, top-left of /down_camera: YOLO calls it "package" at
+    # up to 0.54 from 3 m (190 logged frames: centers in x 40-240, y 80-200).
+    self_mask_px: tuple[tuple[int, int, int, int], ...] = ((20, 60, 260, 220),)
     confirm_takeoff: bool = False
+    # The sim roof is 1.0 m above the takeoff frame; at the real-test 1.5 m the
+    # kit fills the frame from 0.5 m and YOLO doesn't detect it.
+    map_altitude: float = 3.0
+    # Under the bind-mounted src/ so the log survives the container.
+    detections_dir: str = "/home/ros2_ws/src/cbr-2026/pkg_delivery/detections"
     center_tolerance: float = 0.10
     center_confirm_frames: int = 5
     # Gazebo delivery bases (gen_phase2_arena.py), world (wx, wy, wz) converted

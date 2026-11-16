@@ -131,7 +131,10 @@ def pedestal(name: str, x: float, y: float, height: float = PEDESTAL_H) -> str:
     )
 
 
-# Phase 2 kits (first-aid box, Figura 8): red box with a white cross on top.
+# Phase 2 kits: red box. The real kit has no cross, but YOLO does not label a
+# plain flat-red box as "package" at all (0 hits, even at conf 0.01); the white
+# cross is a sim-only stand-in that scores 0.6-0.7 from 2 m. Replace with a
+# real-kit photo texture to drop it.
 # Visual only, so the drone can land on the base in SITL (no gripper model).
 KIT_L, KIT_W, KIT_H = 0.195, 0.13, 0.08
 PICKUP_X = (-0.5, 1.0, 2.5)

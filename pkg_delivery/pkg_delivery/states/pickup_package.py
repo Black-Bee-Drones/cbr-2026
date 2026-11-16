@@ -17,7 +17,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 from pkg_delivery.config import Config
 from pkg_delivery.navigation.approach import approach_and_land
-from pkg_delivery.navigation.common import hold, retakeoff
+from pkg_delivery.navigation.common import bb_get, hold, retakeoff
 
 
 class PickupPackage(State):
@@ -30,6 +30,9 @@ class PickupPackage(State):
         stepper: StepperMotor = blackboard.get("stepper")
         target = blackboard.get("target_package")
 
+        log = bb_get(blackboard, "detection_logger")
+        if log is not None:
+            log.start("pickup_package")
         try:
             YASMIN_LOG_INFO(
                 f"[PICKUP_PACKAGE] Approaching package at "
@@ -70,3 +73,7 @@ class PickupPackage(State):
         except Exception:
             YASMIN_LOG_ERROR(f"[PICKUP_PACKAGE] failed:\n{format_exc()}")
             return ABORT
+
+        finally:
+            if log is not None:
+                log.end()
