@@ -6,7 +6,7 @@ import timm
 import torch
 from ultralytics import YOLO
 import cv2
-from humano_enxame.arm_gesture_detector import ArmGestureDetector
+from arm_gesture_detector import ArmGestureDetector
 
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
@@ -21,30 +21,12 @@ from nectar.control import (
 from config import Config
 from image_saver import ImageSaver, draw_overlay
 
-# from ..constants import (
-#     MIN_DET_CONF,
-#     MIN_CLS_CONF,
-#     SECONDS_HOLD_GESTURE,
-#     LAND_TRESHOLD,
-#     UP_TRESHOLD,
-#     DOWN_TRESHOLD,
-#     FOREWARD_TRESHOLD,
-#     BACKWARD_TRESHOLD,
-#     LEFT_TRESHOLD,
-#     RIGHT_TRESHOLD,
-#     YAWL_LEFT_TRESHOLD,
-#     YAWL_RIGHT_TRESHOLD
-# )
 
 
 class HumanGuided(State):
 
-    def __init__(
-        self,
-        # detector_path="models/hand_detector/best.pt",
-        #classifier_path=None,
-    ):
-        config = Config()
+    def __init__(self, config: Config):
+        self.config = config
 
         super().__init__(
             outcomes=[
@@ -61,7 +43,7 @@ class HumanGuided(State):
         self.command_times = 0
         self.command = ""
         self.last_command = ""
-        if not config.pose_mode: 
+        if not self.config.pose_mode:
             self.device = torch.device(
                 "cuda" if torch.cuda.is_available() else "cpu"
             )
@@ -154,6 +136,7 @@ class HumanGuided(State):
                     
                     case "Return":
                         if self.command_times >= cfg.return_treshold:
+                            input("confirm return... press enter")
                             yasmin.YASMIN_LOG_INFO("Return detected... SUCEEDING")
                             return SUCCEED
                     
@@ -318,7 +301,7 @@ class HumanGuided(State):
                 case ("fechada", "indicador"): # yawl right
                     return "Yawl_right"
                 case ("indicador", "l"):
-                    return  "Retu1rn"
+                    return  "Return"
                 case _:
                     return "Nothing" 
         else:  

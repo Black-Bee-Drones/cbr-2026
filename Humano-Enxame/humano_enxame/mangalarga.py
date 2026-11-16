@@ -1,4 +1,7 @@
 # Main state machine that will control the drone
+import argparse
+from dataclasses import replace
+
 import rclpy
 import yasmin
 import nectar
@@ -42,11 +45,7 @@ class HE(StateMachine):
 
         self.add_state(
             "HUMAN_GUIDED",
-            # HumanGuided(
-            #     detector_path=config.hand_detector_path,
-            #     classifier_path=config.gesture_classifier_path
-            # ),
-            HumanGuided(),
+            HumanGuided(config),
             transitions={SUCCEED:"RETURN", ABORT:"LAND"},
         )
 
@@ -64,15 +63,58 @@ class HE(StateMachine):
 
         self.set_start_state("INITIALIZE")
         
+def _parse_bool(value: str) -> bool:
+    normalized = value.strip().lower()
+    if normalized in {"true", "1", "yes", "sim", "s"}:
+        return True
+    if normalized in {"false", "0", "no", "nao", "não", "n"}:
+        return False
+    raise argparse.ArgumentTypeError(
+        f"Valor booleano inválido: {value!r}. Use true ou false."
+    )
+
+
+def _parse_config() -> tuple[Config, list[str]]:
+    parser = argparse.ArgumentParser(
+        description="Executa a maquina de estados HumanoEnxame"
+    )
+    parser.add_argument(
+        "--sim_mode", type=_parse_bool, default=None, metavar="{true,false}"
+    )
+    parser.add_argument(
+        "--pose_mode", type=_parse_bool, default=None, metavar="{true,false}"
+    )
+    parser.add_argument("--takeoff_height", type=float, default=None)
+    parser.add_argument(
+        "--drone_y",
+        "--drone_y_value",
+        dest="drone_y_value",
+        type=float,
+        default=None,
+    )
+    parser.add_argument(
+        "--drone_x",
+        "--drone_x_value",
+        dest="drone_x_value",
+        type=float,
+        default=None,
+    )
+
+    args, ros_args = parser.parse_known_args()
+    overrides = {name: value for name, value in vars(args).items() if value is not None}
+    return replace(Config(), **overrides), ros_args
+
+
 def main():
+    cfg, ros_args = _parse_config()
+    input(f"config pose = {cfg.pose_mode}")
     if not rclpy.ok():
-        rclpy.init()
+        rclpy.init(args=ros_args)
 
     try:
         set_ros_loggers()
         nectar.use_executor(YasminNode.get_instance()._executor)
 
-        cfg = Config()
         he_sm = HE(cfg)
         blackboard = Blackboard()
 
@@ -94,10 +136,10 @@ def main():
                 try:
                     if not drone.land():
                         yasmin.YASMIN_LOG_ERROR(
-                            "O comando de pouso falhou ou expirou."
+                            "pouso falhou."
                         )
                 except Exception as e:
-                    yasmin.YASMIN_LOG_ERROR(f"Falha ao comandar pouso: {e}")
+                    yasmin.YASMIN_LOG_ERROR(f"Falha ao pousar: {e}")
 
     finally:
         if rclpy.ok():

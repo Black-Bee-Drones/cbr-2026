@@ -24,13 +24,20 @@ class Goto_human(State):
             yasmin.YASMIN_LOG_ERROR("Camera not available")
             return ABORT
         
-        # if SIM_MODE:
-        #     return SUCCEED
-
         drone: MavrosDrone = blackboard["drone"]
         camera = blackboard["camera"]
 
         try:
+            yasmin.YASMIN_LOG_INFO(f"Drone doing yawl to the right..")
+            reached = drone.move_to(
+                yaw=-90.0,
+                reference=MoveReference.BODY,
+                timeout=15.0,
+            )
+            if not reached:
+                yasmin.YASMIN_LOG_ERROR(f"Failed to yawl")
+                return ABORT
+
             yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined y = {cfg.drone_y_value} ")
             reached = drone.move_to(
                 y=cfg.drone_y_value,
