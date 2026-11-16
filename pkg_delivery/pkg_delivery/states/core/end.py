@@ -31,6 +31,13 @@ class End(State):
             except Exception:
                 YASMIN_LOG_ERROR(f"[END] Debug saver stop failed:\n{format_exc()}")
 
+        stepper = bb_get(blackboard, "stepper")
+        if stepper is not None:
+            try:
+                stepper.close()  # de-energize coils, release GPIO
+            except Exception:
+                YASMIN_LOG_ERROR(f"[END] Stepper close failed:\n{format_exc()}")
+
         camera = bb_get(blackboard, "camera")
         if camera is not None:
             try:

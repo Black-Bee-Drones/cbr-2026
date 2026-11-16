@@ -47,6 +47,11 @@ class Config:
     stepper_pins: tuple[int, ...] = 11, 13, 15, 16
     stepper_open: float = 360.0
     stepper_close: float = 0.0
+    stepper_steps_per_revolution: int = 4096  # half-steps, 28BYJ-48 gearbox
+    stepper_rpm: float = 10.0  # output shaft; 1 rpm made a 360 deg move take 60 s
+    # Limit switch pin (same numbering as stepper_pins); None = no homing, the
+    # power-on position is 0 deg, so power the gripper up closed.
+    stepper_home_pin: int | None = None
 
     # --- Detector
     ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
@@ -204,6 +209,8 @@ class Config:
             or self.pkg_drop_servo_pwm <= 0
         ):
             raise ValueError("Invalid gripper servo parameters.")
+        if not isfinite(self.stepper_rpm) or self.stepper_rpm <= 0:
+            raise ValueError("stepper_rpm must be finite and positive.")
         if (
             not 0 < self.blind_drop_altitude < self.map_altitude
             or self.blind_drop_xy_tolerance <= 0

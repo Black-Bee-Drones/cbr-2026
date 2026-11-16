@@ -23,6 +23,9 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--map-alt", dest="map_altitude", type=float)
     parser.add_argument("--map-speed", dest="map_speed", type=float)
     parser.add_argument("--lane-length", dest="map_lane_length", type=float)
+    parser.add_argument(
+        "--package-surface-height", dest="package surface altitude", type=float
+    )
     parser.add_argument("--packages-to-deliver", type=int, choices=(1, 2, 3))
     parser.add_argument("--model", dest="ai_model_source")
     parser.add_argument("--conf", dest="yolo_conf", type=float)
@@ -43,8 +46,12 @@ def parse_config(argv: list[str]) -> Config:
             help=f"Delivery base {i} position in the takeoff frame (meters).",
         )
     parser.add_argument(
-        "--log_detections", "--log-detections", dest="log_detections", type=int,
-        choices=(0, 1), help="1: save frames, detections and controller CSVs",
+        "--log_detections",
+        "--log-detections",
+        dest="log_detections",
+        type=int,
+        choices=(0, 1),
+        help="1: save frames, detections and controller CSVs",
     )
     parser.add_argument("--detections-dir", dest="detections_dir")
     args = vars(parser.parse_args(argv))

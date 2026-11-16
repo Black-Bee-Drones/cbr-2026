@@ -3,7 +3,6 @@ from concurrent.futures import ThreadPoolExecutor
 from traceback import format_exc
 
 import numpy as np
-from nectar.actuators.stepper import StepperConfig, StepperMotor
 from nectar.ai import Detector
 from nectar.control import (
     DroneFactory,
@@ -20,6 +19,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 from pkg_delivery.battery_telemetry import VoltageMonitor
 from pkg_delivery.config import Config
 from pkg_delivery.detection_log import DetectionLogger
+from pkg_delivery.gripper import make_stepper, move_gripper
 from pkg_delivery.navigation.common import bb_get
 from pkg_delivery.utils import detect_takeoff_objects
 
@@ -69,7 +69,13 @@ class Initialize(State):
             )
             blackboard.set("camera", camera)
 
-            # blackboard.set("stepper", self._make_stepper())
+            stepper = make_stepper(self.config)
+            blackboard.set("stepper", stepper)
+            # Open now so the first PICKUP lands with the gripper ready to grab.
+            if not move_gripper(
+                stepper, self.config.stepper_open, self.config.stepper_rpm, "[INITIALIZE]"
+            ):
+                return ABORT
 
             # Load both models in parallel to reduce startup time.
             with ThreadPoolExecutor(max_workers=1) as pool:
@@ -181,12 +187,6 @@ class Initialize(State):
             )
 
         return ImageHandler(self.config.image_source)
-
-    def _make_stepper(self) -> StepperMotor:
-        config = StepperConfig(pins=self.config.stepper_pins)
-        motor = StepperMotor(config)
-        motor.home()
-        return motor
 
     @staticmethod
     def _load_detector(label: str, source: str, conf: float) -> Detector:
