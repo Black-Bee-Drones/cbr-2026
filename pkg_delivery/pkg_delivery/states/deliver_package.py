@@ -34,7 +34,7 @@ class DeliverPackage(State):
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
-        stepper: StepperMotor = blackboard.get("stepper")
+        # stepper: StepperMotor = blackboard.get("stepper")
         bases = blackboard.get("mapped_bases")
         used: list[int] = list(blackboard.get("used_bases"))
 
@@ -83,9 +83,9 @@ class DeliverPackage(State):
 
             drone.delay(cfg.gripper_wait_time)
 
-            if stepper.rotate_to_degrees(cfg.stepper_open):
-                YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to open the gripper")
-                return ABORT
+            # if stepper.rotate_to_degrees(cfg.stepper_open):
+            #     YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to open the gripper")
+            #     return ABORT
             drone.delay(cfg.gripper_wait_time)
 
             used.append(index)

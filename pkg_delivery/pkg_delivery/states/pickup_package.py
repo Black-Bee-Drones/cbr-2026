@@ -27,7 +27,7 @@ class PickupPackage(State):
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
-        stepper: StepperMotor = blackboard.get("stepper")
+        # stepper: StepperMotor = blackboard.get("stepper")
         target = blackboard.get("target_package")
 
         log = bb_get(blackboard, "detection_logger")
@@ -46,9 +46,9 @@ class PickupPackage(State):
                 return ABORT
 
             drone.delay(cfg.gripper_wait_time)
-            if not stepper.rotate_to_degrees(cfg.stepper_close):
-                YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Failed to close the gripper")
-                return ABORT
+            # if not stepper.rotate_to_degrees(cfg.stepper_close):
+            #     YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Failed to close the gripper")
+            #     return ABORT
             drone.delay(cfg.gripper_wait_time)
             YASMIN_LOG_INFO("[PICKUP_PACKAGE] Gripper closed")
 

@@ -69,7 +69,7 @@ class Initialize(State):
             )
             blackboard.set("camera", camera)
 
-            blackboard.set("stepper", self._make_stepper())
+            # blackboard.set("stepper", self._make_stepper())
 
             # Load both models in parallel to reduce startup time.
             with ThreadPoolExecutor(max_workers=1) as pool:
