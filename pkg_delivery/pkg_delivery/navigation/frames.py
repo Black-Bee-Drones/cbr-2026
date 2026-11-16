@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Optional
 
 from nectar.control import MoveReference
 from nectar.control.vehicle.target_computer import TargetComputer
-from nectar.control.vehicle.types import LocalTarget, Vec3
+from nectar.control.vehicle.types import LocalPose, LocalTarget, Vec3
 
 if TYPE_CHECKING:
     from nectar.control.vehicle.drone import VehicleDrone
@@ -56,7 +56,7 @@ def takeoff_to_body(x: float, y: float, pose: TakeoffPose) -> XY:
 def home_from_drone(drone: VehicleDrone) -> Optional[LocalTarget]:
     """Current vision pose as the takeoff reference (vision z, not lidar)."""
     pose = drone.position
-    if pose is None or not hasattr(pose, "position"):
+    if pose is None or not hasattr(pose, "position") or not isinstance(pose, LocalPose):
         return None
     return LocalTarget(
         position=Vec3(pose.position.x, pose.position.y, pose.position.z),
@@ -67,7 +67,7 @@ def home_from_drone(drone: VehicleDrone) -> Optional[LocalTarget]:
 def current_pose(drone: VehicleDrone, home: LocalTarget) -> Optional[TakeoffPose]:
     """Vision pose of the drone expressed in the takeoff frame."""
     pose = drone.position
-    if pose is None or not hasattr(pose, "position"):
+    if pose is None or not hasattr(pose, "position") or not isinstance(pose, LocalPose):
         return None
     tx, ty = rotate(
         pose.position.x - home.position.x, pose.position.y - home.position.y, -home.yaw

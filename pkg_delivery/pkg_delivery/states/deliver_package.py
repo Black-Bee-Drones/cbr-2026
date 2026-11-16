@@ -14,7 +14,7 @@ from __future__ import annotations
 from traceback import format_exc
 
 from nectar.control import MoveReference
-from nectar.control.vehicle.drone import VehicleDrone
+from nectar.control.vehicle.drone import MavlinkDrone, MavrosDrone, VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
@@ -77,7 +77,8 @@ class DeliverPackage(State):
                     return ABORT
 
             drone.delay(cfg.gripper_wait_time)
-            if not drone.do_servo(
+
+            if not isinstance(drone, MavlinkDrone | MavrosDrone) or not drone.do_servo(
                 aux_out=cfg.pkg_catch_servo_aux_out, pwm_value=cfg.pkg_drop_servo_pwm
             ):
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to open the gripper")
@@ -104,8 +105,11 @@ class DeliverPackage(State):
                     YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to climb after the drop")
                     return ABORT
             elif not retakeoff(
-                drone, cfg.retakeoff_height, cfg.takeoff_max_retries,
-                blackboard.get("takeoff_pose"), cfg.retakeoff_timeout,
+                drone,
+                cfg.retakeoff_height,
+                cfg.takeoff_max_retries,
+                blackboard.get("takeoff_pose"),
+                cfg.retakeoff_timeout,
             ):
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Re-takeoff failed")
                 return CANCEL  # still on the base: END lands/disarms safely

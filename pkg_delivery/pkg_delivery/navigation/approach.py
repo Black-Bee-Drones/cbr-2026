@@ -93,7 +93,7 @@ def approach_and_land(
     key = _RESULT_KEY[detector]
     tag = f"[{detector.upper()} APPROACH]"
 
-    lock: Point3D = tuple(target)
+    lock: Point3D = target
     anchor = lock  # targets don't move: never follow a detection away from here
     blackboard.set("active_surface_height", lock[2])
     blackboard.set("active_detector", detector)

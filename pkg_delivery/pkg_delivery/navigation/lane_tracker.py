@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Optional
 
 from nectar.control import PIDController
 from nectar.control.vehicle.navigator import YAW_THRESHOLD
+from nectar.control.vehicle.types import LocalPose
 from nectar.utils.position_utils import PositionUtils
 
 if TYPE_CHECKING:
@@ -62,7 +63,11 @@ class LaneTracker:
     ) -> Optional[tuple[Command, Distance]]:
         """Returns ((vx, vy, vz, vyaw), (dx, dy, dz)) in body FLU, or None without pose."""
         current = self._drone.position
-        if current is None or not hasattr(current, "position"):
+        if (
+            current is None
+            or not hasattr(current, "position")
+            or not isinstance(current, LocalPose)
+        ):
             return None
 
         dx, dy, dz = PositionUtils.get_body_distance(target, current)

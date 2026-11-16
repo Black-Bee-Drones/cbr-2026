@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from traceback import format_exc
 
-from nectar.control.vehicle.drone import VehicleDrone
+from nectar.control.vehicle.drone import MavlinkDrone, MavrosDrone, VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
@@ -33,13 +33,15 @@ class PickupPackage(State):
                 f"[PICKUP_PACKAGE] Approaching package at "
                 f"({target[0]:.2f}, {target[1]:.2f}, {target[2]:.2f})"
             )
-            lock = approach_and_land(blackboard, target, "package", align_yaw=cfg.pickup_align_yaw)
+            lock = approach_and_land(
+                blackboard, target, "package", align_yaw=cfg.pickup_align_yaw
+            )
             if lock is None:
                 YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Approach failed")
                 return ABORT
 
             drone.delay(cfg.gripper_wait_time)
-            if not drone.do_servo(
+            if not isinstance(drone, MavlinkDrone | MavrosDrone) or not drone.do_servo(
                 aux_out=cfg.pkg_catch_servo_aux_out, pwm_value=cfg.pkg_catch_servo_pwm
             ):
                 YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Failed to close the gripper")
@@ -48,8 +50,11 @@ class PickupPackage(State):
             YASMIN_LOG_INFO("[PICKUP_PACKAGE] Gripper closed")
 
             if not retakeoff(
-                drone, cfg.retakeoff_height, cfg.takeoff_max_retries,
-                blackboard.get("takeoff_pose"), cfg.retakeoff_timeout,
+                drone,
+                cfg.retakeoff_height,
+                cfg.takeoff_max_retries,
+                blackboard.get("takeoff_pose"),
+                cfg.retakeoff_timeout,
             ):
                 YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Re-takeoff failed")
                 return CANCEL  # still on the base: END lands/disarms safely
