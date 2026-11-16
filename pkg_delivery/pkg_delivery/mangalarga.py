@@ -24,7 +24,7 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--map-speed", dest="map_speed", type=float)
     parser.add_argument("--lane-length", dest="map_lane_length", type=float)
     parser.add_argument(
-        "--package-surface-height", dest="package surface altitude", type=float
+        "--package-surface-height", dest="map_package_surface_height_m", type=float
     )
     parser.add_argument("--packages-to-deliver", type=int, choices=(1, 2, 3))
     parser.add_argument("--model", dest="ai_model_source")
