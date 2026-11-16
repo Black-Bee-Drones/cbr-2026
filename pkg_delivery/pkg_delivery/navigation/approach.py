@@ -102,7 +102,7 @@ def approach_and_land(
 
     pid_forward, pid_left = _make_pid(cfg), _make_pid(cfg)
     map_yaw = math.radians(cfg.map_yaw_deg)
-    start = last_seen = last_log = time.monotonic()
+    start = last_seen = last_log = last_vel_log = time.monotonic()
     centered = 0
     descending = False
     yaw_aligned = False  # last reliable yaw verdict (pickup only)
@@ -248,6 +248,11 @@ def approach_and_land(
                     return lock
 
             now = time.monotonic()
+            if now - last_vel_log >= 0.1:  # 10 Hz
+                last_vel_log = now
+                YASMIN_LOG_INFO(
+                    f"{tag} vel vx {vx:+.3f} vy {vy:+.3f} vyaw {vyaw:+.3f}"
+                )
             if now - last_log >= 1.0:
                 last_log = now
                 YASMIN_LOG_INFO(

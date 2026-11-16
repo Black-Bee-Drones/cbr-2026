@@ -20,7 +20,7 @@ from nectar.control.vehicle.types import LocalPose, LocalTarget
 from nectar.utils.position_utils import PositionUtils
 from nectar.vision.utils import ImageCalculus
 from numpy.typing import NDArray
-from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_WARN
 
 from pkg_delivery.config import Config
 
@@ -46,9 +46,6 @@ def detect_takeoff_objects(
     physical_size_m: largura e comprimento reais da área detectada. Quando
     informado, a distância é estimada por base; não usa altura comum nem lidar.
     """
-    YASMIN_LOG_INFO(
-        "[detect_takeoff_objects] Starting 'detect_takeoff_objects' function"
-    )
     if class_name not in detector.class_names.values():
         raise ValueError(f"Class missing from model: {class_name}")
 
@@ -80,7 +77,6 @@ def detect_takeoff_objects(
     detections.sort(key=lambda item: item.confidence, reverse=True)
     if not detections:
         return [], annotated_frame
-    YASMIN_LOG_INFO("[detect_takeoff_objects] Initial telemetry captured")
 
     # 2. Prepara a geometria da câmera e a distância dos pacotes, se aplicável.
     _validate_poses(current_pose, takeoff_pose)
@@ -107,7 +103,6 @@ def detect_takeoff_objects(
                 "[detect_takeoff_objects] drone pose and mapped surface must be overlayed"
             )
             raise ValueError("Drone must be above the mapped surface.")
-    YASMIN_LOG_INFO("[detect_takeoff_objects] Camera geometry ready")
 
     # Usa o tamanho real do frame recebido para converter pixels em metros.
     image_height, image_width = frame.shape[:2]
@@ -153,9 +148,6 @@ def detect_takeoff_objects(
         )
         x, y, z = PositionUtils.get_body_distance(local_target, takeoff_frame)
         objects.append((detection, (float(x), float(y), float(z))))
-    YASMIN_LOG_INFO(
-        f"[detect_takeoff_objects] End of function, callback result:\n{objects}"
-    )
     return objects, annotated_frame
 
 
