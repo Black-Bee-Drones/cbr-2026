@@ -29,6 +29,7 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--packages-to-deliver", type=int, choices=(1, 2, 3))
     parser.add_argument("--model", dest="ai_model_source")
     parser.add_argument("--conf", dest="yolo_conf", type=float)
+    parser.add_argument("--cross-conf", dest="cross_conf", type=float)
     parser.add_argument("--camera", dest="image_source")
     parser.add_argument(
         "--blind-drop",
@@ -54,6 +55,7 @@ def parse_config(argv: list[str]) -> Config:
         help="1: save frames, detections and controller CSVs",
     )
     parser.add_argument("--detections-dir", dest="detections_dir")
+    parser.add_argument("--land-altitude", dest="landing_altitude", type=float)
     args = vars(parser.parse_args(argv))
 
     profile = CONFIG_PROFILES[args.pop("config")]

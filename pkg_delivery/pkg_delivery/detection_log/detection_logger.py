@@ -62,6 +62,7 @@ FIELDS = [
     "descending",  # approach
     "streak",  # consecutive confirming frames (search)
     "lane_dx",  # remaining lane error (search)
+    "error",  # vision callback exception for this frame, if any
 ]
 
 

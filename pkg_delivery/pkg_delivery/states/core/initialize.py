@@ -1,5 +1,6 @@
 import pathlib
 from concurrent.futures import ThreadPoolExecutor
+import time
 from traceback import format_exc
 
 import numpy as np
@@ -59,6 +60,7 @@ class Initialize(State):
         super().__init__(outcomes=[ABORT, CANCEL, SUCCEED])
         self.config: Config = config
         self.blackboard: Blackboard
+        self._last_vision_error: tuple[str, float] = ("", 0.0)
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
@@ -219,6 +221,7 @@ class Initialize(State):
             return vision_data
 
         active_model = bb_get(blackboard, "active_detector", "none")
+        confidence = self.config.yolo_conf
         if active_model == "base":
             class_name = self.config.base_class_name
             key = "base_result"
@@ -228,6 +231,7 @@ class Initialize(State):
         elif active_model == "cross":
             class_name = self.config.cross_class_name
             key = "cross_result"
+            confidence = self.config.cross_conf
         else:
             return vision_data
 
@@ -253,12 +257,27 @@ class Initialize(State):
                 takeoff_pose,
                 self.config,
                 class_name=class_name,
-                confidence=self.config.yolo_conf,
+                confidence=confidence,
                 **detection_options,
             )
 
-        except Exception:
-            YASMIN_LOG_WARN(format_exc())
+        except Exception as exc:
+            # Was a WARN that looked exactly like "nothing detected". Now an
+            # ERROR (full traceback on a new error, then at most once per
+            # second) and carried in vision_data for the detection log.
+            message = f"{type(exc).__name__}: {exc}"
+            vision_data["error"] = message
+            last_message, last_time = self._last_vision_error
+            now = time.monotonic()
+            if message != last_message:
+                YASMIN_LOG_ERROR(
+                    f"[VISION] {active_model} detection failed, frame dropped:\n"
+                    f"{format_exc()}"
+                )
+                self._last_vision_error = (message, now)
+            elif now - last_time >= 1.0:
+                YASMIN_LOG_ERROR(f"[VISION] {active_model} detection still failing: {message}")
+                self._last_vision_error = (message, now)
             return vision_data
 
         if self.config.self_mask_px and vision_data[key]:

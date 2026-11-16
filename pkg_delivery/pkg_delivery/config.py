@@ -56,6 +56,10 @@ class Config:
     # --- Detector
     ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     yolo_conf: float = 0.65
+    # Min YOLO confidence for the delivery-base cross (DELIVER approach). Lower
+    # than yolo_conf: with 0.65 some runs saw no cross at all and went to RTL.
+    # Tune from a --log_detections 1 flight (conf column, det-*.jpg).
+    cross_conf: float = 0.4
     # Image boxes (x1, y1, x2, y2 in camera_width x camera_height pixels) where
     # the drone sees its own legs; detections centered inside are dropped. Find
     # them in a --log_detections 1 flight (det-*.jpg).
@@ -113,7 +117,10 @@ class Config:
     descend_speed: float = 0.2
     landing_altitude: float = 0.4  # above the target surface; below it, drone.land()
     center_confirm_frames: int = 3
-    lost_timeout: float = 2.0
+    lost_timeout: float = 2.0  # target not seen for this long after the first match
+    # Before the first match: time to acquire the target once the approach
+    # starts (drone still settling after move_to, slow first YOLO frames).
+    acquire_timeout: float = 8.0
     approach_timeout: float = 60.0
     yaw_kp: float = 0.8
     yaw_rate_max: float = 0.3  # rad/s
@@ -209,6 +216,10 @@ class Config:
             or self.pkg_drop_servo_pwm <= 0
         ):
             raise ValueError("Invalid gripper servo parameters.")
+        if not 0 < self.cross_conf <= 1:
+            raise ValueError("cross_conf must be in (0, 1].")
+        if self.acquire_timeout <= 0 or self.lost_timeout <= 0:
+            raise ValueError("acquire_timeout and lost_timeout must be positive.")
         if not isfinite(self.stepper_rpm) or self.stepper_rpm <= 0:
             raise ValueError("stepper_rpm must be finite and positive.")
         if (
@@ -239,6 +250,7 @@ class SITLConfig(Config):
     # confirmed a false package at the wall). Revisit once the sim kit has a
     # real-photo texture.
     yolo_conf: float = 0.1
+    cross_conf: float = 0.1
     search_conf: float = 0.5
     # YOLO's OBB on the synthetic kit is near-square (aspect ~1.05 vs 1.5 for
     # the real kit) and its angle is noise, so yaw alignment can't converge.

@@ -114,8 +114,9 @@ def approach_and_land(
             pose = current_pose(drone, home)
             if not isinstance(data, dict) or pose is None:
                 hold(drone)
-                if time.monotonic() - last_seen > cfg.lost_timeout:
-                    YASMIN_LOG_ERROR(f"{tag} no frame/pose for {cfg.lost_timeout}s")
+                limit = cfg.lost_timeout if tracking else cfg.acquire_timeout
+                if time.monotonic() - last_seen > limit:
+                    YASMIN_LOG_ERROR(f"{tag} no frame/pose for {limit}s")
                     return None
                 continue
 
@@ -131,6 +132,7 @@ def approach_and_land(
                 "pose_z": pose.z,
                 "pose_yaw_deg": math.degrees(pose.yaw),
                 "n_det": len(objects),
+                "error": data.get("error"),
             }
             # The first match may be up to lock_radius from the search estimate;
             # after that the target is static, so a jump of more than
@@ -177,9 +179,19 @@ def approach_and_land(
                 centered = 0
                 pid_forward.reset()
                 pid_left.reset()
-                if time.monotonic() - last_seen > cfg.lost_timeout:
+                # Before the first match `last_seen` is the approach start:
+                # allow acquire_timeout to find the target, then lost_timeout.
+                if tracking:
+                    if time.monotonic() - last_seen > cfg.lost_timeout:
+                        YASMIN_LOG_ERROR(
+                            f"{tag} target lost near ({lock[0]:.2f}, {lock[1]:.2f})"
+                        )
+                        return None
+                elif time.monotonic() - last_seen > cfg.acquire_timeout:
                     YASMIN_LOG_ERROR(
-                        f"{tag} target lost near ({lock[0]:.2f}, {lock[1]:.2f})"
+                        f"{tag} target never acquired near ({lock[0]:.2f}, "
+                        f"{lock[1]:.2f}) in {cfg.acquire_timeout}s "
+                        f"(last frame: {len(objects)} detections)"
                     )
                     return None
                 continue
