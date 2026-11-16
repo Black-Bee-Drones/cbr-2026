@@ -8,6 +8,7 @@ from typing import Final
 
 import cv2
 import numpy as np
+from nectar.actuators.stepper import StepperConfig, StepperMotor
 from nectar.ai import Detector
 from nectar.control import (
     DroneFactory,
@@ -55,6 +56,8 @@ class Initialize(State):
                 f"{camera.camera} ready, callback: {camera.image_processing_callback}"
             )
             blackboard.set("camera", camera)
+
+            blackboard.set("stepper", self._make_stepper())
 
             # Load both models in parallel to reduce startup time.
             with ThreadPoolExecutor(max_workers=1) as pool:
@@ -153,6 +156,11 @@ class Initialize(State):
             )
 
         return ImageHandler(self.config.image_source)
+
+    def _make_stepper(self) -> StepperMotor:
+        config = StepperConfig(pins=self.config.stepper_pins)
+        motor = StepperMotor(config)
+        return motor
 
     @staticmethod
     def _load_detector(label: str, source: str, conf: float) -> Detector:

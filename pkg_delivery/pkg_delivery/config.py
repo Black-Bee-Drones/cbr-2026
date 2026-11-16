@@ -43,6 +43,11 @@ class Config:
     camera_offset_x: float = 0.0  # meters forward of the drone center
     camera_offset_y: float = 0.0  # meters left of the drone center
 
+    # --- Stepper
+    stepper_pins: tuple[int, ...] = 11, 13, 15, 16
+    stepper_open: float = 360.0
+    stepper_close: float = 0.0
+
     # --- Detector
     ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     yolo_conf: float = 0.65

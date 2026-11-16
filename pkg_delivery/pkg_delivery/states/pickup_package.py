@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from traceback import format_exc
 
-from nectar.control.vehicle.drone import MavlinkDrone, MavrosDrone, VehicleDrone
+from nectar.actuators import StepperMotor
+from nectar.control.vehicle.drone import VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
@@ -26,6 +27,7 @@ class PickupPackage(State):
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
+        stepper: StepperMotor = blackboard.get("stepper")
         target = blackboard.get("target_package")
 
         try:
@@ -41,9 +43,7 @@ class PickupPackage(State):
                 return ABORT
 
             drone.delay(cfg.gripper_wait_time)
-            if not isinstance(drone, MavlinkDrone | MavrosDrone) or not drone.do_servo(
-                aux_out=cfg.pkg_catch_servo_aux_out, pwm_value=cfg.pkg_catch_servo_pwm
-            ):
+            if not stepper.rotate_to_degrees(cfg.stepper_close):
                 YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Failed to close the gripper")
                 return ABORT
             drone.delay(cfg.gripper_wait_time)

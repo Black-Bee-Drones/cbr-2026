@@ -13,8 +13,9 @@ from __future__ import annotations
 
 from traceback import format_exc
 
+from nectar.actuators import StepperMotor
 from nectar.control import MoveReference
-from nectar.control.vehicle.drone import MavlinkDrone, MavrosDrone, VehicleDrone
+from nectar.control.vehicle.drone import VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
@@ -33,6 +34,7 @@ class DeliverPackage(State):
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
+        stepper: StepperMotor = blackboard.get("stepper")
         bases = blackboard.get("mapped_bases")
         used: list[int] = list(blackboard.get("used_bases"))
 
@@ -78,9 +80,7 @@ class DeliverPackage(State):
 
             drone.delay(cfg.gripper_wait_time)
 
-            if not isinstance(drone, MavlinkDrone | MavrosDrone) or not drone.do_servo(
-                aux_out=cfg.pkg_catch_servo_aux_out, pwm_value=cfg.pkg_drop_servo_pwm
-            ):
+            if stepper.rotate_to_degrees(cfg.stepper_open):
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to open the gripper")
                 return ABORT
             drone.delay(cfg.gripper_wait_time)
