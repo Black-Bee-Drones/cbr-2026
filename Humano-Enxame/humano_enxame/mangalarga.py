@@ -74,17 +74,32 @@ def _parse_bool(value: str) -> bool:
     )
 
 
+
 def _parse_config() -> tuple[Config, list[str]]:
     parser = argparse.ArgumentParser(
         description="Executa a maquina de estados HumanoEnxame"
     )
+
     parser.add_argument(
-        "--sim_mode", type=_parse_bool, default=None, metavar="{true,false}"
+        "--sim_mode",
+        type=_parse_bool,
+        default=None,
+        metavar="{true,false}"
     )
+
     parser.add_argument(
-        "--pose_mode", type=_parse_bool, default=None, metavar="{true,false}"
+        "--pose_mode",
+        type=_parse_bool,
+        default=None,
+        metavar="{true,false}"
     )
-    parser.add_argument("--takeoff_height", type=float, default=None)
+
+    parser.add_argument(
+        "--takeoff_height",
+        type=float,
+        default=None
+    )
+
     parser.add_argument(
         "--drone_y",
         "--drone_y_value",
@@ -92,6 +107,7 @@ def _parse_config() -> tuple[Config, list[str]]:
         type=float,
         default=None,
     )
+
     parser.add_argument(
         "--drone_x",
         "--drone_x_value",
@@ -101,13 +117,23 @@ def _parse_config() -> tuple[Config, list[str]]:
     )
 
     args, ros_args = parser.parse_known_args()
-    overrides = {name: value for name, value in vars(args).items() if value is not None}
-    return replace(Config(), **overrides), ros_args
+
+    overrides = {
+        name: value
+        for name, value in vars(args).items()
+        if value is not None
+    }
+
+    config = Config()
+
+    return replace(config, **overrides), ros_args
+
 
 
 def main():
     cfg, ros_args = _parse_config()
     input(f"config pose = {cfg.pose_mode}")
+    input(f"numero de lands = {cfg.land_treshold}")
     if not rclpy.ok():
         rclpy.init(args=ros_args)
 

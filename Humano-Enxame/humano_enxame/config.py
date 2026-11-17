@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -43,16 +44,17 @@ class Config:
     min_det_conf: float = 0.5
     min_cls_conf: float = 0.5
 
-    land_treshold: int = 7
-    up_treshold: int = 5
-    return_treshold : int = 7
-    down_treshold: int = 5
-    foreward_treshold: int = 5
-    backward_treshold: int = 5
-    left_treshold: int = 5
-    right_treshold: int = 5
-    yawl_left_treshold: int = 5
-    yawl_right_treshold: int = 5
+    # Thresholds dependentes de pose_mode
+    land_treshold: int = field(init=False)
+    up_treshold: int = field(init=False)
+    return_treshold: int = field(init=False)
+    down_treshold: int = field(init=False)
+    foreward_treshold: int = field(init=False)
+    backward_treshold: int = field(init=False)
+    left_treshold: int = field(init=False)
+    right_treshold: int = field(init=False)
+    yawl_left_treshold: int = field(init=False)
+    yawl_right_treshold: int = field(init=False)
 
     # Velocidades dos comandos de gesto (m/s e rad/s)
     up_velocity: float = 0.10
@@ -67,20 +69,21 @@ class Config:
 
     max_frames_landed: int = 30
 
-    # SALVAMENTO DE IMAGENS (HUMAN_GUIDED) - salva raw/ e overlay/ na home de quem roda
+    # SALVAMENTO DE IMAGENS (HUMAN_GUIDED)
+    # salva raw/ e overlay/ na home de quem roda
     save_images: bool = True
     save_images_dir: str = '~/humano_enxame_images'
-    save_images_every_n: int = 1   # salva 1 a cada N quadros
+    save_images_every_n: int = 1
 
     # VALORES DE HANDS DETECTOR
     dominance_ratio: float = 1.20
     min_movement: float = 0.05
 
     # VALORES PARA O ESTADO DE RETURN (metros e segundos)
-    return_safe_height_m: float = 2.0     # acima da area cinza (1,5 m) + margem
-    return_min_airborne_m: float = 0.3    # abaixo disso o drone esta no chao
-    return_precision_m: float = 0.15      # o quao perto de (0,0) conta como "chegou"
-    return_timeout_s: float = 60.0        # tempo maximo de cada etapa
+    return_safe_height_m: float = 2.0
+    return_min_airborne_m: float = 0.3
+    return_precision_m: float = 0.15
+    return_timeout_s: float = 60.0
 
     # DRONE (real)
     drone_type: str = 'mavlink'
@@ -104,3 +107,36 @@ class Config:
     # CAMERA (simulação: webcam USB local)
     sim_image_source: str = 'webcam'
     sim_camera_device_index: int = 1
+
+    def __post_init__(self):
+        """Calcula os thresholds de acordo com o modo de detecção."""
+
+        if self.pose_mode:
+            thresholds = {
+                "land_treshold": 30,
+                "up_treshold": 20,
+                "return_treshold": 40,
+                "down_treshold": 20,
+                "foreward_treshold": 20,
+                "backward_treshold": 20,
+                "left_treshold": 20,
+                "right_treshold": 20,
+                "yawl_left_treshold": 20,
+                "yawl_right_treshold": 20,
+            }
+        else:
+            thresholds = {
+                "land_treshold": 7,
+                "up_treshold": 5,
+                "return_treshold": 7,
+                "down_treshold": 5,
+                "foreward_treshold": 5,
+                "backward_treshold": 5,
+                "left_treshold": 5,
+                "right_treshold": 5,
+                "yawl_left_treshold": 5,
+                "yawl_right_treshold": 5,
+            }
+
+        for name, value in thresholds.items():
+            object.__setattr__(self, name, value)
