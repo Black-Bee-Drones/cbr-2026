@@ -31,12 +31,15 @@ class Config:
 
     pose_lost_timeout: float = 3.0
 
-    search_speed: float = 0.3            # m/s in lane
+    search_speed: float = 0.3  # m/s in lane
     waypoint_tolerance: float = 0.3
     waypoint_timeout_margin: float = 5.0
     resume_precision: float = 0.2
     resume_timeout: float = 20.0
     expect_lidar: bool = True
+    lidar_filter: float = 0.25  # max diff between lidar value and vision_z source
+    lidar_offset_rate: float = 0.05 #m/s
+    lidar_hold_max: float = 4.0 #s
 
     duplicate_radius: float = 1.2
 

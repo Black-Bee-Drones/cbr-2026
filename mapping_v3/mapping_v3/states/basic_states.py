@@ -1,33 +1,34 @@
 from __future__ import annotations
 
-import time
 import math
+import time
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import yasmin
 from ament_index_python.packages import get_package_share_directory
-from nectar.ai import Detector
+from nectar.ai import DetectionResult, Detector
 from nectar.control import (
+    AltitudeSource,
     DroneFactory,
     MavlinkConfig,
+    MavlinkDrone,
     MavrosConfig,
     PIDController,
     PoseSource,
     VehicleDrone,
 )
 from nectar.control.vehicle.types import LocalPose, LocalTarget, Vec3
-from nectar.control import MavlinkDrone, AltitudeSource
-from nectar.ai import DetectionResult
 from nectar.vision import C920Config, ImageHandler, ROSConfig
 from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
 from mapping_v3.config import Config
 from mapping_v3.custom_types import XY, XYZ, VisitedBase
-from mapping_v3.utils.grid import Grid
 from mapping_v3.utils.detection_functions import detection_to_takeoff, is_duplicate, ppm
+from mapping_v3.utils.grid import Grid
+from mapping_v3.utils.lane_tracker import GroundReference
 
 
 def _capture_nectar_takeoff(drone: VehicleDrone) -> Optional[LocalTarget]:
@@ -151,6 +152,7 @@ class Initialize(State):
             blackboard.set("grid", None)
             blackboard.set("takeoff_xyz", None)
             blackboard.set("takeoff_yaw", None)
+            blackboard.set("ground_ref", GroundReference(cfg))
 
             blackboard.set("last_waypoint", None)
             blackboard.set("resume_point", None)
@@ -200,6 +202,8 @@ class Takeoff(State):
                 timeout=cfg.takeoff_timeout,
                 precision=cfg.takeoff_precision,
             )
+            drone.move_to(yaw=180)
+            drone.set_takeoff_position()
 
             if not ok:
                 yasmin.YASMIN_LOG_ERROR(
@@ -282,6 +286,7 @@ class ReturnToLaunch(State):
 
         try:
             drone.rtl(altitude=cfg.search_alt, land=False)
+            drone.delay(0.7)
 
             self.pid_x.reset()
             self.pid_y.reset()
