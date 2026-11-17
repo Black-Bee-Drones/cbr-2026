@@ -141,6 +141,10 @@ class HumanGuided(State):
                             return SUCCEED
                     
                     
+                    
+                    
+                    
+                    
                     case "Land":  # Landed gesture
                         
                         if self.command_times >= cfg.land_treshold:

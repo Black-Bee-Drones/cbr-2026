@@ -113,16 +113,16 @@ class Config:
 
         if self.pose_mode:
             thresholds = {
-                "land_treshold": 30,
-                "up_treshold": 20,
-                "return_treshold": 40,
-                "down_treshold": 20,
-                "foreward_treshold": 20,
-                "backward_treshold": 20,
-                "left_treshold": 20,
-                "right_treshold": 20,
-                "yawl_left_treshold": 20,
-                "yawl_right_treshold": 20,
+                "land_treshold": 20,
+                "up_treshold": 10,
+                "return_treshold": 20,
+                "down_treshold": 10,
+                "foreward_treshold": 10,
+                "backward_treshold": 10,
+                "left_treshold": 10,
+                "right_treshold": 10,
+                "yawl_left_treshold": 10,
+                "yawl_right_treshold": 10,
             }
         else:
             thresholds = {
