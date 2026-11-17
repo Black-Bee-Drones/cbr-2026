@@ -135,19 +135,20 @@ def classify_arm_gesture(kxy, kconf, cfg: PoseConfig):
 
     if L == "up" and R == "up":
         gesture = "Up"
-    elif L == "down" and R == "down":
+    elif L == "side" and R == "side":
         gesture = "Down"
     elif L == "side" and R == "front":
         gesture = "Left"
     elif R == "side" and L == "front":
         gesture = "Right"
     elif L == "front" and R == "down":
-        gesture = "Land"
-    elif L == "down" and R == "front":
         gesture = "Return"
+    elif L == "down" and R == "front":
+        gesture = "Land"
+    elif (L, R) in [("down", "up"), ("up", "down")]:
+        gesture = "Foreward"
     elif L == "front" and R == "front":
-        mean_mid = (feats[0]["mid"] + feats[1]["mid"]) / 2
-        gesture = "Backward" if mean_mid < cfg.cross_mid else "Foreward"
+        gesture = "Backward"
 
     if cfg.swap_left_right and gesture in ("Left", "Right"):
         gesture = "Right" if gesture == "Left" else "Left"
