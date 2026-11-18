@@ -15,8 +15,12 @@ from nectar.control import (
     
 )
 
-from nectar.vision import ImageHandler, OpenCVConfig, ROSConfig, IMX219Config
-
+from nectar.vision import (
+    ImageHandler,
+    OpenCVConfig,
+    ROSConfig,
+    C920Config
+)
 from config import Config
 
 
@@ -95,11 +99,18 @@ def _build_camera(cfg : Config) -> ImageHandler:
                     image_source="webcam",
                     config=OpenCVConfig(device_index=0),
                 )
-    else:
+    elif cfg.with_c920:
+        camera = ImageHandler(
+            image_source="c920",
+            config=C920Config(
+                profile=1,  # 1280x720; 0 = 640x480, 2 = 1920x1080
+                fallback_device_index=0,
+            ),
+        )
+    else: 
         camera = ImageHandler(
             image_source=cfg.image_source,
             config=ROSConfig(topic=cfg.image_source)
-            
         )
     
     return camera
@@ -125,30 +136,6 @@ class Initialize(State):
             yasmin.YASMIN_LOG_INFO("Initializing Drone...")
 
             # ---- DRONE -----
-            
-            # #NOTE vision pois é indoor
-            # if cfg.drone_type == 'mavros':
-            #     drone_config = (
-            #         MavrosConfig(pose_source=PoseSource.VISION,
-            #                      connection_string=cfg.connection_string,
-            #                      expect_lidar=cfg.expect_lidar,
-            #                      start_driver=cfg.start_driver
-            #         )
-            #     )
-                
-            # elif cfg.drone_type == 'mavlink':
-            #     drone_config = (
-            #         MavlinkConfig(
-            #             pose_source=PoseSource.VISION,
-            #             connection_string=cfg.connection_string,
-            #             expect_lidar=cfg.expect_lidar,
-            #             start_driver=False,
-                        
-            #         )
-            #     )
-            
-            # else:
-            #     raise ValueError(f"Unsupported drone_type: {cfg.drone_type}")
                 
             drone = _build_drone(cfg=cfg)
             
@@ -161,14 +148,6 @@ class Initialize(State):
             yasmin.YASMIN_LOG_INFO("Drone succesfully created!.")
 
         
-        # except Exception as e:
-        #     yasmin.YASMIN_LOG_ERROR(f"Drone failed: {e}")
-        #     return ABORT
-        
-            #---- HUMAN DETECTOR -----
-            # if self.detector is None:
-            #     raise AttributeError("Detector wasn't initialized!!") 
-            # blackboard["detector"] = self.detector
 
             #---- CAMERA ----
             yasmin.YASMIN_LOG_INFO("Initializing Camera...")
@@ -176,21 +155,6 @@ class Initialize(State):
             camera = _build_camera(cfg)
             
             blackboard['camera'] = camera
-            
-            
-            # image_handler = ImageHandler(
-            #     'ros',
-            #     config=ROSConfig(topic=cfg.image_source)
-            # )
-
-            # blackboard["image_handler"] = image_handler
-
-            # cam_config = OpenCVConfig(width=cfg.image_width, height=cfg.image_height)
-
-            # camera = ImageHandler(
-            #     image_source='/webcam', #muda dependendo do tópico da camera
-            #     config=cam_config,
-            # )
             
             camera.open()
             frame = camera.take_photo()

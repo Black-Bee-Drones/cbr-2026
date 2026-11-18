@@ -152,7 +152,7 @@ class HumanGuided(State):
                             drone.land()
                             drone.takeoff(1.7, max_retries=10, timeout=30.0, precision=0.2)
                             drone.delay(2)
-                            self.last_command = self.command       
+                            self.command_times = 0       
 
         
                     case "Up":  # 

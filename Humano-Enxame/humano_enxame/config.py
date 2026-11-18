@@ -7,8 +7,9 @@ class Config:
 
     # True para executar contra ArduPilot SITL/Gazebo pelo MAVROS.
     # False mantém as configurações para o drone real.
-    sim_mode: bool = True
+    sim_mode: bool = False
     pose_mode: bool = False
+    with_c920: bool = True
 
     # VALORES DE INITIALIZE
     image_width: float = 500.0
@@ -80,10 +81,7 @@ class Config:
     min_movement: float = 0.05
 
     # VALORES PARA O ESTADO DE RETURN (metros e segundos)
-    return_safe_height_m: float = 2.0
-    return_min_airborne_m: float = 0.3
     return_precision_m: float = 0.15
-    return_timeout_s: float = 60.0
 
     # DRONE (real)
     drone_type: str = 'mavlink'

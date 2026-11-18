@@ -149,6 +149,10 @@ def classify_arm_gesture(kxy, kconf, cfg: PoseConfig):
         gesture = "Foreward"
     elif L == "front" and R == "front":
         gesture = "Backward"
+    elif L == "up" and R == "side":
+        gesture = "Yawl_right"
+    elif L == "side" and R == "up":
+        gesture = "Yawl_left"
 
     if cfg.swap_left_right and gesture in ("Left", "Right"):
         gesture = "Right" if gesture == "Left" else "Left"

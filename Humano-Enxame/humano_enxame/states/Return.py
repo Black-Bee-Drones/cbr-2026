@@ -1,6 +1,6 @@
 import yasmin
 
-from nectar.control import MavrosDrone, MoveReference
+from nectar.control.protocols import Drone
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 
@@ -8,76 +8,29 @@ from config import Config
 
 
 class Return(State):
-    """Sobe até uma altura segura e vai até (0, 0) em cima da base de decolagem.
-    O pouso é feito pelo estado LAND."""
+    """Return to the takeoff position and land there."""
 
     def __init__(self):
         super().__init__(outcomes=[SUCCEED, ABORT])
 
     def execute(self, blackboard: Blackboard):
-        
-        cfg : Config = blackboard["config"]
-        
         if "drone" not in blackboard:
             yasmin.YASMIN_LOG_ERROR("Drone not available...")
             return ABORT
 
-        drone: MavrosDrone = blackboard["drone"]
+        cfg: Config = blackboard["config"]
+        drone: Drone = blackboard["drone"]
 
         try:
             yasmin.YASMIN_LOG_INFO("RETURN state reached.")
-            drone.move_velocity(0, 0, 0)  # para o drone
 
-            pose = drone.position
-            if pose is None:
-                yasmin.YASMIN_LOG_ERROR("RETURN: sem posição do VSLAM")
+            if not drone.rtl(precision=cfg.return_precision_m, land=False):
+                yasmin.YASMIN_LOG_ERROR("RETURN: failed to reach takeoff position")
                 return ABORT
-
-            pos = pose.position
-            yasmin.YASMIN_LOG_INFO(
-                f"RETURN: posição atual x={pos.x:.2f} y={pos.y:.2f} z={pos.z:.2f}"
-            )
-
-            if pos.z < cfg.return_min_airborne_m:
-                yasmin.YASMIN_LOG_ERROR("RETURN: drone parece estar no chão")
-                return ABORT
-
-            # 1) Sobe na vertical até a altura segura (nunca desce aqui)
-            target_z = max(pos.z, cfg.return_safe_height_m)
-            yasmin.YASMIN_LOG_INFO(f"RETURN: subindo para {target_z:.2f} m")
-            reached = drone.move_to(
-                z=target_z,
-                reference=MoveReference.TAKEOFF,
-                timeout=cfg.return_timeout_s,
-                precision=cfg.return_precision_m,
-            )
-            if not reached:
-                yasmin.YASMIN_LOG_ERROR("RETURN: não chegou na altura segura")
-                return ABORT
-
-            # 2) Vai na horizontal até (0, 0), mantendo a altura
-            yasmin.YASMIN_LOG_INFO("RETURN: indo para cima da base (0, 0)")
-            reached = drone.move_to(
-                x=0.0,
-                y=0.0,
-                z=target_z,
-                reference=MoveReference.TAKEOFF,
-                timeout=cfg.return_timeout_s,
-                precision=cfg.return_precision_m,
-            )
-            if not reached:
-                yasmin.YASMIN_LOG_ERROR("RETURN: não chegou em cima da base")
-                return ABORT
-
-            pose = drone.position
-            if pose is not None:
-                p = pose.position
-                yasmin.YASMIN_LOG_INFO(
-                    f"RETURN: chegou. x={p.x:.2f} y={p.y:.2f} z={p.z:.2f}"
-                )
-
-            yasmin.YASMIN_LOG_INFO("RETURN completed.")
+            
+            yasmin.YASMIN_LOG_INFO("RETURN: got to takeoff point SUCEEDING")
             return SUCCEED
+
 
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"RETURN failed: {e}")

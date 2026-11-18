@@ -115,6 +115,15 @@ def _parse_config() -> tuple[Config, list[str]]:
         type=float,
         default=None,
     )
+    
+    parser.add_argument(
+        "--c920",
+        "--with_c920",
+        dest="with_c920",
+        type=_parse_bool,
+        default=None,
+        metavar="{true,false}"
+    )
 
     args, ros_args = parser.parse_known_args()
 
