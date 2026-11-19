@@ -143,6 +143,7 @@ def main():
     cfg, ros_args = _parse_config()
     input(f"config pose = {cfg.pose_mode}")
     input(f"numero de lands = {cfg.land_treshold}")
+    input(f"c920 = {cfg.with_c920}")
     if not rclpy.ok():
         rclpy.init(args=ros_args)
 

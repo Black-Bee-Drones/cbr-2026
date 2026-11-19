@@ -6,6 +6,7 @@ from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
 from yasmin_ros.yasmin_node import YasminNode
 from nectar.control.protocols import Drone
+from nectar.control.vehicle import LocalPose
 from nectar.control import (
     DroneFactory,
     MavrosConfig,
@@ -176,6 +177,11 @@ class Initialize(State):
 
             blackboard["camera"] = camera
             yasmin.YASMIN_LOG_INFO(f"Camera ready!")
+            
+            blackboard["home"] = drone.local_pose
+            home = blackboard['home']
+            
+            yasmin.YASMIN_LOG_INFO(f"Home Pose : ({home.position.x}, {home.position.y})")
 
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"Initialize failed: {e}")

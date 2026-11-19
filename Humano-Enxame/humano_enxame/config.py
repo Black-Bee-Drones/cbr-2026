@@ -8,23 +8,23 @@ class Config:
     # True para executar contra ArduPilot SITL/Gazebo pelo MAVROS.
     # False mantém as configurações para o drone real.
     sim_mode: bool = False
-    pose_mode: bool = False
-    with_c920: bool = True
+    pose_mode: bool = True
+    with_c920: bool = False
 
     # VALORES DE INITIALIZE
     image_width: float = 500.0
     image_height: float = 300.0
 
     # VALORES DE TAKEOFF (metros)
-    takeoff_height: float = 1.7
+    takeoff_height: float = 1.4
     takeoff_max_retries: int = 10
     takeoff_timeout: float = 30.0
     takeoff_precision: float = 0.2
     post_takeoff_delay: float = 2.0
 
     # VALORES DE GOTO_HUMAN
-    drone_y_value: float = -4 #NOTE negativo pois a camera de pose está contrária a camera de vision 
-    drone_x_value: float = -4
+    drone_y_value: float = 2 #NOTE negativo pois a camera de pose está contrária a camera de vision 
+    drone_x_value: float = 2
     goto_timeout: float = 30.0
 
     limit_x_left: float = 340.0
@@ -58,11 +58,11 @@ class Config:
     yawl_right_treshold: int = field(init=False)
 
     # Velocidades dos comandos de gesto (m/s e rad/s)
-    up_velocity: float = 0.10
-    down_velocity: float = 0.10
-    foreward_velocity: float = 0.20
-    backward_velocity: float = 0.20
-    lateral_velocity: float = 0.10
+    up_velocity: float = 0.15
+    down_velocity: float = -0.15
+    foreward_velocity: float = 0.15
+    backward_velocity: float = -0.15
+    lateral_velocity: float = 0.1
     yaw_velocity: float = 0.25 * 3.14
 
     # Tempo para ativação do gesto de RETURN (segundos)
@@ -74,7 +74,7 @@ class Config:
     # salva raw/ e overlay/ na home de quem roda
     save_images: bool = True
     save_images_dir: str = '~/humano_enxame_images'
-    save_images_every_n: int = 1
+    save_images_every_n: int = 5   # salva 1 a cada N quadros
 
     # VALORES DE HANDS DETECTOR
     dominance_ratio: float = 1.20
@@ -111,16 +111,16 @@ class Config:
 
         if self.pose_mode:
             thresholds = {
-                "land_treshold": 20,
+                "land_treshold": 10,
                 "up_treshold": 10,
                 "return_treshold": 20,
-                "down_treshold": 10,
-                "foreward_treshold": 10,
-                "backward_treshold": 10,
-                "left_treshold": 10,
-                "right_treshold": 10,
-                "yawl_left_treshold": 10,
-                "yawl_right_treshold": 10,
+                "down_treshold": 7,
+                "foreward_treshold": 7,
+                "backward_treshold": 7,
+                "left_treshold": 7,
+                "right_treshold": 7,
+                "yawl_left_treshold": 7,
+                "yawl_right_treshold": 7,
             }
         else:
             thresholds = {

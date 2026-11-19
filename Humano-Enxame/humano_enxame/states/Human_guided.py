@@ -19,7 +19,7 @@ from nectar.control import (
 )
 
 from config import Config
-from image_saver import ImageSaver, draw_overlay
+from image_saver import ImageSaver, draw_overlay, draw_pose_overlay
 
 
 
@@ -150,6 +150,7 @@ class HumanGuided(State):
                         if self.command_times >= cfg.land_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mLanding!\033[0m")
                             drone.land()
+                            drone._set_takeoff_position()
                             drone.takeoff(1.7, max_retries=10, timeout=30.0, precision=0.2)
                             drone.delay(2)
                             self.command_times = 0       
@@ -158,46 +159,46 @@ class HumanGuided(State):
                     case "Up":  # 
                         if self.command_times >= cfg.up_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mGoing Up!\033[0m")
-                            drone.move_velocity(0, 0, 0.10)
+                            drone.move_velocity(0, 0, cfg.up_velocity)
                             self.last_command = self.command
                     case "Down":  # Down
                         if self.command_times >= cfg.down_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mGoing Down!\033[0m")
-                            drone.move_velocity(0, 0, -0.10)
+                            drone.move_velocity(0, 0, cfg.down_velocity)
                             self.last_command = self.command                        
                     case "Foreward":  # Foreward
                         if self.command_times >= cfg.foreward_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving Foward!\033[0m")
-                            drone.move_velocity(0.10, 0, 0)
+                            drone.move_velocity(cfg.foreward_velocity, 0, 0)
                             self.last_command = self.command                        
 
                     case "Backward":  # Backward
                         if self.command_times >= cfg.backward_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving Backwards!\033[0m")
-                            drone.move_velocity(-0.10, 0, 0)
+                            drone.move_velocity(cfg.backward_velocity, 0, 0)
                             self.last_command = self.command                        
 
                     case "Left":  # Left
                         if self.command_times >= cfg.left_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving to Left!\033[0m")
-                            drone.move_velocity(0, 0.10, 0)
+                            drone.move_velocity(0, -cfg.lateral_velocity, 0)
                             self.last_command = self.command                        
                     case "Right":  # Right
                         if self.command_times >= cfg.right_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving to Right!\033[0m")
-                            drone.move_velocity(0, -0.10, 0)
+                            drone.move_velocity(0, cfg.lateral_velocity, 0)
                             self.last_command = self.command                        
 
                     case "Yawl_left": # yawl left
                         if self.command_times >= cfg.yawl_left_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mYawing left!\033[0m")
-                            drone.move_velocity(vyaw=0.25*3.14)
+                            drone.move_velocity(vyaw=cfg.yaw_velocity*3.14)
                             self.last_command = self.command                        
 
                     case "Yawl_right": # yawl right
                         if self.command_times >= cfg.yawl_right_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mYawing Right!\033[0m")
-                            drone.move_velocity(vyaw=-0.25*3.14)
+                            drone.move_velocity(vyaw=-cfg.yaw_velocity*3.14)
                             self.last_command = self.command
 
                     case "Nothing":
@@ -323,15 +324,29 @@ class HumanGuided(State):
             
     def _save_images(self, frame):
         try:
-            overlay = draw_overlay(
-                frame,
-                self._last_boxes,
-                self._last_labels,
-                self._last_confs,
-                self._last_gestures,
-                self.command,
-                self.command_times,
-            )
+            if self.config.pose_mode:
+                det = self._arm_detector
+                overlay = draw_pose_overlay(
+                    frame,
+                    det._last_boxes,
+                    det._last_kpts,
+                    det._last_kconf,
+                    det._last_states,
+                    det._last_raw_gesture,
+                    self.command,
+                    self.command_times,
+                    min_kpt_conf=det.pose_cfg.min_kpt_conf,
+                )
+            else:
+                overlay = draw_overlay(
+                    frame,
+                    self._last_boxes,
+                    self._last_labels,
+                    self._last_confs,
+                    self._last_gestures,
+                    self.command,
+                    self.command_times,
+                )
             self._saver.submit(frame, overlay)
         except Exception as e:
             yasmin.YASMIN_LOG_WARN(f"Falha ao salvar imagem: {e}")

@@ -127,3 +127,85 @@ def draw_overlay(
         cv2.putText(image, line, (x1 + 9, y1 + 22 + row * 27),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
     return image
+
+
+# Esqueleto COCO-17: tronco superior em destaque, resto mais fino
+_UPPER_SKELETON = ((5, 6), (5, 7), (7, 9), (6, 8), (8, 10))
+_OTHER_SKELETON = (
+    (0, 1), (0, 2), (1, 3), (2, 4), (5, 11), (6, 12), (11, 12),
+    (11, 13), (13, 15), (12, 14), (14, 16),
+)
+_LEFT_KPTS = {5, 7, 9}    # esquerda DA PESSOA
+_RIGHT_KPTS = {6, 8, 10}
+
+
+def draw_pose_overlay(
+    frame: np.ndarray,
+    boxes: Sequence[Sequence[int]],
+    keypoints: Optional[np.ndarray],
+    keypoint_confs: Optional[np.ndarray],
+    arm_states: Optional[tuple],
+    raw_gesture: Optional[str],
+    command: str,
+    command_times: int,
+    min_kpt_conf: float = 0.5,
+) -> np.ndarray:
+    """Desenha a pessoa detectada, o esqueleto do YOLO-pose e o comando."""
+    image = frame.copy()
+    left_color, right_color = (255, 160, 0), (0, 140, 255)   # BGR: azul / laranja
+    neutral = (200, 200, 200)
+
+    for box in boxes:
+        x1, y1, x2, y2 = (int(v) for v in box)
+        cv2.rectangle(image, (x1, y1), (x2, y2), (40, 220, 40), 2)
+        cv2.putText(image, "operador", (x1, max(22, y1 - 8)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (40, 220, 40), 2, cv2.LINE_AA)
+
+    if keypoints is not None:
+        kxy = np.asarray(keypoints)
+        kconf = (np.asarray(keypoint_confs) if keypoint_confs is not None
+                 else np.ones(len(kxy), dtype=np.float32))
+        ok = kconf >= min_kpt_conf
+
+        def pt(i):
+            return int(kxy[i][0]), int(kxy[i][1])
+
+        for a, b in _OTHER_SKELETON:
+            if a < len(kxy) and b < len(kxy) and ok[a] and ok[b]:
+                cv2.line(image, pt(a), pt(b), neutral, 1, cv2.LINE_AA)
+        for a, b in _UPPER_SKELETON:
+            if ok[a] and ok[b]:
+                if {a, b} <= _LEFT_KPTS | {5}:
+                    color = left_color
+                elif {a, b} <= _RIGHT_KPTS | {6}:
+                    color = right_color
+                else:
+                    color = neutral
+                cv2.line(image, pt(a), pt(b), color, 3, cv2.LINE_AA)
+        for i in range(len(kxy)):
+            if not ok[i]:
+                continue
+            color = (left_color if i in _LEFT_KPTS
+                     else right_color if i in _RIGHT_KPTS else neutral)
+            cv2.circle(image, pt(i), 5 if i in (_LEFT_KPTS | _RIGHT_KPTS) else 3,
+                       color, -1, cv2.LINE_AA)
+
+    left, right = arm_states or (None, None)
+    lines = [
+        f"Comando: {command} ({command_times})",
+        f"Braco E | D: {left or '-'} | {right or '-'}",
+        f"Gesto pose: {raw_gesture or '-'}",
+        datetime.now().strftime("%H:%M:%S.%f")[:-3],
+    ]
+    panel_w = min(360, image.shape[1] - 20)
+    panel_h = 117
+    x1, y1 = 10, 10
+    roi = image[y1:y1 + panel_h, x1:x1 + panel_w]
+    if roi.size:
+        image[y1:y1 + panel_h, x1:x1 + panel_w] = cv2.addWeighted(
+            roi, 0.25, np.zeros_like(roi), 0.75, 0
+        )
+    for row, line in enumerate(lines):
+        cv2.putText(image, line, (x1 + 9, y1 + 22 + row * 27),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
+    return image

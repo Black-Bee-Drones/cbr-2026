@@ -3,6 +3,8 @@ import yasmin
 from nectar.control.protocols import Drone
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
+from nectar.control import MoveReference, VehicleDrone
+from nectar.control.vehicle import LocalPose
 
 from config import Config
 
@@ -19,16 +21,20 @@ class Return(State):
             return ABORT
 
         cfg: Config = blackboard["config"]
-        drone: Drone = blackboard["drone"]
+        drone : VehicleDrone = blackboard["drone"] 
+        home_pos = blackboard["home"]
+        current_pos = drone.local_pose
+        
 
         try:
             yasmin.YASMIN_LOG_INFO("RETURN state reached.")
 
-            if not drone.rtl(precision=cfg.return_precision_m, land=False):
-                yasmin.YASMIN_LOG_ERROR("RETURN: failed to reach takeoff position")
-                return ABORT
+            # if not drone.move_to(x = takeoff_pos.position.x, y= takeoff_pos.position.y):
+            #     yasmin.YASMIN_LOG_ERROR("RETURN: failed to reach takeoff position")
+            #     return ABORT
             
             yasmin.YASMIN_LOG_INFO("RETURN: got to takeoff point SUCEEDING")
+            drone.move_to(x = -(current_pos.position.x - home_pos.position.x), y= -(current_pos.position.y - home_pos.position.y))
             return SUCCEED
 
 

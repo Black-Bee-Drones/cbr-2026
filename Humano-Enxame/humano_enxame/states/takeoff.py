@@ -1,7 +1,8 @@
 import yasmin
 from yasmin import State, Blackboard
 from yasmin_ros.basic_outcomes import SUCCEED, ABORT
-from nectar.control import MavrosDrone
+from nectar.control import MavrosDrone, VehicleDrone
+from nectar.control.vehicle import LocalPose
 
 from config import Config
 
@@ -26,9 +27,11 @@ class Takeoff(State):
                 yasmin.YASMIN_LOG_INFO("TAKEOFF completed.")
                 drone.delay(2)
                 return SUCCEED
+            
             else:
                 yasmin.YASMIN_LOG_INFO("TAKEOFF FAILED... ABORTING")
                 return ABORT
+            
             
 
         except KeyboardInterrupt:
