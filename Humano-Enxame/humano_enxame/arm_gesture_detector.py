@@ -39,7 +39,7 @@ class PoseConfig:
     # Todas as distâncias abaixo são em "larguras de ombro" (invariante a distância/zoom)
     # Ângulo do vetor ombro->punho: 0° = horizontal para fora, +90° = para cima, -90° = para baixo
     side_ang: tuple = (-55.0, 35.0)
-    up_ang: tuple = (50.0, 130.0)
+    up_ang: tuple = (40.0, 140.0)
     down_ang: tuple = (-130.0, -50.0)
     min_side_lat: float = 0.45      # quanto o punho precisa estar "para fora" do ombro
     min_reach: float = 0.60         # alcance mínimo ombro->punho para up/down
