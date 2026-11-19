@@ -23,7 +23,7 @@ class Config:
     post_takeoff_delay: float = 2.0
 
     # VALORES DE GOTO_HUMAN
-    drone_y_value: float = 2 #NOTE negativo pois a camera de pose está contrária a camera de vision 
+    drone_y_value: float = -3.5 #NOTE negativo pois a camera de pose está contrária a camera de vision 
     drone_x_value: float = 2
     goto_timeout: float = 30.0
 
