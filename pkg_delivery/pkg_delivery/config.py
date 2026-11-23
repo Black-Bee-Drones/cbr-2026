@@ -142,6 +142,10 @@ class Config:
     # roof in SITL), "lidar" = downward rangefinder.
     surface_alt_source: Literal["vision", "lidar"] = "lidar"
     gripper_wait_time: float = 1.0
+    pwm_aux_out: int = 2
+    pwm_value_open: int = 2006
+    pwm_value_close: int = 982
+    pwm_value_neutral: int = 1495
 
     # --- Delivery
     arena_package_count: int = 3
@@ -247,7 +251,7 @@ class SITLConfig(Config):
     image_source: str = "/down_camera"
     camera_fov_h: float = 87.0
     camera_fov_v: float = 58.0
-    ai_model_source: str = "/home/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
+    ai_model_source: str = "/home/mrangh/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     # The synthetic Gazebo kit (plain red box) scores 0.6-0.7 from 2 m above the
     # roof but drops to ~0.2 from 1.1 m, so the real 0.65 threshold loses it
     # mid-descent. The approach tracks down to 0.1; the search needs 0.5 (0.1

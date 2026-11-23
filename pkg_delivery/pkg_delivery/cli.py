@@ -13,7 +13,9 @@ from typing import Callable
 from pkg_delivery.config import CONFIG_PROFILES, Config
 
 
-def _float_type(description: str, valid: Callable[[float], bool]) -> Callable[[str], float]:
+def _float_type(
+    description: str, valid: Callable[[float], bool]
+) -> Callable[[str], float]:
     def convert(text: str) -> float:
         value = float(text)
         if not isfinite(value) or not valid(value):
@@ -39,17 +41,28 @@ _OPTIONS = (
         FINITE,
         "Package surface height, takeoff frame (m).",
     ),
-    ("--land-altitude", "landing_altitude", POSITIVE, "Height above target to land (m)."),
+    (
+        "--land-altitude",
+        "landing_altitude",
+        POSITIVE,
+        "Height above target to land (m).",
+    ),
     ("--conf", "yolo_conf", CONFIDENCE, "Package confidence while tracking."),
     ("--search-conf", "search_conf", CONFIDENCE, "Package confidence during search."),
     ("--cross-conf", "cross_conf", CONFIDENCE, "Delivery/home cross confidence."),
     ("--camera-offset-x", "camera_offset_x", FINITE, "Camera forward of center (m)."),
     ("--camera-offset-y", "camera_offset_y", FINITE, "Camera left of center (m)."),
+    ("--pwm-aux", "pwm_aux_out", FINITE, "Pixhawk pwm port"),
+    ("--pwm-open", "pwm_value_open", FINITE, "Open gripper"),
+    ("--pwm-close", "pwm_value_close", FINITE, "Close gripper"),
+    ("--pwm-neutral", "pwm_value_neutral", FINITE, "Stop gripper"),
 )
 
 
 def _defaults(field: str) -> str:
-    values = {name: getattr(profile(), field) for name, profile in CONFIG_PROFILES.items()}
+    values = {
+        name: getattr(profile(), field) for name, profile in CONFIG_PROFILES.items()
+    }
     if len({repr(v) for v in values.values()}) == 1:
         return f"[default: {next(iter(values.values()))}]"
     return "[" + ", ".join(f"{name}: {value}" for name, value in values.items()) + "]"
@@ -60,7 +73,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mangalarga", allow_abbrev=False)
     parser.add_argument("--config", default="default", choices=sorted(CONFIG_PROFILES))
     for flag, field, kind, text in _OPTIONS:
-        parser.add_argument(flag, dest=field, type=kind, help=f"{text} {_defaults(field)}")
+        parser.add_argument(
+            flag, dest=field, type=kind, help=f"{text} {_defaults(field)}"
+        )
     for i in (1, 2, 3):
         parser.add_argument(
             f"--base-{i}",

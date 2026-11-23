@@ -10,14 +10,11 @@ from __future__ import annotations
 
 from traceback import format_exc
 
-from nectar.actuators import StepperMotor
-from nectar.control import AltitudeSource
-from nectar.control.vehicle.drone import VehicleDrone
+from nectar.control import AltitudeSource, MavlinkDrone, MavrosDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 from pkg_delivery.config import Config
-from pkg_delivery.gripper import move_gripper
 from pkg_delivery.navigation.approach import approach_and_land
 from pkg_delivery.navigation.common import bb_get, hold, retakeoff
 
@@ -27,9 +24,8 @@ class PickupPackage(State):
         super().__init__(outcomes=[SUCCEED, ABORT, CANCEL])
 
     def execute(self, blackboard: Blackboard) -> str:
-        drone: VehicleDrone = blackboard.get("drone")
+        drone: MavlinkDrone | MavrosDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
-        stepper: StepperMotor = blackboard.get("stepper")
         target = blackboard.get("target_package")
 
         log = bb_get(blackboard, "detection_logger")
@@ -55,11 +51,13 @@ class PickupPackage(State):
                     return ABORT
 
             drone.delay(cfg.gripper_wait_time)
-            if not move_gripper(
-                stepper, cfg.stepper_close, cfg.stepper_rpm, "[PICKUP_PACKAGE]"
+            if not drone.do_servo(
+                aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_open
             ):
+                YASMIN_LOG_ERROR("Servo did not open")
                 return ABORT
             drone.delay(cfg.gripper_wait_time)
+            drone.do_servo(aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral)
             YASMIN_LOG_INFO("[PICKUP_PACKAGE] Gripper closed")
 
             if not retakeoff(

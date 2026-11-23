@@ -64,18 +64,26 @@ class Initialize(State):
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
-            blackboard.set("drone", self._make_drone())
+            drone = self._make_drone()
+            blackboard.set("drone", drone)
             camera = self._make_camera(self._vision_callback)
             YASMIN_LOG_INFO(
                 f"{camera.camera} ready, callback: {camera.image_processing_callback}"
             )
             blackboard.set("camera", camera)
 
-            stepper = make_stepper(self.config)
-            blackboard.set("stepper", stepper)
             # Open now so the first PICKUP lands with the gripper ready to grab.
-            if not move_gripper(
-                stepper, self.config.stepper_open, self.config.stepper_rpm, "[INITIALIZE]"
+            if not drone.do_servo(
+                aux_out=self.config.pwm_aux_out,
+                pwm_value=self.config.pwm_value_open,
+            ):
+                return ABORT
+
+            drone.delay(self.config.gripper_wait_time)
+
+            if not drone.do_servo(
+                self.config.pwm_aux_out,
+                self.config.pwm_value_neutral,
             ):
                 return ABORT
 
@@ -276,7 +284,9 @@ class Initialize(State):
                 )
                 self._last_vision_error = (message, now)
             elif now - last_time >= 1.0:
-                YASMIN_LOG_ERROR(f"[VISION] {active_model} detection still failing: {message}")
+                YASMIN_LOG_ERROR(
+                    f"[VISION] {active_model} detection still failing: {message}"
+                )
                 self._last_vision_error = (message, now)
             return vision_data
 
