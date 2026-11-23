@@ -1,6 +1,6 @@
 """Per-flight record of the FIND_PACKAGE / PICKUP_PACKAGE / DELIVER_PACKAGE frames.
 
-Enabled with --log_detections 1. Layout (one folder per state entry):
+Enabled with --log-detections. Layout (one folder per state entry):
 
 <detections_dir>/<flight start>/
     01_find_package/

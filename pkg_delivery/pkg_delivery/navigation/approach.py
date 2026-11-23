@@ -270,20 +270,19 @@ def approach_and_land(
                         f"centered {centered} {'DESC' if descending else 'HOLD Z'}",
                     ],
                 )
-            if height is not None and height <= cfg.landing_altitude:
-                if descending:
-                    hold(drone)
-                    YASMIN_LOG_INFO(
-                        f"{tag} centered at {height:.2f} m over "
-                        f"({lock[0]:.2f}, {lock[1]:.2f}), landing"
-                    )
-                    if not drone.land():
-                        YASMIN_LOG_ERROR(f"{tag} land command failed")
-                        return None
-                    return lock
+            if height is not None and height <= cfg.landing_altitude and descending:
+                hold(drone)
+                YASMIN_LOG_INFO(
+                    f"{tag} centered at {height:.2f} m over "
+                    f"({lock[0]:.2f}, {lock[1]:.2f}), landing"
+                )
+                if not drone.land():
+                    YASMIN_LOG_ERROR(f"{tag} land command failed")
+                    return None
+                return lock
 
             now = time.monotonic()
-            if now - last_vel_log >= 0.1:  # 10 Hz
+            if now - last_vel_log >= 0.2:  # 10 Hz
                 last_vel_log = now
                 YASMIN_LOG_INFO(f"{tag} vel vx {vx:+.3f} vy {vy:+.3f} vyaw {vyaw:+.3f}")
             if now - last_log >= 1.0:
@@ -309,3 +308,4 @@ def approach_and_land(
         except Exception:
             ...
         blackboard.set("active_detector", "none")
+        blackboard.set("approach_descending", descending)

@@ -11,6 +11,7 @@ from __future__ import annotations
 from traceback import format_exc
 
 from nectar.actuators import StepperMotor
+from nectar.control import AltitudeSource
 from nectar.control.vehicle.drone import VehicleDrone
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
@@ -43,8 +44,15 @@ class PickupPackage(State):
                 blackboard, target, "package", align_yaw=cfg.pickup_align_yaw
             )
             if lock is None:
-                YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Approach failed")
-                return ABORT
+                altitude = drone.get_altitude(AltitudeSource.LIDAR)
+                if altitude is not None and altitude < 0.5:
+                    YASMIN_LOG_WARN(
+                        f"[PICKUP_PACKAGE] Detection lost, altitude from LiDAR: {altitude} m... Landing"
+                    )
+                    drone.land()
+                else:
+                    YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Approach failed")
+                    return ABORT
 
             drone.delay(cfg.gripper_wait_time)
             if not move_gripper(

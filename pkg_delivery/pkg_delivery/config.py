@@ -58,11 +58,11 @@ class Config:
     yolo_conf: float = 0.65
     # Min YOLO confidence for the delivery-base cross (DELIVER approach). Lower
     # than yolo_conf: with 0.65 some runs saw no cross at all and went to RTL.
-    # Tune from a --log_detections 1 flight (conf column, det-*.jpg).
+    # Tune from a --log-detections flight (conf column, det-*.jpg).
     cross_conf: float = 0.4
     # Image boxes (x1, y1, x2, y2 in camera_width x camera_height pixels) where
     # the drone sees its own legs; detections centered inside are dropped. Find
-    # them in a --log_detections 1 flight (det-*.jpg).
+    # them in a --log-detections flight (det-*.jpg).
     self_mask_px: tuple[tuple[int, int, int, int], ...] = ()
     base_class_name: str = "base"
     pkg_class_name: str = "package"
@@ -83,7 +83,7 @@ class Config:
     takeoff_max_retries: int = 5
 
     # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
-    map_altitude: float = 1.5  # takeoff frame
+    map_altitude: float = 2.5  # takeoff frame
     # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
     map_lane_length: float = 4.0
     map_speed: float = 0.3
@@ -100,7 +100,7 @@ class Config:
     duplicate_radius: float = 1.0  # closer than this to a handled package -> ignore
     # Kits sit on the Phase 4 roof: 1.5 m above the floor, the takeoff pad is
     # 0.5 m high, so the roof is 1.0 m above the takeoff frame.
-    map_package_surface_height_m: float | None = 1.0
+    map_package_surface_height_m: float | None = 1.5
     resume_precision: float = 0.15
     resume_timeout: float = 40.0
 
@@ -115,7 +115,10 @@ class Config:
     center_tolerance: float = 0.15  # m, horizontal error to start descending
     descend_tolerance: float = 0.05  # m, horizontal error allowed while descending
     descend_speed: float = 0.2
-    landing_altitude: float = 0.4  # above the target surface; below it, drone.land()
+    landing_altitude: float = 0.5  # above the target surface; below it, drone.land()
+    # Pickup only: if detection is lost while descending at or below this LiDAR
+    # height, land and continue instead of returning to launch.
+    pickup_recovery_altitude: float = 0.5
     center_confirm_frames: int = 3
     lost_timeout: float = 2.0  # target not seen for this long after the first match
     # Before the first match: time to acquire the target once the approach
@@ -151,7 +154,7 @@ class Config:
     # --- DELIVER_PACKAGE blind drop (navigation/blind_drop.py, --blind-drop)
     # True: skip the cross servo (camera blocked by the carried package) and
     # descend on the lidar over the configured base position instead.
-    blind_drop: bool = False
+    blind_drop: bool = True
     # Lidar reading (m) at which the gripper opens, hovering over the base.
     blind_drop_altitude: float = 0.5
     blind_drop_xy_tolerance: float = 0.25  # m from the base center to keep descending
@@ -161,10 +164,10 @@ class Config:
     pkg_catch_servo_pwm: int = 1500  # PWM value to close the gripper.
     pkg_drop_servo_pwm: int = 1000  # PWM value to release; calibrate for the gripper.
 
-    # --- Detection log (--log_detections 1): every FIND/PICKUP/DELIVER frame,
+    # --- Detection log (--log-detections): every FIND/PICKUP/DELIVER frame,
     # detection frames with the controller overlay and a CSV per state entry.
     # See pkg_delivery/detection_log/detection_logger.py.
-    log_detections: int = 0
+    log_detections: bool = False
     detections_dir: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/detections"
 
     # --- RTL
@@ -240,6 +243,7 @@ class SITLConfig(Config):
 
     connection_string: str = "tcp:127.0.0.1:5762"
     expect_lidar: bool = False
+    blind_drop: bool = False  # the blind descent needs a lidar, SITL has none
     image_source: str = "/down_camera"
     camera_fov_h: float = 87.0
     camera_fov_v: float = 58.0
@@ -258,6 +262,7 @@ class SITLConfig(Config):
     # YOLO loses the synthetic kit below ~0.6 m above it (conf < 0.1), so the
     # real 0.4 m never triggers land() in Gazebo.
     landing_altitude: float = 0.7
+    pickup_recovery_altitude: float = 0.8
     # Gazebo drone leg, top-left of /down_camera: YOLO calls it "package" at
     # up to 0.54 from 3 m (190 logged frames: centers in x 40-240, y 80-200).
     self_mask_px: tuple[tuple[int, int, int, int], ...] = ((20, 60, 260, 220),)
@@ -279,35 +284,6 @@ class SITLConfig(Config):
         6.0,
         0.51,
     )  # world (3.0, -1.0) pedestal
-
-
-@dataclass(frozen=True)
-class LaunchCommands:
-    """Shell commands that launch/task2.launch.py runs (same as the manual terminals).
-
-    Every field is the default of the launch argument with the same name, so any of
-    them can still be overridden with ``ros2 launch ... <field>:=<value>``.
-    """
-
-    # --- Isaac ROS container (terminal 1)
-    # Brings the container up when none is running. It is `docker run -it --rm`, so
-    # the launch holds its session open on a pseudo-TTY and the container is removed
-    # when the launch stops.
-    isaac_activate: str = "isaac-ros activate"
-    isaac_container: str = ""  # empty = first running container named *isaac_ros*
-    docker_user: str = "admin"
-    vslam_cmd: str = (
-        "ros2 launch isaac_ros_visual_slam isaac_ros_visual_slam_realsense.launch.py"
-    )
-    vslam_kill_pattern: str = "isaac_ros_visual_slam_realsense"  # pkill -f on shutdown
-
-    # --- Vision pose bridge to the Pixhawk (terminal 2); aliases are resolved
-    vp_cmd: str = "vp"
-
-    # --- Mission (terminal 3); `--config <profile>` is appended
-    task_cmd: str = "ros2 run pkg_delivery mangalarga"
-    task_config: str = "default"
-    mission_delay: float = 15.0  # s after VSLAM/vp start, so the EKF has vision
 
 
 CONFIG_PROFILES = {
