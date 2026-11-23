@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Teste pela webcam dos modelos YOLO + MobileNetV4 usados nos gestos."""
+"""Teste pela webcam dos gestos do HumanGuided.
+
+O modo vem do pose_mode do config.py (ou de --mode):
+    pose  -> YOLO-pose + ArmGestureDetector (gestos de braço)
+    hands -> YOLO + MobileNetV4 (gestos de mão)
+"""
 
 from __future__ import annotations
 
@@ -13,17 +18,66 @@ from typing import Optional
 
 import cv2
 import numpy as np
-import timm
 import torch
 from ultralytics import YOLO
 
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+PACKAGE_DIR = ROOT / "humano_enxame"
+if str(PACKAGE_DIR) not in sys.path:
+    sys.path.insert(0, str(PACKAGE_DIR))
 
-DEFAULT_HAND_MODEL = ROOT / "models" / "hand_detector" / "detector-treino-solis.pt"
+from arm_gesture_detector import ArmGestureDetector  # noqa: E402
+from config import Config  # noqa: E402
+
+DEFAULT_POSE_MODEL = ROOT / "models" / "pose" / "yolo11n-pose.pt"
+DEFAULT_HAND_MODEL = ROOT / "models" / "hand_detector" / "best.pt"
 DEFAULT_CLASSIFIER_MODEL = ROOT / "models" / "gesture_classifier" / "classificador-treino-solis.pt"
+
+
+# Braços no COCO-17, esquerda/direita DA PESSOA
+LEFT_ARM = ((5, 7), (7, 9))
+RIGHT_ARM = ((6, 8), (8, 10))
+COLOR_LEFT = (255, 160, 0)    # azul (BGR)
+COLOR_RIGHT = (0, 140, 255)   # laranja (BGR)
+
+
+class PoseTester:
+    """Replica o ramo pose_mode do _choose_command do HumanGuided."""
+
+    def __init__(
+        self,
+        pose_path: Path,
+        config: Config,
+        min_det_conf: float = 0.5,
+        device: Optional[str] = None,
+    ) -> None:
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.config = config
+        self.min_det_conf = min_det_conf
+        self.arm_detector = ArmGestureDetector(str(pose_path), device=self.device)
+        self.detections: list[dict] = []
+        self.gestures: Optional[tuple[Optional[str], Optional[str]]] = None
+
+    def choose_command(self, frame: np.ndarray) -> str:
+        detector = self.arm_detector
+        command = detector.detect(frame, self.min_det_conf)
+
+        self.gestures = detector._last_states
+        self.detections = []
+        if detector._last_kpts is not None:
+            self.detections.append(
+                {
+                    "box": tuple(detector._last_boxes[0]),
+                    "kpts": detector._last_kpts,
+                    "kconf": detector._last_kconf,
+                    "raw": detector._last_raw_gesture,
+                }
+            )
+
+        if command == "Camera_switch" and not self.config.camera_switch_enabled:
+            return "Nothing"
+        return command
 
 
 class GestureTester:
@@ -38,6 +92,8 @@ class GestureTester:
         device: Optional[str] = None,
         imgsz: int = 416,
     ) -> None:
+        import timm  # só o modo mãos precisa
+
         self.device = torch.device(
             device or ("cuda" if torch.cuda.is_available() else "cpu")
         )
@@ -150,7 +206,7 @@ class GestureTester:
         return self.gestures
 
     def choose_command(self, frame: np.ndarray) -> str:
-        """Mapeamento de gestos para comandos enviado pelo usuário."""
+        """Mesmo mapeamento (mão direita, mão esquerda) do HumanGuided."""
         match self.detection_unpacking(frame):
             case ("l", "l"):
                 return "Land"
@@ -158,20 +214,44 @@ class GestureTester:
                 return "Up"
             case ("fechada", "fechada"):
                 return "Down"
-            case ("fechada", "l"):
+            case ("l", "fechada"):
                 return "Foreward"
-            case ("aberta", "l"):
+            case ("l", "aberta"):
                 return "Backward"
-            case ("aberta", "fechada"):
-                return "Left"
             case ("fechada", "aberta"):
+                return "Left"
+            case ("aberta", "fechada"):
                 return "Right"
-            case ("fechada", "indicador"):
-                return "Yawl_left"
             case ("indicador", "fechada"):
+                return "Yawl_left"
+            case ("fechada", "indicador"):
                 return "Yawl_right"
+            case ("indicador", "l"):
+                return "Return"
             case _:
                 return "Nothing"
+
+
+def draw_panel(image: np.ndarray, lines: list[str]) -> None:
+    panel_width = min(390, image.shape[1] - 20)
+    panel_height = 8 + 27 * len(lines)
+    x1, y1 = image.shape[1] - panel_width - 10, 10
+    roi = image[y1:y1 + panel_height, x1:x1 + panel_width]
+    if roi.size:
+        image[y1:y1 + panel_height, x1:x1 + panel_width] = cv2.addWeighted(
+            roi, 0.25, np.zeros_like(roi), 0.75, 0
+        )
+    for row, line in enumerate(lines):
+        cv2.putText(
+            image,
+            line,
+            (x1 + 9, y1 + 22 + row * 27),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
 
 
 def draw_overlay(
@@ -214,32 +294,52 @@ def draw_overlay(
         f"Inferencia: {inference_fps:.1f} FPS | Tela: {display_fps:.1f} FPS",
         "Q/ESC: sair",
     ]
-    panel_width = min(390, image.shape[1] - 20)
-    panel_height = 116
-    x1, y1 = image.shape[1] - panel_width - 10, 10
-    roi = image[y1:y1 + panel_height, x1:x1 + panel_width]
-    if roi.size:
-        image[y1:y1 + panel_height, x1:x1 + panel_width] = cv2.addWeighted(
-            roi, 0.25, np.zeros_like(roi), 0.75, 0
-        )
-    for row, line in enumerate(lines):
-        cv2.putText(
-            image,
-            line,
-            (x1 + 9, y1 + 22 + row * 27),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            (255, 255, 255),
-            2,
-            cv2.LINE_AA,
-        )
+    draw_panel(image, lines)
+    return image
+
+
+def draw_pose_overlay(
+    frame: np.ndarray,
+    tester: PoseTester,
+    command: str,
+    *,
+    detections: list[dict],
+    gestures: Optional[tuple[Optional[str], Optional[str]]],
+    inference_fps: float = 0.0,
+    display_fps: float = 0.0,
+) -> np.ndarray:
+    image = frame.copy()
+    min_kpt_conf = tester.arm_detector.pose_cfg.min_kpt_conf
+    raw = None
+    for detection in detections:
+        raw = detection["raw"]
+        x1, y1, x2, y2 = detection["box"]
+        cv2.rectangle(image, (x1, y1), (x2, y2), (40, 220, 40), 2)
+        kpts, ok = detection["kpts"], detection["kconf"] >= min_kpt_conf
+        for arm, color in ((LEFT_ARM, COLOR_LEFT), (RIGHT_ARM, COLOR_RIGHT)):
+            for a, b in arm:
+                if ok[a] and ok[b]:
+                    cv2.line(image, tuple(map(int, kpts[a])), tuple(map(int, kpts[b])),
+                             color, 3, cv2.LINE_AA)
+            for i in {i for pair in arm for i in pair}:
+                if ok[i]:
+                    cv2.circle(image, tuple(map(int, kpts[i])), 6, color, -1, cv2.LINE_AA)
+
+    left, right = gestures or (None, None)
+    draw_panel(image, [
+        f"Comando: {command}",
+        f"Gesto pose: {raw or '-'}",
+        f"Braco E | D: {left or '-'} | {right or '-'}",
+        f"Inferencia: {inference_fps:.1f} FPS | Tela: {display_fps:.1f} FPS",
+        "Q/ESC: sair",
+    ])
     return image
 
 
 class AsyncInference:
     """Executa uma inferencia por vez e mantem somente o quadro mais recente."""
 
-    def __init__(self, tester: GestureTester) -> None:
+    def __init__(self, tester: GestureTester | PoseTester) -> None:
         self.tester = tester
         self._condition = threading.Condition()
         self._frame: Optional[np.ndarray] = None
@@ -310,24 +410,41 @@ class AsyncInference:
                 self._inference_fps = 1.0 / elapsed
 
 
+def _parse_camera(value: str) -> int | str:
+    return int(value) if value.isdigit() else value
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--camera", type=int, default=0,
-                        help="índice da webcam OpenCV (padrão: 0)")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--camera", type=_parse_camera, default=0,
+                        help="índice da webcam ou caminho /dev/v4l/by-id/... (padrão: 0)")
+    parser.add_argument("--mode", choices=("config", "pose", "hands"), default="config",
+                        help="config = usa o pose_mode do config.py (padrão)")
+    parser.add_argument("--pose-model", type=Path, default=DEFAULT_POSE_MODEL)
     parser.add_argument("--hand-model", type=Path, default=DEFAULT_HAND_MODEL)
     parser.add_argument("--classifier-model", type=Path,
                         default=DEFAULT_CLASSIFIER_MODEL)
-    parser.add_argument("--min-det-conf", type=float, default=0.5)
+    parser.add_argument("--min-det-conf", type=float, default=None,
+                        help="padrão: min_det_conf do config.py")
     parser.add_argument("--min-cls-conf", type=float, default=0.5)
     parser.add_argument("--imgsz", type=int, default=416,
-                        help="resolucao YOLO; use 640 para priorizar precisao")
+                        help="[hands] resolucao YOLO; use 640 para priorizar precisao")
     parser.add_argument("--torch-threads", type=int, default=min(4, os.cpu_count() or 1),
                         help="threads de CPU do PyTorch")
     parser.add_argument("--device", default=None,
                         help="por exemplo: cpu, cuda ou cuda:0")
     args = parser.parse_args()
 
-    for model_path in (args.hand_model, args.classifier_model):
+    config = Config()
+    pose_mode = config.pose_mode if args.mode == "config" else args.mode == "pose"
+    min_det_conf = config.min_det_conf if args.min_det_conf is None else args.min_det_conf
+
+    model_paths = (
+        (args.pose_model,) if pose_mode else (args.hand_model, args.classifier_model)
+    )
+    for model_path in model_paths:
         if not model_path.is_file():
             print(f"Modelo não encontrado: {model_path}")
             return 1
@@ -339,17 +456,24 @@ def main() -> int:
         pass
 
     print("Carregando os modelos; a primeira inicializacao pode demorar...", flush=True)
-    tester = GestureTester(
-        args.hand_model,
-        args.classifier_model,
-        min_det_conf=args.min_det_conf,
-        min_cls_conf=args.min_cls_conf,
-        device=args.device,
-        imgsz=args.imgsz,
-    )
+    if pose_mode:
+        tester = PoseTester(
+            args.pose_model, config, min_det_conf=min_det_conf, device=args.device
+        )
+        draw = draw_pose_overlay
+    else:
+        tester = GestureTester(
+            args.hand_model,
+            args.classifier_model,
+            min_det_conf=min_det_conf,
+            min_cls_conf=args.min_cls_conf,
+            device=args.device,
+            imgsz=args.imgsz,
+        )
+        draw = draw_overlay
     camera = cv2.VideoCapture(args.camera)
     if not camera.isOpened():
-        print(f"Não foi possível abrir a webcam de índice {args.camera}.")
+        print(f"Não foi possível abrir a webcam {args.camera}.")
         return 1
 
     camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -357,7 +481,7 @@ def main() -> int:
     inference = AsyncInference(tester)
     inference.start()
     print(
-        f"Dispositivo: {tester.device}; YOLO imgsz={args.imgsz}; "
+        f"Modo: {'POSE' if pose_mode else 'MAOS'}; Dispositivo: {tester.device}; "
         f"threads CPU={max(1, args.torch_threads)}; "
         f"webcam={int(camera.get(cv2.CAP_PROP_FRAME_WIDTH))}x"
         f"{int(camera.get(cv2.CAP_PROP_FRAME_HEIGHT))}."
@@ -383,7 +507,7 @@ def main() -> int:
                 return 1
             cv2.imshow(
                 "Teste de gestos",
-                draw_overlay(
+                draw(
                     frame, tester, command, detections=detections,
                     gestures=gestures, inference_fps=inference_fps,
                     display_fps=display_fps,

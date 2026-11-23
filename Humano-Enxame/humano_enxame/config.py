@@ -9,7 +9,16 @@ class Config:
     # False mantém as configurações para o drone real.
     sim_mode: bool = False
     pose_mode: bool = True
-    with_c920: bool = False
+    with_c920: bool = True
+
+    # ID DAS CAMERAS: 
+    main_camera_device: int | str | None = None   # None = acha a C920 pelo nome
+    side_camera_device: int | str = 2
+
+    # CAMERA LATERAL
+    camera_switch_enabled: bool = True
+    side_camera_side: str = 'left'
+    camera_switch_cooldown: float = 2.0
 
     # VALORES DE INITIALIZE
     image_width: float = 500.0
@@ -56,14 +65,15 @@ class Config:
     right_treshold: int = field(init=False)
     yawl_left_treshold: int = field(init=False)
     yawl_right_treshold: int = field(init=False)
+    camera_switch_treshold: int = field(init=False)
 
     # Velocidades dos comandos de gesto (m/s e rad/s)
-    up_velocity: float = 0.15
-    down_velocity: float = -0.15
-    foreward_velocity: float = 0.15
-    backward_velocity: float = -0.15
-    lateral_velocity: float = 0.1
-    yaw_velocity: float = 0.25 * 3.14
+    up_velocity: float = 0.2
+    down_velocity: float = -0.2
+    foreward_velocity: float = 0.2
+    backward_velocity: float = -0.2
+    lateral_velocity: float = 0.25
+    yaw_velocity: float = 0.1 * 3.14
 
     # Tempo para ativação do gesto de RETURN (segundos)
     seconds_hold_gesture: float = 2.0
@@ -106,8 +116,27 @@ class Config:
     sim_image_source: str = 'webcam'
     sim_camera_device_index: int = 1
 
+    @property
+    def axis_sign(self) -> float:
+        return -1.0 if self.with_c920 else 1.0
+
+    @property
+    def main_camera_axis(self) -> tuple[float, float]:
+        """Para onde a câmera principal aponta no corpo do drone (x=frente, y=esquerda)."""
+        return (self.axis_sign, 0.0)
+
+    @property
+    def side_camera_axis(self) -> tuple[float, float]:
+        """Para onde a câmera lateral aponta no corpo do drone (x=frente, y=esquerda)."""
+        return (0.0, 1.0 if self.side_camera_side == 'left' else -1.0)
+
     def __post_init__(self):
-        """Calcula os thresholds de acordo com o modo de detecção."""
+        """Valida o lado da câmera e calcula os thresholds do modo de detecção."""
+
+        if self.side_camera_side not in ('left', 'right'):
+            raise ValueError(
+                f"side_camera_side deve ser 'left' ou 'right', recebido: {self.side_camera_side!r}"
+            )
 
         if self.pose_mode:
             thresholds = {
@@ -121,6 +150,7 @@ class Config:
                 "right_treshold": 7,
                 "yawl_left_treshold": 7,
                 "yawl_right_treshold": 7,
+                "camera_switch_treshold": 15,
             }
         else:
             thresholds = {
@@ -134,6 +164,7 @@ class Config:
                 "right_treshold": 5,
                 "yawl_left_treshold": 5,
                 "yawl_right_treshold": 5,
+                "camera_switch_treshold": 15,
             }
 
         for name, value in thresholds.items():

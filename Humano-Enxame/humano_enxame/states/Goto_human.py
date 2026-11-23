@@ -28,9 +28,11 @@ class Goto_human(State):
         camera = blackboard["camera"]
 
         try:
-            yasmin.YASMIN_LOG_INFO(f"Drone doing yawl to the right..")
+            yasmin.YASMIN_LOG_INFO(
+                f"Drone doing yawl to the {'left' if cfg.with_c920 else 'right'}.."
+            )
             reached = drone.move_to(
-                yaw=-90.0,
+                yaw=cfg.axis_sign * -90.0,
                 reference=MoveReference.BODY,
                 timeout=15.0,
             )
@@ -38,9 +40,9 @@ class Goto_human(State):
                 yasmin.YASMIN_LOG_ERROR(f"Failed to yawl")
                 return ABORT
 
-            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined y = {cfg.drone_y_value} ")
+            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined y = {cfg.axis_sign * cfg.drone_y_value} ")
             reached = drone.move_to(
-                y=cfg.drone_y_value,
+                y=cfg.axis_sign * cfg.drone_y_value,
                 reference=MoveReference.BODY,
                 timeout=30,
             )
@@ -49,9 +51,9 @@ class Goto_human(State):
                 return ABORT
 
             
-            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined x = {cfg.drone_x_value} ")
+            yasmin.YASMIN_LOG_INFO(f"Drone aligning on defined x = {cfg.axis_sign * cfg.drone_x_value} ")
             reached = drone.move_to(
-                x=cfg.drone_x_value,
+                x=cfg.axis_sign * cfg.drone_x_value,
                 reference=MoveReference.BODY,
                 timeout=30,
             )

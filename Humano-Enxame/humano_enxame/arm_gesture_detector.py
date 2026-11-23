@@ -7,8 +7,9 @@ drone quase nunca enxerga o corpo inteiro. Quadril/joelhos/tornozelos são ignor
 Gestos (mesma ordem do dataset):
     Left      -> braço ESQUERDO estendido para o lado + mão direita no peito
     Right     -> braço DIREITO estendido para o lado + mão esquerda no peito
-    Foreward  -> os dois braços à frente (punhos na frente do tronco, SEM cruzar)
-    Backward  -> braços cruzados em X sobre o peito
+    Foreward  -> braço DIREITO levantado + braço esquerdo para baixo
+    Backward  -> braço ESQUERDO levantado + braço direito para baixo
+    Camera_switch -> os dois punhos na frente do tronco (troca câmera principal/lateral)
     Up        -> os dois braços levantados
     Down      -> os dois braços estendidos para baixo
     Land      -> uma mão no peito + outro braço para baixo
@@ -23,7 +24,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-GESTURES = ("Left", "Right", "Foreward", "Backward", "Up", "Down", "Land")
+GESTURES = ("Left", "Right", "Foreward", "Backward", "Up", "Down", "Land", "Camera_switch")
 NOTHING = "Nothing"
 
 # índices COCO-17 usados
@@ -145,10 +146,12 @@ def classify_arm_gesture(kxy, kconf, cfg: PoseConfig):
         gesture = "Return"
     elif L == "down" and R == "front":
         gesture = "Land"
-    elif (L, R) in [("down", "up"), ("up", "down")]:
+    elif L == "down" and R == "up":
         gesture = "Foreward"
-    elif L == "front" and R == "front":
+    elif L == "up" and R == "down":
         gesture = "Backward"
+    elif L == "front" and R == "front":
+        gesture = "Camera_switch"
     elif L == "up" and R == "side":
         gesture = "Yawl_right"
     elif L == "side" and R == "up":
@@ -181,7 +184,8 @@ class ArmGestureDetector:
     def detect(self, frame, min_det_conf: float | None = None):
         """
         Recebe uma imagem em BGR e retorna uma string:
-        'Left' | 'Right' | 'Foreward' | 'Backward' | 'Up' | 'Down' | 'Land' | 'Nothing'
+        'Left' | 'Right' | 'Foreward' | 'Backward' | 'Up' | 'Down' | 'Land' |
+        'Camera_switch' | 'Nothing'
         """
         cfg = self.pose_cfg
         det = self._pose_model(

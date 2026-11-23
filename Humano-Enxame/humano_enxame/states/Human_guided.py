@@ -43,6 +43,12 @@ class HumanGuided(State):
         self.command_times = 0
         self.command = ""
         self.last_command = ""
+
+        # Troca de câmera por gesto
+        self._using_side_camera = False
+        self._switch_armed = True       # só rearma quando o gesto de troca é solto
+        self._last_switch_time = 0.0
+
         if not self.config.pose_mode:
             self.device = torch.device(
                 "cuda" if torch.cuda.is_available() else "cpu"
@@ -95,7 +101,10 @@ class HumanGuided(State):
             )
             return ABORT
 
-        camera = blackboard["camera"]
+        main_camera = blackboard["camera"]
+        side_camera = blackboard["side_camera"] if "side_camera" in blackboard else None
+        camera = main_camera
+        self._using_side_camera = False
 
         if cfg.save_images and self._saver is None:
             try:
@@ -123,6 +132,9 @@ class HumanGuided(State):
                 self.command = self._choose_command(frame, cfg)
                 self._update_treshold()
 
+                if self.command != "Camera_switch":
+                    self._switch_armed = True
+
                 if self._saver is not None:
                     self._save_images(frame)
 
@@ -144,7 +156,7 @@ class HumanGuided(State):
                         if self.command_times >= cfg.land_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mLanding!\033[0m")
                             drone.land()
-                            drone.takeoff(1.7, max_retries=10, timeout=9.67, precision=0.2) #67
+                            drone.takeoff(1.7, max_retries=10, timeout=7, precision=0.2) #67
                             if "home_takeoff" in blackboard:
                                 drone.set_takeoff_position(blackboard["home_takeoff"])
                                 yasmin.YASMIN_LOG_INFO("Restored home takeoff origin after re-takeoff")
@@ -165,24 +177,24 @@ class HumanGuided(State):
                     case "Foreward":  # Foreward
                         if self.command_times >= cfg.foreward_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving Foward!\033[0m")
-                            drone.move_velocity(cfg.foreward_velocity, 0, 0)
+                            self._move_horizontal(drone, cfg, forward=cfg.foreward_velocity)
                             self.last_command = self.command                        
 
                     case "Backward":  # Backward
                         if self.command_times >= cfg.backward_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving Backwards!\033[0m")
-                            drone.move_velocity(cfg.backward_velocity, 0, 0)
+                            self._move_horizontal(drone, cfg, forward=cfg.backward_velocity)
                             self.last_command = self.command                        
 
                     case "Left":  # Left
                         if self.command_times >= cfg.left_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving to Left!\033[0m")
-                            drone.move_velocity(0, -cfg.lateral_velocity, 0)
+                            self._move_horizontal(drone, cfg, right=cfg.lateral_velocity)
                             self.last_command = self.command                        
                     case "Right":  # Right
                         if self.command_times >= cfg.right_treshold:
                             yasmin.YASMIN_LOG_INFO(f"\033[92mMoving to Right!\033[0m")
-                            drone.move_velocity(0, cfg.lateral_velocity, 0)
+                            self._move_horizontal(drone, cfg, right=-cfg.lateral_velocity)
                             self.last_command = self.command                        
 
                     case "Yawl_left": # yawl left
@@ -197,6 +209,15 @@ class HumanGuided(State):
                             drone.move_velocity(vyaw=-cfg.yaw_velocity)
                             self.last_command = self.command
 
+                    case "Camera_switch":
+                        drone.move_velocity(0, 0, 0) # fica parado durante o gesto de troca
+                        if (
+                            self._switch_armed
+                            and self.command_times >= cfg.camera_switch_treshold
+                            and time.monotonic() - self._last_switch_time >= cfg.camera_switch_cooldown
+                        ):
+                            camera = self._switch_camera(cfg, camera, main_camera, side_camera)
+
                     case "Nothing":
                         drone.move_velocity(0, 0, 0) #fica parado caso perca detecção
                         continue
@@ -204,6 +225,50 @@ class HumanGuided(State):
         except Exception as e:
             yasmin.YASMIN_LOG_INFO(f"ERROR DUE TO: {e}")
             return ABORT
+
+    def _move_horizontal(self, drone, cfg : Config, forward=0.0, right=0.0):
+        """
+        Move no plano horizontal em relação à câmera ativa: forward = para onde ela
+        aponta, right = direita da imagem (esquerda da pessoa que está de frente).
+        """
+        ax, ay = cfg.side_camera_axis if self._using_side_camera else cfg.main_camera_axis
+        # corpo em FLU: se a câmera aponta para (ax, ay), a direita dela é (ay, -ax)
+        drone.move_velocity(forward * ax + right * ay, forward * ay - right * ax, 0)
+
+    def _camera_name(self, cfg : Config, side : bool) -> str:
+        if not side:
+            return "PRINCIPAL"
+        return f"LATERAL {'ESQUERDA' if cfg.side_camera_side == 'left' else 'DIREITA'}"
+
+    def _switch_camera(self, cfg : Config, camera, main_camera, side_camera):
+        """Alterna entre câmera principal e lateral. Retorna a câmera que fica ativa."""
+        self._switch_armed = False
+        self._last_switch_time = time.monotonic()
+        self.command_times = 0
+
+        if side_camera is None:
+            yasmin.YASMIN_LOG_WARN("Troca de câmera ignorada: câmera lateral indisponível")
+            return camera
+
+        to_side = not self._using_side_camera
+        new_camera = side_camera if to_side else main_camera
+        old_name = self._camera_name(cfg, self._using_side_camera)
+        new_name = self._camera_name(cfg, to_side)
+
+        # descarta quadros velhos do buffer e confirma que a nova câmera está viva
+        try:
+            for _ in range(5):
+                if new_camera.take_photo() is None:
+                    raise RuntimeError("sem imagem")
+        except Exception as e:
+            yasmin.YASMIN_LOG_ERROR(
+                f"Falha ao trocar para câmera {new_name}: {e}. Mantendo {old_name}"
+            )
+            return camera
+
+        self._using_side_camera = to_side
+        yasmin.YASMIN_LOG_INFO(f"\033[96mCAMERA TROCADA: {old_name} -> {new_name}\033[0m")
+        return new_camera
 
     def _detection_unpacking(self, frame, cfg : Config):
         """
@@ -316,6 +381,9 @@ class HumanGuided(State):
             self._last_gestures = self._arm_detector._last_states
 
             yasmin.YASMIN_LOG_INFO(f"resultado: {command}")
+
+            if command == "Camera_switch" and not cfg.camera_switch_enabled:
+                return "Nothing"
             return command
             
     def _save_images(self, frame):
