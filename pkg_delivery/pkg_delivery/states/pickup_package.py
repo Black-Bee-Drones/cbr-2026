@@ -41,7 +41,7 @@ class PickupPackage(State):
             )
             if lock is None:
                 altitude = drone.get_altitude(AltitudeSource.LIDAR)
-                if altitude is not None and altitude < 0.5:
+                if altitude is not None and altitude < cfg.pickup_recovery_altitude:
                     YASMIN_LOG_WARN(
                         f"[PICKUP_PACKAGE] Detection lost, altitude from LiDAR: {altitude} m... Landing"
                     )

@@ -265,8 +265,8 @@ class SITLConfig(Config):
     pickup_align_yaw: bool = False
     # YOLO loses the synthetic kit below ~0.6 m above it (conf < 0.1), so the
     # real 0.4 m never triggers land() in Gazebo.
-    landing_altitude: float = 0.7
-    pickup_recovery_altitude: float = 0.8
+    landing_altitude: float = 1.7
+    pickup_recovery_altitude: float = 2.0
     # Gazebo drone leg, top-left of /down_camera: YOLO calls it "package" at
     # up to 0.54 from 3 m (190 logged frames: centers in x 40-240, y 80-200).
     self_mask_px: tuple[tuple[int, int, int, int], ...] = ((20, 60, 260, 220),)
