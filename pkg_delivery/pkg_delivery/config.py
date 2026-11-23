@@ -74,7 +74,7 @@ class Config:
     # After takeoff: BODY move (x back, y left), then turn in place.
     takeoff_offset_x: float = -1.0
     takeoff_offset_y: float = 1.0
-    map_yaw_deg: float = -90.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
+    map_yaw_deg: float = 90.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
     # Re-takeoff after landing on a base: altitude above that base.
     retakeoff_height: float = 1.0
     retakeoff_timeout: float = (
@@ -83,7 +83,7 @@ class Config:
     takeoff_max_retries: int = 5
 
     # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
-    map_altitude: float = 2.5  # takeoff frame
+    map_altitude: float = 1.5  # takeoff frame
     # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
     map_lane_length: float = 4.0
     map_speed: float = 0.3
