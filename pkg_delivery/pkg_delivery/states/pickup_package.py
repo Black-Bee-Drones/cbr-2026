@@ -52,7 +52,7 @@ class PickupPackage(State):
 
             drone.delay(cfg.gripper_wait_time)
             if not drone.do_servo(
-                aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_open
+                aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_close
             ):
                 YASMIN_LOG_ERROR("Servo did not open")
                 return ABORT
