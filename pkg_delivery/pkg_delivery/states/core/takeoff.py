@@ -1,7 +1,5 @@
-from traceback import format_exc
-
 from nectar.control import MoveReference, VehicleDrone
-from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
+from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
 from pkg_delivery.config import Config

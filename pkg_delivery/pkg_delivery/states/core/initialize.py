@@ -1,6 +1,6 @@
 import pathlib
-from concurrent.futures import ThreadPoolExecutor
 import time
+from concurrent.futures import ThreadPoolExecutor
 from traceback import format_exc
 
 import numpy as np
@@ -20,7 +20,6 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 from pkg_delivery.battery_telemetry import VoltageMonitor
 from pkg_delivery.config import Config
 from pkg_delivery.detection_log import DetectionLogger
-from pkg_delivery.gripper import make_stepper, move_gripper
 from pkg_delivery.navigation.common import bb_get
 from pkg_delivery.utils import detect_takeoff_objects
 
