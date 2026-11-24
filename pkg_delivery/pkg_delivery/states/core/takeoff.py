@@ -29,58 +29,51 @@ class Takeoff(State):
         drone: VehicleDrone = blackboard.get("drone")
         config: Config = blackboard.get("config")
 
-        try:
-            home = home_from_drone(drone)
-            if home is None:
-                YASMIN_LOG_ERROR("[TAKEOFF] No vision pose to use as the takeoff reference")
-                return CANCEL
-
-            if config.confirm_takeoff:
-                input("\nArrancada do Mangalarga... Enter to proceed")
-
-            YASMIN_LOG_INFO(f"[TAKEOFF] Taking off to {config.takeoff_height} m")
-            if not drone.takeoff(config.takeoff_height, max_retries=config.takeoff_max_retries):
-                YASMIN_LOG_ERROR("[TAKEOFF] Takeoff failed")
-                return CANCEL
-            hold(drone)
-            drone.set_takeoff_position(home)
-            blackboard.set("takeoff_pose", home)
-            YASMIN_LOG_INFO(
-                f"[TAKEOFF] Reference = first takeoff ({home.position.x:.2f}, "
-                f"{home.position.y:.2f}, {home.position.z:.2f}, yaw={home.yaw:.2f})"
-            )
-
-            YASMIN_LOG_INFO(
-                f"[TAKEOFF] BODY move x={config.takeoff_offset_x} y={config.takeoff_offset_y}"
-            )
-            if not drone.move_to(
-                x=config.takeoff_offset_x,
-                y=config.takeoff_offset_y,
-                z=0.0,
-                reference=MoveReference.BODY,
-            ):
-                YASMIN_LOG_ERROR("[TAKEOFF] Offset move failed")
-                return ABORT
-
-            YASMIN_LOG_INFO(f"[TAKEOFF] BODY yaw {config.map_yaw_deg} deg")
-            if not drone.move_to(
-                x=0.0,
-                y=0.0,
-                z=0.0,
-                yaw=config.map_yaw_deg,
-                reference=MoveReference.BODY,
-            ):
-                YASMIN_LOG_ERROR("[TAKEOFF] Yaw move failed")
-                return ABORT
-
-            hold(drone)
-            YASMIN_LOG_INFO("[TAKEOFF] Done")
-            return SUCCEED
-
-        except KeyboardInterrupt:
-            YASMIN_LOG_WARN("KeyboardInterrupt received: task canceled by user")
+        home = home_from_drone(drone)
+        if home is None:
+            YASMIN_LOG_ERROR("[TAKEOFF] No vision pose to use as the takeoff reference")
             return CANCEL
 
-        except Exception:
-            YASMIN_LOG_ERROR(format_exc())
+        if config.confirm_takeoff:
+            input("\nArrancada do Mangalarga... Enter to proceed")
+
+        YASMIN_LOG_INFO(f"[TAKEOFF] Taking off to {config.takeoff_height} m")
+        if not drone.takeoff(
+            config.takeoff_height, max_retries=config.takeoff_max_retries
+        ):
+            YASMIN_LOG_ERROR("[TAKEOFF] Takeoff failed")
+            return CANCEL
+        hold(drone)
+        drone.set_takeoff_position(home)
+        blackboard.set("takeoff_pose", home)
+        YASMIN_LOG_INFO(
+            f"[TAKEOFF] Reference = first takeoff ({home.position.x:.2f}, "
+            f"{home.position.y:.2f}, {home.position.z:.2f}, yaw={home.yaw:.2f})"
+        )
+
+        YASMIN_LOG_INFO(
+            f"[TAKEOFF] BODY move x={config.takeoff_offset_x} y={config.takeoff_offset_y}"
+        )
+        if not drone.move_to(
+            x=config.takeoff_offset_x,
+            y=config.takeoff_offset_y,
+            z=0.0,
+            reference=MoveReference.BODY,
+        ):
+            YASMIN_LOG_ERROR("[TAKEOFF] Offset move failed")
             return ABORT
+
+        YASMIN_LOG_INFO(f"[TAKEOFF] BODY yaw {config.map_yaw_deg} deg")
+        if not drone.move_to(
+            x=0.0,
+            y=0.0,
+            z=0.0,
+            yaw=config.map_yaw_deg,
+            reference=MoveReference.BODY,
+        ):
+            YASMIN_LOG_ERROR("[TAKEOFF] Yaw move failed")
+            return ABORT
+
+        hold(drone)
+        YASMIN_LOG_INFO("[TAKEOFF] Done")
+        return SUCCEED
