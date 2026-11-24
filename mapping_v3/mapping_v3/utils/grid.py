@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Dict, List, Tuple, Optional
+from typing import List, Tuple, Optional
 from mapping_v3.custom_types import Waypoint
 from mapping_v3.config import Config as cfg
 
@@ -18,9 +18,9 @@ class Grid:
     """
     def __init__(
         self,
-        search_width: float = 5.0,
-        search_height: float = 5.0,
-        grid_spacing: float = 1.25,
+        search_width: float = cfg.search_area_width,
+        search_height: float = cfg.search_area_height,
+        grid_spacing: float = cfg.grid_spacing,
         start_offset: Tuple[float, float] = (0.0, 0.0),
     ) -> None:
         self.search_width = search_width
@@ -46,8 +46,9 @@ class Grid:
         """
         waypoints: List[Waypoint] = []
 
-        grid_col = int(self.search_width/self.grid_spacing)
-        grid_row = int(self.search_height/self.grid_spacing)
+        eps = 1e-9
+        grid_col = int(self.search_width / self.grid_spacing + eps) + 1
+        grid_row = int(self.search_height / self.grid_spacing + eps) + 1
 
         n_waypoints = grid_col*grid_row
 
@@ -58,8 +59,8 @@ class Grid:
             else:
                 row = (grid_row-1) - (wp%grid_row)
 
-            x_wp = self.start_offset[0] - self.grid_spacing*row
-            y_wp = self.start_offset[1] + self.grid_spacing*col
+            x_wp = (self.start_offset[0] - self.grid_spacing*row)
+            y_wp = (self.start_offset[1] + self.grid_spacing*col)
 
             waypoints.append({
                 "x": x_wp,

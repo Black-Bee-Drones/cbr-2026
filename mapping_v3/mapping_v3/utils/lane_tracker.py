@@ -156,11 +156,7 @@ class LaneTracker:
                 vz = 0.0  # above base: dont go for search_alt
         else:
             self._rej_t = None
-        vyaw = self._pids["yaw"].update(-dyaw)
-
-        yasmin.YASMIN_LOG_INFO(
-            f"GR dz={dz} vz={vz} "
-        )
+        vyaw = 0
 
         return (vx, vy, vz, vyaw), (dx, dy, dz)
 

@@ -12,18 +12,18 @@ class Config:
     grid_spacing: float = 1.25
     grid_start_offset: tuple[float, float] = (-0.75, 0.5)
 
-    controler_p_xy = 0.41
+    controler_p_xy = 0.31
     controler_i_xy = 0.0
     controler_d_xy = 0.0
     controler_output_limits_xy = (-0.44, 0.44)
     controler_integral_limits = (-0.10, 0.10)
 
-    search_alt: float = 2.4
+    search_alt: float = 2.7
     center_alt: float = 1.4
     altitude_tolerance: float = 0.1
     position_tolerance: float = 0.14
     search_timeout: float = 60.0
-    takeoff_altitude: float = 1.5
+    takeoff_altitude: float = 1.9
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
     takeoff_precision: float = 0.2

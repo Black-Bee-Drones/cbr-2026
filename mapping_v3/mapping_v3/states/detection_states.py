@@ -212,6 +212,7 @@ class CenterOnDetection(State):
                 and abs(erro_y) <= cfg.center_threshold
             ):
                 yasmin.YASMIN_LOG_INFO("Phase 1 successfull, changing into phase 2...")
+                drone.delay(0.8)
                 return True
 
         drone.move_velocity(0.0, 0.0, 0.0, 0.0)

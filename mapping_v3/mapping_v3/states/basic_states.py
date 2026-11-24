@@ -194,16 +194,18 @@ class Takeoff(State):
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
+
+        ok = drone.takeoff(
+            altitude=cfg.takeoff_altitude,
+            max_retries=cfg.takeoff_max_retries,
+            timeout=cfg.takeoff_timeout,
+            precision=cfg.takeoff_precision,
+        )
+        
         try:
             # input("mestre solis sabe das coisas (enter pra dar takeoff) ")
-            ok = drone.takeoff(
-                altitude=cfg.takeoff_altitude,
-                max_retries=cfg.takeoff_max_retries,
-                timeout=cfg.takeoff_timeout,
-                precision=cfg.takeoff_precision,
-            )
-            drone.move_to(yaw=180)
-            drone.set_takeoff_position()
+            #drone.move_to(yaw=180)
+            #drone.set_takeoff_position()
 
             if not ok:
                 yasmin.YASMIN_LOG_ERROR(
@@ -416,6 +418,7 @@ class ReturnToLaunch(State):
                 and abs(erro_y) <= cfg.center_threshold
             ):
                 yasmin.YASMIN_LOG_INFO("Phase 1 successfull, changing into phase 2...")
+                drone.delay(0.8)
                 return True
 
         drone.move_velocity(0.0, 0.0, 0.0, 0.0)
