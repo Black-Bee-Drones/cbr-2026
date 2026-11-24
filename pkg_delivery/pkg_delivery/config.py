@@ -118,7 +118,7 @@ class Config:
     landing_altitude: float = 0.5  # above the target surface; below it, drone.land()
     # Pickup only: if detection is lost while descending at or below this LiDAR
     # height, land and continue instead of returning to launch.
-    pickup_recovery_altitude: float = 0.5
+    pickup_recovery_altitude: float = 1.0
     center_confirm_frames: int = 3
     lost_timeout: float = 2.0  # target not seen for this long after the first match
     # Before the first match: time to acquire the target once the approach

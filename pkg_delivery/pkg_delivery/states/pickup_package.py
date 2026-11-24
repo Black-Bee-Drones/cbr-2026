@@ -47,7 +47,10 @@ class PickupPackage(State):
                     )
                     drone.land()
                 else:
-                    YASMIN_LOG_ERROR("[PICKUP_PACKAGE] Approach failed")
+                    YASMIN_LOG_ERROR(
+                        f"[PICKUP_PACKAGE] Approach failed, altitude from LiDAR: "
+                        f"{altitude} m (recovery below {cfg.pickup_recovery_altitude} m)"
+                    )
                     return ABORT
 
             drone.delay(cfg.gripper_wait_time)
