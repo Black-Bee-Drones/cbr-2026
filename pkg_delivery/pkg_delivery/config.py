@@ -245,7 +245,7 @@ class Config:
 class SITLConfig(Config):
     """ArduPilot SITL + Gazebo (pkg_delivery/launch/sitl_gazebo.launch.py)."""
 
-    connection_string: str = "tcp:127.0.0.1:5762"
+    connection_string: str = "udp:127.0.0.1:5762"
     expect_lidar: bool = False
     blind_drop: bool = False  # the blind descent needs a lidar, SITL has none
     image_source: str = "/down_camera"
