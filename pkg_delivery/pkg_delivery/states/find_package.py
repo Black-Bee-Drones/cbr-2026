@@ -216,7 +216,9 @@ class FindPackage(State):
                 streak, candidate = 0, None
 
             if log is not None:
-                FindPackage._log_frame(log, data, pose, cmd, dx, objects, hits, candidate, streak)
+                FindPackage._log_frame(
+                    log, data, pose, cmd, dx, objects, hits, candidate, streak
+                )
 
             now = time.monotonic()
             if now - last_log >= 1.0:
@@ -244,11 +246,18 @@ class FindPackage(State):
         """One CSV row per lane frame; det-*.jpg when a search hit is present."""
         vx, vy, vz, vyaw = cmd
         row = {
-            "pose_x": pose.x, "pose_y": pose.y, "pose_z": pose.z,
+            "pose_x": pose.x,
+            "pose_y": pose.y,
+            "pose_z": pose.z,
             "pose_yaw_deg": math.degrees(pose.yaw),
-            "n_det": len(objects or []), "detected": int(bool(hits)),
-            "vx": vx, "vy": vy, "vz": vz, "vyaw": vyaw,
-            "streak": streak, "lane_dx": dx,
+            "n_det": len(objects or []),
+            "detected": int(bool(hits)),
+            "vx": vx,
+            "vy": vy,
+            "vz": vz,
+            "vyaw": vyaw,
+            "streak": streak,
+            "lane_dx": dx,
         }
         frame = data.get("frame") if isinstance(data, dict) else None
         if not hits:
@@ -258,11 +267,17 @@ class FindPackage(State):
             log.log(row, raw=frame)
             return
         ref = candidate if candidate is not None else (pose.x, pose.y)
-        det, est = min(hits, key=lambda h: math.hypot(h[1][0] - ref[0], h[1][1] - ref[1]))
+        det, est = min(
+            hits, key=lambda h: math.hypot(h[1][0] - ref[0], h[1][1] - ref[1])
+        )
         conf = getattr(det, "confidence", None)
-        row.update({
-            "conf": conf, "target_x": est[0], "target_y": est[1],
-        })
+        row.update(
+            {
+                "conf": conf,
+                "target_x": est[0],
+                "target_y": est[1],
+            }
+        )
         log.log(
             row,
             raw=frame,
