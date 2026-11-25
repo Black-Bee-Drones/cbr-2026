@@ -38,8 +38,11 @@ class Config:
     camera_height_center: float = camera_height / 2
     camera_height_offset: int = 0
 
-    camera_fov_h: float = 70.42
-    camera_fov_v: float = 43.30
+    # C920: 78° diagonal at 16:9 (1920x1080 -> 70.42° x 43.30°). The 4:3
+    # modes (640x480) crop the sides and keep the full height, so the vertical
+    # FOV is unchanged and the horizontal one is 2*atan(tan(43.30°/2) * 4/3).
+    camera_fov_h: float = 55.79
+    camera_fov_v: float = 43.31
     camera_offset_x: float = 0.0  # meters forward of the drone center
     camera_offset_y: float = 0.0  # meters left of the drone center
 
@@ -105,7 +108,7 @@ class Config:
     resume_timeout: float = 40.0
 
     # --- PICKUP_PACKAGE / DELIVER_PACKAGE (visual servo, from mapping_v2)
-    approach_kp: float = 0.41
+    approach_kp: float = 0.31
     approach_ki: float = 0.0
     approach_kd: float = 0.0
     approach_vel_max: float = 0.44
