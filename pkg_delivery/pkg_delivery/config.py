@@ -282,9 +282,10 @@ class SITLConfig(Config):
     center_tolerance: float = 0.10
     center_confirm_frames: int = 5
     # Gazebo delivery bases (gen_phase2_arena.py), world (wx, wy, wz) converted
-    # to the takeoff frame (pad at (-3, -3.25), facing -y): x = -3.25 - wy,
-    # y = wx + 3, z = wz - 0.5.
-    base_1: tuple[float, float, float] = (4.20, -2.1, 0.0)  # world (0.0, 0.5) floor
+    # to the takeoff frame (pad top at (-3, -3.25, 0.5), spawn yaw +90 deg, so
+    # drone x+ = world +y and drone y+ = world -x): x = wy + 3.25,
+    # y = -(wx + 3), z = wz - 0.5.
+    base_1: tuple[float, float, float] = (3.75, -3.0, -0.5)  # world (0.0, 0.5) floor
     base_2: tuple[float, float, float] = (5.25, -0.5, -0.5)  # world (-2.5, 2.0) floor
     base_3: tuple[float, float, float] = (
         2.25,
