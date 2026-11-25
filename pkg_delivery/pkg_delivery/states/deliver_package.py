@@ -82,13 +82,13 @@ class DeliverPackage(State):
 
             drone.delay(cfg.gripper_wait_time)
 
-            if not drone.do_servo(
-                aux_out=cfg.pwm_aux_out,
-                pwm_value=cfg.pwm_value_open,
-            ):
-                return ABORT
-            drone.delay(cfg.gripper_wait_time)
-            drone.do_servo(aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral)
+            # if not drone.do_servo(
+            #     aux_out=cfg.pwm_aux_out,
+            #     pwm_value=cfg.pwm_value_open,
+            # ):
+            #     return ABORT
+            # drone.delay(cfg.gripper_wait_time)
+            # drone.do_servo(aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral)
 
             used.append(index)
             blackboard.set("used_bases", used)
