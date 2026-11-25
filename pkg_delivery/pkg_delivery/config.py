@@ -75,8 +75,8 @@ class Config:
     takeoff_height: float = 1.5
     confirm_takeoff: bool = True  # wait for ENTER before the first takeoff
     # After takeoff: BODY move (x back, y left), then turn in place.
-    takeoff_offset_x: float = 1.0
-    takeoff_offset_y: float = -1.0
+    takeoff_offset_x: float = -1.0
+    takeoff_offset_y: float = 1.0
     map_yaw_deg: float = -90.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
     # Re-takeoff after landing on a base: altitude above that base.
     retakeoff_height: float = 1.0
@@ -248,13 +248,13 @@ class Config:
 class SITLConfig(Config):
     """ArduPilot SITL + Gazebo (pkg_delivery/launch/sitl_gazebo.launch.py)."""
 
-    connection_string: str = "udp:127.0.0.1:5762"
+    connection_string: str = "tcp://127.0.0.1:5762"
     expect_lidar: bool = False
     blind_drop: bool = False  # the blind descent needs a lidar, SITL has none
     image_source: str = "/down_camera"
     camera_fov_h: float = 87.0
     camera_fov_v: float = 58.0
-    ai_model_source: str = "/home/mrangh/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
+    ai_model_source: str = "/home/pedro-bevilaqua/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     # The synthetic Gazebo kit (plain red box) scores 0.6-0.7 from 2 m above the
     # roof but drops to ~0.2 from 1.1 m, so the real 0.65 threshold loses it
     # mid-descent. The approach tracks down to 0.1; the search needs 0.5 (0.1
