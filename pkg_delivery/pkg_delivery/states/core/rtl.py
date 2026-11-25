@@ -20,11 +20,13 @@ class Rtl(State):
             rtl_altitude = config.rtl_height
 
             YASMIN_LOG_INFO(f"Ascending to {rtl_altitude}")
-            drone.move_to(z=rtl_altitude, yaw=0, reference=MoveReference.TAKEOFF)
+            drone.move_to(z=rtl_altitude, yaw=-90, reference=MoveReference.TAKEOFF)
 
             YASMIN_LOG_INFO("Returning to launch location (Normal RTL)")
 
             drone.rtl(land=False)
+
+            drone.move_to(z=rtl_altitude, yaw=0, reference=MoveReference.TAKEOFF)
 
             lock = approach_and_land(
                 blackboard,

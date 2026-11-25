@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from traceback import format_exc
 
-from nectar.control import AltitudeSource, MavlinkDrone, MavrosDrone
+from nectar.control import AltitudeSource, MavlinkDrone, MavrosDrone, MoveReference
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, CANCEL, SUCCEED
 
@@ -74,6 +74,9 @@ class PickupPackage(State):
                 return CANCEL  # still on the base: END lands/disarms safely
 
             blackboard.set("carrying", True)
+
+            drone.move_to(yaw=-90, reference=MoveReference.TAKEOFF)
+
             return SUCCEED
 
         except KeyboardInterrupt:

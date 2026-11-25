@@ -10,8 +10,8 @@ from nectar.control import (
     MavlinkConfig,
     MavrosConfig,
     PoseSource,
+    VehicleDrone,
 )
-from nectar.control import VehicleDrone
 from nectar.vision.camera.factory import C920Config, ROSConfig
 from nectar.vision.camera.handler import ImageHandler
 from yasmin import YASMIN_LOG_ERROR, YASMIN_LOG_INFO, YASMIN_LOG_WARN, Blackboard, State

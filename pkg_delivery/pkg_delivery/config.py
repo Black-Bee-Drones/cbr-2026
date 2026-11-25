@@ -14,9 +14,9 @@ from typing import Literal
 # Delivery base positions in the takeoff frame (meters). The rules give them in
 # advance; fill these in at the arena. Z is the base surface height relative to
 # the takeoff frame (floor = -0.5 because the takeoff pad is 0.5 m high).
-BASE_1 = (-4.2, 0.0, 0.0)
-BASE_2 = (-3.2, 1.3, 0.0)
-BASE_3 = (-3.2, 1.3, 0.0)
+BASE_1 = (4.2, 0.0, 0.0)
+BASE_2 = (3.2, -1.3, 0.0)
+BASE_3 = (3.2, -1.3, 0.0)
 
 
 @dataclass
@@ -77,7 +77,7 @@ class Config:
     # After takeoff: BODY move (x back, y left), then turn in place.
     takeoff_offset_x: float = 1.0
     takeoff_offset_y: float = -1.0
-    map_yaw_deg: float = -90.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
+    map_yaw_deg: float = 0.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
     # Re-takeoff after landing on a base: altitude above that base.
     retakeoff_height: float = 1.0
     retakeoff_timeout: float = (
@@ -182,7 +182,7 @@ class Config:
     # Home cross position in the takeoff frame (meters); Z is the cross surface.
     rtl_target: tuple[float, float, float] = (0.0, 0.0, 0.0)
     # Landing offset from the cross in drone axes (meters): (+) forward/left.
-    rtl_offset_forward: float = -0.20
+    rtl_offset_forward: float = 0.0
     rtl_offset_left: float = 0.0
 
     def __post_init__(self) -> None:
@@ -284,11 +284,11 @@ class SITLConfig(Config):
     # Gazebo delivery bases (gen_phase2_arena.py), world (wx, wy, wz) converted
     # to the takeoff frame (pad at (-3, -3.25), facing -y): x = -3.25 - wy,
     # y = wx + 3, z = wz - 0.5.
-    base_1: tuple[float, float, float] = (-4.20, 2.1, 0.0)  # world (0.0, 0.5) floor
-    base_2: tuple[float, float, float] = (-5.25, 0.5, -0.5)  # world (-2.5, 2.0) floor
+    base_1: tuple[float, float, float] = (4.20, -2.1, 0.0)  # world (0.0, 0.5) floor
+    base_2: tuple[float, float, float] = (5.25, -0.5, -0.5)  # world (-2.5, 2.0) floor
     base_3: tuple[float, float, float] = (
-        -2.25,
-        6.0,
+        2.25,
+        -6.0,
         0.51,
     )  # world (3.0, -1.0) pedestal
 
