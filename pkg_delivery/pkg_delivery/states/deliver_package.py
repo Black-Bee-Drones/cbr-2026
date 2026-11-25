@@ -51,15 +51,17 @@ class DeliverPackage(State):
             )
 
             if not drone.move_to(
-                z=cfg.map_altitude, yaw=cfg.map_yaw_deg, reference=MoveReference.TAKEOFF
+                z=cfg.map_altitude,
+                yaw=cfg.deliver_yaw_deg,
+                reference=MoveReference.TAKEOFF,
             ):
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to climb")
                 return ABORT
             if not drone.move_to(
                 x=base[0],
                 y=base[1],
-                z=cfg.map_altitude,
-                yaw=cfg.map_yaw_deg,
+                z=cfg.deliver_yaw_deg,
+                yaw=cfg.deliver_yaw_deg,
                 reference=MoveReference.TAKEOFF,
             ):
                 YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to reach the base")
@@ -102,7 +104,7 @@ class DeliverPackage(State):
                     x=base[0],
                     y=base[1],
                     z=cfg.map_altitude,
-                    yaw=cfg.map_yaw_deg,
+                    yaw=cfg.deliver_yaw_deg,
                     reference=MoveReference.TAKEOFF,
                 ):
                     YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Failed to climb after the drop")

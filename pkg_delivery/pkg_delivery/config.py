@@ -113,6 +113,7 @@ class Config:
     approach_kd: float = 0.0
     approach_vel_max: float = 0.44
     approach_integral_limit: float = 0.10
+    deliver_yaw_deg: float = -90.0
     lock_radius: float = 0.8  # first match: max distance from the search estimate
     track_radius: float = 0.3  # then: max jump of the tracked target between frames
     center_tolerance: float = 0.15  # m, horizontal error to start descending
