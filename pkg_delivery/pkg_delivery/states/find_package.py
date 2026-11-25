@@ -1,7 +1,7 @@
 """FIND_PACKAGE: continuous backwards lane over the Phase 4 roof (mapping_v2 Search).
 
-On the lane the body vx is fixed at -map_speed (the drone faces away from the
-maze, so takeoff +y is body backwards) and Y, Z and yaw follow nectar's
+On the lane the body velocity along the lane (vx or vy, from map_yaw_deg) is
+fixed at ±map_speed and the other axes, Z and yaw follow nectar's
 navigation PID (LaneTracker). YOLO runs on every frame through the camera
 callback; a package is accepted after `detect_confirm_frames` consecutive
 frames within `detect_confirm_radius`. The drone then stops, stores the
@@ -26,7 +26,7 @@ from yasmin_ros.basic_outcomes import ABORT, CANCEL
 from pkg_delivery.config import Config
 from pkg_delivery.navigation.common import bb_get, hold
 from pkg_delivery.navigation.frames import current_pose, takeoff_target
-from pkg_delivery.navigation.lane_tracker import LaneTracker
+from pkg_delivery.navigation.lane_tracker import LaneTracker, lane_body_axis
 
 PACKAGE_FOUND = "package_found"
 LANE_END = "lane_end"
@@ -138,9 +138,12 @@ class FindPackage(State):
         deadline = (
             time.monotonic() + distance / cfg.map_speed + cfg.map_lane_timeout_margin
         )
+        # Lane runs along takeoff y; progress is measured there (yaw-independent).
+        lane_sign = math.copysign(1.0, lane_end_y - pose.y)
+        fixed_axis = lane_body_axis(0.0, lane_sign, cfg.map_yaw_deg)
         YASMIN_LOG_INFO(
             f"[FIND_PACKAGE] Lane from y={pose.y:.2f} to y={lane_end_y:.2f} "
-            f"({distance:.2f} m) at {cfg.map_speed} m/s"
+            f"({distance:.2f} m) at {cfg.map_speed} m/s, fixed body v{fixed_axis}"
         )
 
         blackboard.set("active_surface_height", cfg.map_package_surface_height_m)
@@ -148,7 +151,6 @@ class FindPackage(State):
 
         log = bb_get(blackboard, "detection_logger")
         tracker = LaneTracker(drone, cfg.map_speed, cfg.map_waypoint_tolerance)
-        lane_sign: Optional[float] = None
         candidate: Optional[Point3D] = None
         streak = 0
         last_pose_time = time.monotonic()
@@ -165,14 +167,14 @@ class FindPackage(State):
                 continue
             last_pose_time = time.monotonic()
 
-            step = tracker.step(target, fixed_x=True)
+            step = tracker.step(target, fixed_axis=fixed_axis)
             if step is None:
                 continue
-            cmd, (dx, _, _) = step
-            if lane_sign is None:
-                lane_sign = math.copysign(1.0, dx)
-            # Fixed vx never slows down: also accept having passed the end.
-            reached = abs(dx) <= cfg.map_waypoint_tolerance or dx * lane_sign < 0
+            cmd, _ = step
+            # Remaining lane distance in the takeoff frame (+ = still ahead).
+            dx = (lane_end_y - pose.y) * lane_sign
+            # Fixed speed never slows down: also accept having passed the end.
+            reached = dx <= cfg.map_waypoint_tolerance
             if reached or time.monotonic() > deadline:
                 hold(drone)
                 if reached:

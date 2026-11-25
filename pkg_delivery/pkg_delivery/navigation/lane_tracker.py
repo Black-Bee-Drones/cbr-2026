@@ -37,13 +37,24 @@ def _nectar_pid(gains: Optional[PositionPIDConfig], axis: str) -> PIDController:
     )
 
 
+def lane_body_axis(lane_dir_x: float, lane_dir_y: float, yaw_deg: float) -> str:
+    """Body axis ("x" or "y") closest to a takeoff-frame lane direction when
+    the drone holds takeoff-frame heading `yaw_deg` (CCW)."""
+    yaw = math.radians(yaw_deg)
+    c, s = math.cos(-yaw), math.sin(-yaw)
+    bx = c * lane_dir_x - s * lane_dir_y
+    by = s * lane_dir_x + c * lane_dir_y
+    return "x" if abs(bx) >= abs(by) else "y"
+
+
 class LaneTracker:
     """One iteration of nectar's VehicleNavigator.navigate_pid per step().
 
     Y, Z and yaw use the same gains (drone.pid_config), the same errors
     (PositionUtils.get_body_distance / compute_yaw_error), the same
     pid.update(-err) and the same dead zone (tolerance / 2). With
-    fixed_x=True the body vx is replaced by ±speed towards the target.
+    fixed_axis="x" (or "y") that body velocity is replaced by ±speed towards
+    the target; pick the body axis the lane runs along (see lane_body_axis).
     """
 
     def __init__(self, drone: VehicleDrone, speed: float, tolerance: float) -> None:
@@ -59,7 +70,7 @@ class LaneTracker:
             pid.reset()
 
     def step(
-        self, target: LocalTarget, fixed_x: bool
+        self, target: LocalTarget, fixed_axis: Optional[str] = None
     ) -> Optional[tuple[Command, Distance]]:
         """Returns ((vx, vy, vz, vyaw), (dx, dy, dz)) in body FLU, or None without pose."""
         current = self._drone.position
@@ -79,8 +90,8 @@ class LaneTracker:
             v = self._pids[axis].update(-err)
             return 0.0 if abs(err) < dead_zone else v
 
-        vx = math.copysign(self._speed, dx) if fixed_x else pid("x", dx)
-        vy = pid("y", dy)
+        vx = math.copysign(self._speed, dx) if fixed_axis == "x" else pid("x", dx)
+        vy = math.copysign(self._speed, dy) if fixed_axis == "y" else pid("y", dy)
         vz = pid("z", dz)
         vyaw = self._pids["yaw"].update(-dyaw)
         return (vx, vy, vz, vyaw), (dx, dy, dz)
