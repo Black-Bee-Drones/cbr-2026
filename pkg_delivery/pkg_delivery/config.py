@@ -88,7 +88,7 @@ class Config:
     # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
     map_altitude: float = 1.5  # takeoff frame
     # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
-    map_lane_length: float = 4.0
+    map_lane_length: float = -4.0
     map_speed: float = 0.3
     map_waypoint_tolerance: float = 0.2
     map_lane_timeout_margin: float = 25.0  # s added to length / speed
