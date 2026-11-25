@@ -21,9 +21,9 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
-# Takeoff top center; yaw -90° = face south wall (banner / "Flying Robots Demo").
-# LEFT = +X world = the Phase 4 maze.
-_DEFAULT_SPAWN = "-3.0 -3.25 0.70 0 0 -90"
+# Takeoff top center; yaw +90° = face north (backwards, away from the south
+# wall banner). RIGHT = +X world = the Phase 4 maze.
+_DEFAULT_SPAWN = "-3.0 -3.25 0.70 0 0 90"
 
 
 def generate_launch_description():
