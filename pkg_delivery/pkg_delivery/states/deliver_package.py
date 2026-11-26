@@ -1,7 +1,7 @@
 """DELIVER_PACKAGE: fly to a free configured base, servo over its cross, land, release, take off.
 
 Same visual servo as PICKUP_PACKAGE, tracking the YOLO "cross" class on the
-base, without the yaw alignment (the mapping heading is held). Base positions
+base, without the yaw alignment (Config.deliver_yaw_deg is held). Base positions
 are known in advance (Config.base_1..3).
 
 With Config.blind_drop (--blind-drop, for a camera blocked by the carried
@@ -60,7 +60,7 @@ class DeliverPackage(State):
             if not drone.move_to(
                 x=base[0],
                 y=base[1],
-                z=cfg.deliver_yaw_deg,
+                z=cfg.map_altitude,
                 yaw=cfg.deliver_yaw_deg,
                 reference=MoveReference.TAKEOFF,
             ):
