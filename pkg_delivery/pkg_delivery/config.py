@@ -36,7 +36,7 @@ class Config:
 
     camera_height: int = 480
     camera_height_center: float = camera_height / 2
-    camera_height_offset: int = 0
+    camera_height_offset: int = -0.1
 
     # C920: 78° diagonal at 16:9 (1920x1080 -> 70.42° x 43.30°). The 4:3
     # modes (640x480) crop the sides and keep the full height, so the vertical
@@ -147,9 +147,9 @@ class Config:
     surface_alt_source: Literal["vision", "lidar"] = "lidar"
     gripper_wait_time: float = 3.5
     pwm_aux_out: int = 2
-    pwm_value_open: int = 2006
-    pwm_value_close: int = 982
-    pwm_value_neutral: int = 1495
+    pwm_value_open: int = 1000
+    pwm_value_close: int = 2000
+    pwm_value_neutral: int = 1500
 
     # --- Delivery
     arena_package_count: int = 3
