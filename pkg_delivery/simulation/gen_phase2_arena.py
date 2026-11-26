@@ -12,7 +12,7 @@ Arena frame: floor centered at origin, extent ±4 m.
     Local (u,v): u=x+2 ∈[0,6], v=y+4 ∈[0,2]  (Figuras 5–6 / Fig. 10)
 
 Phase 2 bases:
-  pickup (roof @1.54 m, with kit): x = -0.5, 1.0, 2.5 at y = -3.25
+  pickup (roof @1.54 m, with kit): x = 0.5, 2.0, 3.5 at y = -3.25
   delivery: floor (0.0, 0.5), floor (-2.5, 2.0), pedestal 1.0 m (3.0, -1.0)
 """
 
@@ -32,7 +32,8 @@ WHITE = "0.92 0.92 0.92 1"
 FLOOR = "0.50 0.50 0.50 1"
 BANNER = "0.08 0.28 0.62 1"
 WOOD_FLOOR = "0.62 0.48 0.32 1"
-KIT_RED = "0.80 0.08 0.08 1"
+KIT_SILVER = "0.70 0.71 0.73 1"
+TRIM_BLACK = "0.06 0.06 0.06 1"
 
 PEDESTAL_H = 1.0
 P4_ROOF_Z = 1.54
@@ -131,22 +132,35 @@ def pedestal(name: str, x: float, y: float, height: float = PEDESTAL_H) -> str:
     )
 
 
-# Phase 2 kits: red box. The real kit has no cross, but YOLO does not label a
-# plain flat-red box as "package" at all (0 hits, even at conf 0.01); the white
-# cross is a sim-only stand-in that scores 0.6-0.7 from 2 m. Replace with a
-# real-kit photo texture to drop it.
+# Phase 2 kits: LiPo-safe bag look — silver-grey box, black piping on the top
+# edges and a yellow tape band wrapped across the middle.
 # Visual only, so the drone can land on the base in SITL (no gripper model).
 KIT_L, KIT_W, KIT_H = 0.195, 0.13, 0.08
-PICKUP_X = (-0.5, 1.0, 2.5)
+PICKUP_X = (0.5, 2.0, 3.5)
 PICKUP_Y = -3.25
 KIT_YAW = (0.0, 0.5, -0.3)  # rad, kits may be in any orientation (rules)
 
 
 def kit(name: str, x: float, y: float, z: float, yaw: float) -> str:
+    tape_w, tape_t, trim = 0.05, 0.002, 0.008
     body = (
-        box_vis("box", f"{KIT_L} {KIT_W} {KIT_H}", f"0 0 {KIT_H / 2.0} 0 0 0", KIT_RED)
-        + box_vis("cross_l", f"{KIT_L * 0.5} 0.025 0.004", f"0 0 {KIT_H + 0.002} 0 0 0", WHITE)
-        + box_vis("cross_w", f"0.025 {KIT_L * 0.5} 0.004", f"0 0 {KIT_H + 0.002} 0 0 0", WHITE)
+        box_vis("box", f"{KIT_L} {KIT_W} {KIT_H}", f"0 0 {KIT_H / 2.0} 0 0 0", KIT_SILVER)
+        # Black piping along the four top edges.
+        + box_vis("trim_n", f"{KIT_L + 0.002} {trim} {trim}",
+                  f"0 {KIT_W / 2.0} {KIT_H} 0 0 0", TRIM_BLACK)
+        + box_vis("trim_s", f"{KIT_L + 0.002} {trim} {trim}",
+                  f"0 {-KIT_W / 2.0} {KIT_H} 0 0 0", TRIM_BLACK)
+        + box_vis("trim_e", f"{trim} {KIT_W + 0.002} {trim}",
+                  f"{KIT_L / 2.0} 0 {KIT_H} 0 0 0", TRIM_BLACK)
+        + box_vis("trim_w", f"{trim} {KIT_W + 0.002} {trim}",
+                  f"{-KIT_L / 2.0} 0 {KIT_H} 0 0 0", TRIM_BLACK)
+        # Yellow tape band across the short axis: top plus both long sides.
+        + box_vis("tape_top", f"{tape_w} {KIT_W - 2 * trim} {tape_t}",
+                  f"0 0 {KIT_H + tape_t / 2.0} 0 0 0", YELLOW)
+        + box_vis("tape_n", f"{tape_w} {tape_t} {KIT_H - trim}",
+                  f"0 {KIT_W / 2.0 + tape_t / 2.0} {(KIT_H - trim) / 2.0} 0 0 0", YELLOW)
+        + box_vis("tape_s", f"{tape_w} {tape_t} {KIT_H - trim}",
+                  f"0 {-KIT_W / 2.0 - tape_t / 2.0} {(KIT_H - trim) / 2.0} 0 0 0", YELLOW)
     )
     return link(name, f"{x} {y} {z} 0 0 {yaw}", body)
 
