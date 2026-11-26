@@ -14,9 +14,9 @@ from typing import Literal
 # Delivery base positions in the takeoff frame (meters). The rules give them in
 # advance; fill these in at the arena. Z is the base surface height relative to
 # the takeoff frame (floor = -0.5 because the takeoff pad is 0.5 m high).
-BASE_1 = (4.2, 0.0, 0.0)
-BASE_2 = (3.2, -1.3, 0.0)
-BASE_3 = (3.2, -1.3, 0.0)
+BASE_1 = (5.4, -1.9, 0.0)
+BASE_2 = (3.4, -3.9, 0.0)
+BASE_3 = (4.4, -5.9, 0.0)
 
 
 @dataclass
