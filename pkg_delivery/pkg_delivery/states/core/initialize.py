@@ -1,3 +1,4 @@
+import os
 import pathlib
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -98,6 +99,7 @@ class Initialize(State):
                     "model",
                     self.config.ai_model_source,
                     self.config.yolo_conf,
+                    self.config.ai_device,
                 )
 
                 self.blackboard = blackboard
@@ -203,8 +205,13 @@ class Initialize(State):
         return ImageHandler(self.config.image_source)
 
     @staticmethod
-    def _load_detector(label: str, source: str, conf: float) -> Detector:
-        YASMIN_LOG_INFO(f"Loading Detector({label})...")
+    def _load_detector(
+        label: str, source: str, conf: float, device: str = "auto"
+    ) -> Detector:
+        YASMIN_LOG_INFO(f"Loading Detector({label}) on device={device}...")
+        if device == "cpu":
+            # Must run before torch first touches CUDA.
+            os.environ["CUDA_VISIBLE_DEVICES"] = ""
         if (
             source
             and pathlib.Path(source).is_absolute()
@@ -214,7 +221,9 @@ class Initialize(State):
                 f"{label} model does not exist at {source}. "
                 "Rebuild and source the indoor package to update installed models."
             )
-        detector = Detector(model_source=source, confidence_threshold=conf)
+        detector = Detector(
+            model_source=source, confidence_threshold=conf, device=device
+        )
         detector.load()
         YASMIN_LOG_INFO(f"Detector({label}) loaded successfully!")
 

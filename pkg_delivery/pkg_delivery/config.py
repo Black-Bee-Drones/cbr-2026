@@ -59,6 +59,9 @@ class Config:
     # --- Detector
     ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano_tuned.pt"
     yolo_conf: float = 0.65
+    # "auto" (CUDA if present) or "cpu". nectar's Detector ignores its device
+    # arg at inference, so "cpu" hides the GPU from torch instead.
+    ai_device: str = "auto"
     # Min YOLO confidence for the delivery-base cross (DELIVER approach). Lower
     # than yolo_conf: with 0.65 some runs saw no cross at all and went to RTL.
     # Tune from a --log-detections flight (conf column, det-*.jpg).
@@ -260,6 +263,9 @@ class SITLConfig(Config):
     camera_fov_v: float = 46.82  # 2*atan(tan(30 deg) * 480/640)
     camera_offset_x: float = 0.0  # centered on base_link (real drone: -0.08)
     ai_model_source: str = "/home/mrangh/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano_tuned.pt"
+    # The dev laptop's MX130 is sm_50; the installed torch (cu132) only ships
+    # sm_75+ kernels -> "no kernel image is available for execution".
+    ai_device: str = "cpu"
     # The synthetic Gazebo kit (plain red box) scores 0.6-0.7 from 2 m above the
     # roof but drops to ~0.2 from 1.1 m, so the real 0.65 threshold loses it
     # mid-descent. The approach tracks down to 0.1; the search needs 0.5 (0.1
