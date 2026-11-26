@@ -8,10 +8,12 @@ _OPTIONAL_ARGS = {
     "bases": "--bases",
     "camera": "--camera",
     "camera_facing": "--camera-facing",
-    "operator_x": "--operator-x",
-    "operator_y": "--operator-y",
-    "standoff": "--standoff",
-    "altitude": "--altitude",
+    "approach_left": "--approach-left",
+    "approach_forward": "--approach-forward",
+    "approach_height": "--approach-height",
+    "classifier": "--classifier",
+    "backend": "--backend",
+    "model_dir": "--model-dir",
     "takeoff_alt": "--takeoff-alt",
 }
 

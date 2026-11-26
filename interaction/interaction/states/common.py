@@ -35,7 +35,23 @@ def altitude_source(cfg: Config) -> AltitudeSource:
 
 
 def read_altitude(drone: VehicleDrone, cfg: Config) -> Optional[float]:
+    """Above what is underneath (lidar on the real drone)."""
     return drone.get_altitude(altitude_source(cfg))
+
+
+def read_height(drone: VehicleDrone, home: Optional[LocalTarget]) -> Optional[float]:
+    """Above the first takeoff spot (vision pose), unaffected by the maze roof.
+
+    Same reference as ``move_to(z=..., reference=TAKEOFF)`` once home is restored.
+    """
+    z = drone.get_altitude(AltitudeSource.VISION)
+    if z is None or home is None:
+        return z
+    return z - home.position.z
+
+
+def fmt_alt(value: Optional[float]) -> str:
+    return f"{value:.2f}" if value is not None else "--"
 
 
 def hold(drone: VehicleDrone) -> None:

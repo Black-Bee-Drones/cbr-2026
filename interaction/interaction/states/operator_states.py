@@ -5,13 +5,17 @@ approaches the operator at the arena centre autonomously, then must detect and
 recognize the operator and show it in the terminal. Human tracking (detect and
 follow) is forbidden, so the approach flies to a fixed point and never steers
 on the detections.
+
+Plan: the drone takes off from the SW pad looking south, climbs above the
+Phase 4 maze, then slides LEFT (east) over it. The operator at the centre X
+is then behind the drone, where the C920 looks.
 """
 from __future__ import annotations
 
 import time
 
 import yasmin
-from nectar.control import MoveReference, NavigationMethod
+from nectar.control import AltitudeSource, MoveReference, NavigationMethod
 from nectar.control.vehicle.drone import VehicleDrone
 from nectar.vision import ImageHandler
 from yasmin import Blackboard, State
@@ -19,19 +23,18 @@ from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
 from interaction.config import Config
 from interaction.states.common import (
-    altitude_source,
     announce,
     announce_info,
+    fmt_alt,
     hold,
-    read_altitude,
+    read_height,
     show,
 )
-from interaction.utils.geometry import standoff_target
 from interaction.utils.recognizer import GestureRecognizer
 
 
 class ApproachOperator(State):
-    """Flies to ``operator_standoff`` m from the operator with the camera on them."""
+    """Climbs to ``approach_height``, then flies ``approach_left`` m to the left."""
 
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
@@ -40,32 +43,34 @@ class ApproachOperator(State):
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
 
-        try:
-            x, y, yaw = standoff_target(
-                cfg.operator_x, cfg.operator_y, cfg.operator_standoff, cfg.camera_facing
-            )
-            if cfg.confirm_approach:
-                hold(drone)
-                input("ENTER para iniciar a tarefa (aproximar do operador) ")
-
-            announce_info(
-                f"Aproximando do operador: ponto ({x:.2f}, {y:.2f}) alt "
-                f"{cfg.operator_altitude:.2f} yaw {yaw:+.0f} deg (camera {cfg.camera_facing})"
-            )
+        def move(x: float, y: float, label: str) -> None:
             ok = drone.move_to(
                 x=x,
                 y=y,
-                z=cfg.operator_altitude,
-                yaw=yaw,
+                z=cfg.approach_height,
+                yaw=cfg.approach_yaw,
                 reference=MoveReference.TAKEOFF,
-                altitude_source=altitude_source(cfg),
+                altitude_source=AltitudeSource.VISION,  # lidar would read the maze roof
                 method=NavigationMethod.PID,
                 precision=cfg.approach_precision,
                 timeout=cfg.approach_timeout,
             )
             hold(drone)
             if not ok:
-                yasmin.YASMIN_LOG_WARN("Approach: point not reached precisely, continuing")
+                yasmin.YASMIN_LOG_WARN(f"Approach ({label}): point not reached precisely")
+
+        try:
+            if cfg.confirm_approach:
+                hold(drone)
+                input("ENTER para iniciar a tarefa (aproximar do operador) ")
+
+            announce_info(
+                f"Aproximando do operador: subir a {cfg.approach_height:.2f} m, depois "
+                f"{cfg.approach_left:.2f} m a esquerda / {cfg.approach_forward:.2f} m a frente "
+                f"(yaw {cfg.approach_yaw:+.0f} deg, camera {cfg.camera_facing})"
+            )
+            move(0.0, 0.0, "climb")
+            move(cfg.approach_forward, cfg.approach_left, "slide")
             return SUCCEED
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"Approach failed: {e}")
@@ -77,7 +82,7 @@ class ApproachOperator(State):
 
 
 class RecognizeOperator(State):
-    """Hovers until the operator's hands are seen for a few consecutive frames."""
+    """Hovers until both of the operator's hands are seen for a few frames."""
 
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
@@ -89,8 +94,7 @@ class RecognizeOperator(State):
         recognizer: GestureRecognizer = blackboard.get("recognizer")
 
         announce_info(
-            f"Procurando operador ({cfg.recognize_min_hands} maos por "
-            f"{cfg.recognize_confirm_frames} frames)..."
+            f"Procurando operador (duas maos por {cfg.recognize_confirm_frames} frames)..."
         )
         start = time.time()
         last_log = 0.0
@@ -103,15 +107,15 @@ class RecognizeOperator(State):
                     continue
 
                 reading = recognizer.process(frame)
-                streak = streak + 1 if len(reading.hands) >= cfg.recognize_min_hands else 0
-                alt = read_altitude(drone, cfg)
+                streak = streak + 1 if reading.valid_hands >= 2 else 0
+                height = read_height(drone, blackboard.get("home"))
                 show(
                     blackboard, "recognize", reading,
                     [
                         "RECONHECENDO OPERADOR",
-                        f"maos {len(reading.hands)} | frames {streak}/"
+                        f"maos {reading.valid_hands} | frames {streak}/"
                         f"{cfg.recognize_confirm_frames}",
-                        f"alt {alt:.2f} m" if alt is not None else "alt --",
+                        f"altura {fmt_alt(height)} m",
                     ],
                     progress=streak / max(1, cfg.recognize_confirm_frames),
                 )

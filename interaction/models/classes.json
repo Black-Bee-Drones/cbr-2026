@@ -1,0 +1,233 @@
+{
+  "classificadores": {
+    "mobilenet": {
+      "arquivo": "mobilenetv4_gestos_128.onnx",
+      "arquitetura": "mobilenetv4_conv_small.e2400_r224_in1k",
+      "tamanho": 128,
+      "padding": 0.15,
+      "classes": [
+        "aberta",
+        "fechada",
+        "fundo",
+        "indicador",
+        "l"
+      ],
+      "gestos": {
+        "up": [
+          [
+            "indicador",
+            "indicador"
+          ]
+        ],
+        "down": [
+          [
+            "fechada",
+            "fechada"
+          ]
+        ],
+        "left": [
+          [
+            "aberta",
+            "fechada"
+          ]
+        ],
+        "right": [
+          [
+            "fechada",
+            "aberta"
+          ]
+        ],
+        "yaw_cc": [
+          [
+            "indicador",
+            "fechada"
+          ]
+        ],
+        "yaw_ccw": [
+          [
+            "fechada",
+            "indicador"
+          ]
+        ],
+        "forward": [
+          [
+            "l",
+            "fechada"
+          ],
+          [
+            "fechada",
+            "l"
+          ]
+        ],
+        "back": [
+          [
+            "l",
+            "aberta"
+          ],
+          [
+            "aberta",
+            "l"
+          ]
+        ],
+        "land": [
+          [
+            "l",
+            "l"
+          ]
+        ],
+        "rtl": [
+          [
+            "l",
+            "indicador"
+          ],
+          [
+            "indicador",
+            "l"
+          ]
+        ],
+        "stop": [
+          [
+            "aberta",
+            "aberta"
+          ]
+        ]
+      }
+    },
+    "vit": {
+      "arquivo": "vit_gestos_224.onnx",
+      "arquitetura": "vit_small_patch16_224.augreg_in21k_ft_in1k",
+      "tamanho": 224,
+      "padding": 0.15,
+      "classes": [
+        "aberta",
+        "fechada",
+        "fundo",
+        "indicador",
+        "l"
+      ],
+      "gestos": {
+        "up": [
+          [
+            "indicador",
+            "indicador"
+          ]
+        ],
+        "down": [
+          [
+            "fechada",
+            "fechada"
+          ]
+        ],
+        "left": [
+          [
+            "aberta",
+            "fechada"
+          ]
+        ],
+        "right": [
+          [
+            "fechada",
+            "aberta"
+          ]
+        ],
+        "yaw_cc": [
+          [
+            "indicador",
+            "fechada"
+          ]
+        ],
+        "yaw_ccw": [
+          [
+            "fechada",
+            "indicador"
+          ]
+        ],
+        "forward": [
+          [
+            "l",
+            "fechada"
+          ],
+          [
+            "fechada",
+            "l"
+          ]
+        ],
+        "back": [
+          [
+            "l",
+            "aberta"
+          ],
+          [
+            "aberta",
+            "l"
+          ]
+        ],
+        "land": [
+          [
+            "l",
+            "l"
+          ]
+        ],
+        "rtl": [
+          [
+            "l",
+            "indicador"
+          ],
+          [
+            "indicador",
+            "l"
+          ]
+        ],
+        "stop": [
+          [
+            "aberta",
+            "aberta"
+          ]
+        ]
+      }
+    }
+  },
+  "detector": {
+    "arquivo": "rfdetr_nano_512.onnx",
+    "entradas": [
+      [
+        "input",
+        [
+          1,
+          3,
+          512,
+          512
+        ]
+      ]
+    ],
+    "saidas": [
+      [
+        "dets",
+        [
+          1,
+          300,
+          4
+        ]
+      ],
+      [
+        "labels",
+        [
+          1,
+          300,
+          2
+        ]
+      ]
+    ],
+    "resolucao": 512,
+    "media": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "desvio": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  }
+}

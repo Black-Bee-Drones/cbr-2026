@@ -1,203 +1,197 @@
-"""Unit tests for the ROS-free gesture logic and geometry."""
+"""Unit tests for the ROS-free gesture logic, geometry and box selection."""
+import json
 import math
-from types import SimpleNamespace
+from pathlib import Path
 
+import numpy as np
 import pytest
 
-from interaction.utils.geometry import standoff_target, world_to_takeoff
+from interaction.utils.geometry import world_to_takeoff
 from interaction.utils.gestures import (
     GESTURE_LABELS,
-    GESTURE_TABLE,
-    LEFT,
-    RIGHT,
+    JSON_NAMES,
     SINGLE_ACTIONS,
     Gesture,
     GestureDebouncer,
     Speeds,
-    assign_sides,
+    build_table,
     camera_to_body,
     classify,
-    fingers_up,
     gesture_velocity,
     limit_vertical,
-    operator_side,
 )
 
 SPEEDS = Speeds(vertical=0.2, sideways=0.3, in_out=0.4, yaw=0.1)
+CLASSES_JSON = Path(__file__).resolve().parents[1] / "models" / "classes.json"
+
+# Same table as jetson-test/modelos_onnx/classes.json (image-left, image-right)
+GESTOS = {
+    "up": [["indicador", "indicador"]],
+    "down": [["fechada", "fechada"]],
+    "left": [["aberta", "fechada"]],
+    "right": [["fechada", "aberta"]],
+    "yaw_cc": [["indicador", "fechada"]],
+    "yaw_ccw": [["fechada", "indicador"]],
+    "forward": [["l", "fechada"], ["fechada", "l"]],
+    "back": [["l", "aberta"], ["aberta", "l"]],
+    "land": [["l", "l"]],
+    "rtl": [["l", "indicador"], ["indicador", "l"]],
+    "stop": [["aberta", "aberta"]],
+}
 
 
-def _hand(side: str, fingers) -> list:
-    """21 normalized landmarks that read as ``fingers`` for ``side``."""
-    lm = [SimpleNamespace(x=0.5, y=0.5) for _ in range(21)]
-    thumb, *others = fingers
-    lm[3] = SimpleNamespace(x=0.5, y=0.5)
-    out = 0.05 if side == RIGHT else -0.05  # thumb open = farther out along x
-    lm[4] = SimpleNamespace(x=0.5 + (out if thumb else -out), y=0.5)
-    for tip, pip, up in zip((8, 12, 16, 20), (6, 10, 14, 18), others):
-        lm[pip] = SimpleNamespace(x=0.5, y=0.5)
-        lm[tip] = SimpleNamespace(x=0.5, y=0.4 if up else 0.6)
-    return lm
+@pytest.fixture
+def table():
+    return build_table(GESTOS)
 
 
-# -- table ------------------------------------------------------------------
-
-def test_table_matches_2025():
-    # Same 11 entries as cbr-2025 interaction/old (ids included).
-    assert {g.value for g in GESTURE_TABLE.values()} == {-1, 1, 2, 3, 4, 5, 11, 12, 13, 14, 15}
-    assert len(GESTURE_TABLE) == 11
-    assert all(len(k) == 10 for k in GESTURE_TABLE)
-    assert set(GESTURE_LABELS) == set(Gesture)
+def test_table_covers_every_json_gesture(table):
+    assert set(table.values()) == set(JSON_NAMES.values())
+    assert len(table) == 14  # 11 gestures, 3 with both orders
 
 
-@pytest.mark.parametrize("key,gesture", list(GESTURE_TABLE.items()))
-def test_classify_every_entry(key, gesture):
-    assert classify(key[:5], key[5:]) == gesture
+@pytest.mark.skipif(not CLASSES_JSON.exists(), reason="models/classes.json not copied")
+def test_shipped_classes_json_matches():
+    meta = json.loads(CLASSES_JSON.read_text(encoding="utf-8"))
+    for clf in meta["classificadores"].values():
+        assert build_table(clf["gestos"]) == build_table(GESTOS)
+        assert "fundo" in clf["classes"]
 
 
-def test_classify_needs_both_hands_and_known_combo():
-    assert classify(None, (0, 1, 0, 0, 0)) == Gesture.NADA
-    assert classify((0, 1, 0, 0, 0), None) == Gesture.NADA
-    assert classify((1, 1, 1, 1, 1), (1, 1, 1, 1, 1)) == Gesture.NADA  # not in the table
-
-
-# -- fingers / handedness ---------------------------------------------------
-
-@pytest.mark.parametrize("side", [RIGHT, LEFT])
 @pytest.mark.parametrize(
-    "fingers", [(0, 0, 0, 0, 0), (1, 0, 0, 0, 0), (0, 1, 1, 1, 1), (1, 1, 0, 0, 1)]
+    "left, right, expected",
+    [
+        ("aberta", "fechada", Gesture.ESQUERDA),
+        ("fechada", "aberta", Gesture.DIREITA),
+        ("l", "l", Gesture.POUSAR),
+        ("indicador", "l", Gesture.RETORNAR),
+        ("l", "indicador", Gesture.RETORNAR),
+        ("aberta", "aberta", Gesture.PARAR),
+        ("indicador", "fechada", Gesture.YAW_HORARIO),
+    ],
 )
-def test_fingers_up_roundtrip(side, fingers):
-    assert fingers_up(_hand(side, fingers), side) == fingers
+def test_classify_pairs_are_ordered_image_left_first(table, left, expected, right):
+    assert classify(table, left, right) == expected
 
 
-def test_thumb_depends_on_side():
-    lm = _hand(RIGHT, (1, 0, 0, 0, 0))
-    assert fingers_up(lm, RIGHT)[0] == 1
-    assert fingers_up(lm, LEFT)[0] == 0
+def test_classify_missing_background_or_unknown_hovers(table):
+    assert classify(table, None, "l") == Gesture.NADA
+    assert classify(table, "l", None) == Gesture.NADA
+    assert classify(table, "fundo", "l") == Gesture.NADA
+    assert classify(table, "aberta", "indicador") == Gesture.NADA  # not in the table
 
 
-def test_operator_side_swaps_for_non_mirrored_camera():
-    assert operator_side("Right", swap=True) == LEFT
-    assert operator_side("Left", swap=True) == RIGHT
-    assert operator_side("Right", swap=False) == RIGHT
+def test_build_table_rejects_unknown_and_conflicts():
+    with pytest.raises(ValueError):
+        build_table({"takeoff": [["l", "l"]]})
+    with pytest.raises(ValueError):
+        build_table({"land": [["l", "l"]], "stop": [["l", "l"]]})
 
 
-def test_assign_sides_uses_labels_when_distinct():
-    assert assign_sides(["Left", "Right"], [500.0, 100.0], swap=True) == [RIGHT, LEFT]
+def test_every_gesture_has_label_and_enum_is_truthy():
+    for gesture in Gesture:
+        assert gesture in GESTURE_LABELS
+        assert gesture  # no 0 value: "if gesture" never hides a real command
 
 
-def test_assign_sides_splits_duplicate_labels_by_position():
-    # Non-mirrored camera: operator's right hand is on the image's left.
-    assert assign_sides(["Right", "Right"], [100.0, 500.0], swap=True) == [RIGHT, LEFT]
-    assert assign_sides(["Left", "Left"], [500.0, 100.0], swap=True) == [LEFT, RIGHT]
-    # Mirrored image: the other way round.
-    assert assign_sides(["Right", "Right"], [100.0, 500.0], swap=False) == [LEFT, RIGHT]
-
-
-def test_assign_sides_single_hand():
-    assert assign_sides(["Right"], [100.0], swap=True) == [LEFT]
-
-
-# -- debouncer --------------------------------------------------------------
-
-def test_continuous_fires_after_hold_and_repeats():
+def test_debouncer_continuous_needs_hold_then_repeats():
     d = GestureDebouncer(continuous_hold=0.3, single_hold=1.0)
     assert d.update(Gesture.SUBIR, 0.0) is None
     assert d.update(Gesture.SUBIR, 0.2) is None
-    assert d.update(Gesture.SUBIR, 0.3) == Gesture.SUBIR
-    assert d.update(Gesture.SUBIR, 0.4) == Gesture.SUBIR
+    assert d.update(Gesture.SUBIR, 0.31) == Gesture.SUBIR
+    assert d.update(Gesture.SUBIR, 0.5) == Gesture.SUBIR
 
 
-def test_single_fires_once_per_hold():
+@pytest.mark.parametrize("single", sorted(SINGLE_ACTIONS))
+def test_debouncer_single_fires_once(single):
     d = GestureDebouncer(continuous_hold=0.3, single_hold=1.0)
-    assert d.update(Gesture.POUSAR, 0.0) is None
-    assert d.update(Gesture.POUSAR, 0.9) is None
-    assert d.update(Gesture.POUSAR, 1.0) == Gesture.POUSAR
-    assert d.update(Gesture.POUSAR, 1.5) is None
-    assert d.update(Gesture.POUSAR, 5.0) is None
-    # Breaking the hold re-arms it.
-    assert d.update(Gesture.NADA, 5.1) == Gesture.NADA
-    assert d.update(Gesture.POUSAR, 5.2) is None
-    assert d.update(Gesture.POUSAR, 6.2) == Gesture.POUSAR
+    assert d.update(single, 0.0) is None
+    assert d.update(single, 0.9) is None
+    assert d.update(single, 1.0) == single
+    assert d.update(single, 2.0) is None
+    d.update(Gesture.NADA, 2.1)
+    d.update(single, 2.2)
+    assert d.update(single, 3.3) == single
 
 
-def test_change_restarts_confirmation_and_stop_is_immediate():
+@pytest.mark.parametrize("stop", [Gesture.NADA, Gesture.PARAR])
+def test_debouncer_stop_is_immediate(stop):
     d = GestureDebouncer(continuous_hold=0.3, single_hold=1.0)
     d.update(Gesture.SUBIR, 0.0)
-    assert d.update(Gesture.SUBIR, 0.5) == Gesture.SUBIR
-    assert d.update(Gesture.DESCER, 0.6) is None
-    assert d.update(Gesture.DESCER, 0.8) is None
-    assert d.update(Gesture.DESCER, 0.9) == Gesture.DESCER
-    assert d.update(Gesture.NADA, 1.0) == Gesture.NADA
+    assert d.update(stop, 0.01) == stop
 
 
-def test_progress_and_reset():
-    d = GestureDebouncer(continuous_hold=0.4, single_hold=1.0)
-    d.update(Gesture.FRENTE, 0.0)
-    assert d.progress(0.2) == pytest.approx(0.5)
-    assert d.progress(1.0) == 1.0
-    d.reset()
-    assert d.current is None and d.progress(1.0) == 0.0
+def test_debouncer_change_restarts_timer():
+    d = GestureDebouncer(continuous_hold=0.3, single_hold=1.0)
+    d.update(Gesture.SUBIR, 0.0)
+    assert d.update(Gesture.DESCER, 0.29) is None
+    assert d.update(Gesture.DESCER, 0.5) is None
+    assert d.update(Gesture.DESCER, 0.6) == Gesture.DESCER
+    assert d.progress(0.6) == 1.0
 
 
-# -- velocities -------------------------------------------------------------
-
-def test_velocity_mapping_camera_frame():
-    assert gesture_velocity(Gesture.SUBIR, SPEEDS) == (0.0, 0.0, 0.2, 0.0)
-    assert gesture_velocity(Gesture.DESCER, SPEEDS) == (0.0, 0.0, -0.2, 0.0)
-    assert gesture_velocity(Gesture.ESQUERDA, SPEEDS) == (0.0, 0.3, 0.0, 0.0)
-    assert gesture_velocity(Gesture.DIREITA, SPEEDS) == (0.0, -0.3, 0.0, 0.0)
+def test_velocity_camera_frame():
     assert gesture_velocity(Gesture.FRENTE, SPEEDS) == (0.4, 0.0, 0.0, 0.0)
     assert gesture_velocity(Gesture.TRAS, SPEEDS) == (-0.4, 0.0, 0.0, 0.0)
-    # nectar: vyaw > 0 is counter-clockwise
-    assert gesture_velocity(Gesture.YAW_HORARIO, SPEEDS) == (0.0, 0.0, 0.0, -0.1)
-    assert gesture_velocity(Gesture.YAW_ANTI_HORARIO, SPEEDS) == (0.0, 0.0, 0.0, 0.1)
-    for g in (Gesture.NADA, *SINGLE_ACTIONS):
+    assert gesture_velocity(Gesture.ESQUERDA, SPEEDS) == (0.0, 0.3, 0.0, 0.0)
+    assert gesture_velocity(Gesture.DIREITA, SPEEDS) == (0.0, -0.3, 0.0, 0.0)
+    assert gesture_velocity(Gesture.SUBIR, SPEEDS) == (0.0, 0.0, 0.2, 0.0)
+    assert gesture_velocity(Gesture.YAW_HORARIO, SPEEDS)[3] < 0  # clockwise
+    assert gesture_velocity(Gesture.YAW_ANTI_HORARIO, SPEEDS)[3] > 0
+    for g in (Gesture.NADA, Gesture.PARAR, Gesture.POUSAR, Gesture.RETORNAR):
         assert gesture_velocity(g, SPEEDS) == (0.0, 0.0, 0.0, 0.0)
 
 
 def test_camera_to_body():
     assert camera_to_body(0.4, 0.3, "front") == (0.4, 0.3)
-    # Back camera: "FRENTE" (towards the operator) is body backwards.
+    # back camera: towards the operator = drone moves backwards
     assert camera_to_body(0.4, 0.3, "back") == (-0.4, -0.3)
+    assert camera_to_body(0.0, 0.0, "back") == (0.0, 0.0)
     with pytest.raises(ValueError):
         camera_to_body(0.0, 0.0, "down")
 
 
 def test_limit_vertical():
-    assert limit_vertical(0.2, 1.0, 0.6, 2.5) == 0.2
-    assert limit_vertical(0.2, 2.5, 0.6, 2.5) == 0.0
-    assert limit_vertical(-0.2, 0.6, 0.6, 2.5) == 0.0
-    assert limit_vertical(-0.2, 2.5, 0.6, 2.5) == -0.2
-    assert limit_vertical(0.2, None, 0.6, 2.5) == 0.0
+    # climbing: limited by height above the takeoff surface
+    assert limit_vertical(0.2, 2.0, 0.5, 0.5, 2.8) == 0.2
+    assert limit_vertical(0.2, 2.8, 1.0, 0.5, 2.8) == 0.0
+    assert limit_vertical(0.2, None, 1.0, 0.5, 2.8) == 0.0
+    # descending: limited by distance to what is underneath (maze roof)
+    assert limit_vertical(-0.2, 2.2, 0.66, 0.5, 2.8) == -0.2
+    assert limit_vertical(-0.2, 2.0, 0.45, 0.5, 2.8) == 0.0
+    assert limit_vertical(-0.2, 2.0, None, 0.5, 2.8) == 0.0
+    assert limit_vertical(0.0, None, None, 0.5, 2.8) == 0.0
 
 
-# -- geometry ---------------------------------------------------------------
-
-def test_sitl_operator_position_in_takeoff_frame():
-    # mapping_v2 SITL spawn: (-3.0, -3.25) facing -Y; arena centre (0, 0).
+def test_world_to_takeoff_south_facing_pad():
+    # SITL pad (-3, -3.25) facing south (-90 deg): east is the drone's left
+    x, y = world_to_takeoff(0.0, -3.25, -3.0, -3.25, -math.pi / 2)
+    assert x == pytest.approx(0.0, abs=1e-9)
+    assert y == pytest.approx(3.0)
+    # arena centre is 3.25 m behind and 3 m left of the pad
     x, y = world_to_takeoff(0.0, 0.0, -3.0, -3.25, -math.pi / 2)
-    assert (x, y) == (pytest.approx(-3.25), pytest.approx(3.0))
+    assert (x, y) == pytest.approx((-3.25, 3.0))
 
 
-@pytest.mark.parametrize("facing", ["front", "back"])
-def test_standoff_target_frames_operator(facing):
-    op = (-3.25, 3.0)
-    x, y, yaw_deg = standoff_target(op[0], op[1], 1.5, facing)
-    assert math.hypot(op[0] - x, op[1] - y) == pytest.approx(1.5)
-    yaw = math.radians(yaw_deg)
-    cam = yaw if facing == "front" else yaw + math.pi
-    to_op = math.atan2(op[1] - y, op[0] - x)
-    assert math.cos(cam - to_op) == pytest.approx(1.0)
+def test_pick_two_hands_drops_duplicates_and_sorts_left_first():
+    hand_models = pytest.importorskip("interaction.utils.hand_models")  # torch + cv2
+    boxes = np.array(
+        [
+            [400, 100, 500, 200],  # right hand, best score
+            [405, 102, 503, 198],  # duplicate of it
+            [100, 100, 200, 200],  # left hand
+            [300, 300, 320, 320],  # below threshold
+        ],
+        dtype=float,
+    )
+    scores = np.array([0.9, 0.85, 0.7, 0.3])
+    hands = hand_models.pick_two_hands(boxes, scores, conf=0.45)
+    assert [h[1] for h in hands] == [0.7, 0.9]
+    assert hands[0][0][0] == 100
 
 
-def test_standoff_closer_than_standoff_stays_home():
-    x, y, _ = standoff_target(1.0, 0.0, 1.5, "front")
-    assert (x, y) == (0.0, 0.0)
-
-
-def test_standoff_rejects_bad_input():
-    with pytest.raises(ValueError):
-        standoff_target(0.0, 0.0, 1.5, "front")
-    with pytest.raises(ValueError):
-        standoff_target(1.0, 1.0, 1.5, "up")
+def test_recorte_quadrado_is_square_and_padded():
+    hand_models = pytest.importorskip("interaction.utils.hand_models")
+    img = np.zeros((480, 640, 3), np.uint8)
+    crop = hand_models.recorte_quadrado(img, (600, 400, 660, 500), 224, 0.15)
+    assert crop.shape == (224, 224, 3)

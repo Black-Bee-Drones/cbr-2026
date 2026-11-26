@@ -3,6 +3,7 @@
 
 INITIALIZE -> TAKEOFF -> APPROACH_OPERATOR -> RECOGNIZE_OPERATOR -> GESTURE_CONTROL
   --ALL_COMPLETE--> TAKEOFF_RTL -> RETURN_TO_LAUNCH -> END
+  --GO_HOME (RETORNAR gesture)--> RETURN_TO_LAUNCH -> END
 Any abort while flying goes to RETURN_TO_LAUNCH (it skips if the drone is on
 the ground); END lands the drone if it is still armed.
 """
@@ -24,6 +25,7 @@ from yasmin_ros.yasmin_node import YasminNode
 from interaction.config import CONFIG_PROFILES, Config
 from interaction.states import (
     ALL_COMPLETE,
+    GO_HOME,
     ApproachOperator,
     End,
     GestureControl,
@@ -62,7 +64,11 @@ class CBRPhase3StateMachine(StateMachine):
         self.add_state(
             "GESTURE_CONTROL",
             GestureControl(),
-            transitions={ALL_COMPLETE: "TAKEOFF_RTL", ABORT: "RETURN_TO_LAUNCH"},
+            transitions={
+                ALL_COMPLETE: "TAKEOFF_RTL",
+                GO_HOME: "RETURN_TO_LAUNCH",
+                ABORT: "RETURN_TO_LAUNCH",
+            },
         )
         self.add_state(
             "TAKEOFF_RTL",
@@ -83,10 +89,14 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--bases", type=int)
     parser.add_argument("--camera", dest="image_source")
     parser.add_argument("--camera-facing", dest="camera_facing", choices=["front", "back"])
-    parser.add_argument("--operator-x", dest="operator_x", type=float)
-    parser.add_argument("--operator-y", dest="operator_y", type=float)
-    parser.add_argument("--standoff", dest="operator_standoff", type=float)
-    parser.add_argument("--altitude", dest="operator_altitude", type=float)
+    parser.add_argument("--approach-left", dest="approach_left", type=float)
+    parser.add_argument("--approach-forward", dest="approach_forward", type=float)
+    parser.add_argument("--approach-height", dest="approach_height", type=float)
+    parser.add_argument("--classifier", choices=["vit", "mobilenet"])
+    parser.add_argument(
+        "--backend", dest="inference_backend", choices=["auto", "tensorrt", "onnxruntime"]
+    )
+    parser.add_argument("--model-dir", dest="model_dir")
     parser.add_argument("--takeoff-alt", dest="takeoff_altitude", type=float)
     parser.add_argument(
         "--confirm",

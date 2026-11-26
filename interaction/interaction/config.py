@@ -9,57 +9,64 @@ class Config:
 
     Frames:
     * takeoff frame: origin and heading of the FIRST takeoff, x forward,
-      y left, yaw CCW (same as mapping_v2).
+      y left, yaw CCW (same as mapping_v2). The drone starts on the pad
+      looking SOUTH, so takeoff-frame +y (left) is EAST.
     * body frame: FLU (x forward, y left, z up), what move_velocity expects.
     * camera frame: +x where the camera looks, +y the camera's left. Gesture
       directions are defined here (see utils/gestures.py).
+
+    Heights: ``*_height`` values are above the takeoff surface (vision pose,
+    unaffected by what is underneath); ``*_agl`` values are above whatever is
+    underneath (lidar on the real drone).
     """
 
     # Mission
     bases: int = 6  # landings before the automatic RTL (3 when flying two drones)
 
-    # Operator (arena centre, red X). Takeoff-frame position, measured with the
-    # SITL arena layout: takeoff pad at world (-3.0, -3.25) facing -Y (south),
-    # centre at world (0, 0) -> 3.25 m behind and 3.0 m to the left.
-    # TODO: confirm in the real arena (depends on the takeoff heading).
-    operator_x: float = -3.25
-    operator_y: float = 3.0
-    operator_standoff: float = 1.5  # m kept from the operator, on the takeoff side
-    operator_altitude: float = 1.5  # hands roughly at camera height
+    # Approach (rules: on a team-computer command the drone approaches the
+    # operator at the arena centre). Fixed point, never steered by detections
+    # (human tracking is forbidden). Climb first, then slide LEFT over the
+    # Phase 4 maze (1.54 m tall): with the back camera the operator at the
+    # centre is then right behind the drone, in the camera view.
+    approach_left: float = 3.0  # m, takeoff frame +y
+    approach_forward: float = 0.0  # m, takeoff frame +x
+    approach_height: float = 2.2  # m above the takeoff surface
+    approach_yaw: float = 0.0  # deg relative to the takeoff heading (0 = keep looking south)
     approach_precision: float = 0.2
     approach_timeout: float = 40.0
     confirm_approach: bool = True  # wait for ENTER ("comando do computador da equipe")
 
     # Operator recognition (shown in the terminal before gesture control)
-    recognize_min_hands: int = 2
-    recognize_confirm_frames: int = 10
+    recognize_confirm_frames: int = 10  # consecutive frames with two valid hands
     recognize_timeout: float = 60.0
 
-    # Hand tracking (nectar HandTracker / MediaPipe)
-    hand_model_path: str = ""  # empty = nectar downloads hand_landmarker.task
-    min_detection_confidence: float = 0.6
-    min_presence_confidence: float = 0.6
-    min_tracking_confidence: float = 0.6
+    # Gesture models (jetson-test/modelos_onnx copied into interaction/models)
+    model_dir: str = ""  # empty = <interaction package source>/models
+    engine_dir: str = ""  # TensorRT engine cache; empty = model_dir
+    classifier: str = "vit"  # "vit" (ViT-Small 224) | "mobilenet" (MobileNetV4 128)
+    inference_backend: str = "auto"  # "auto" | "tensorrt" | "onnxruntime"
+    fp16: bool = True  # TensorRT engines in FP16 when the TensorRT version supports it
+    min_det_conf: float = 0.45  # RF-DETR hand score
+    min_cls_conf: float = 0.5  # classifier probability; below it the hand counts as unknown
     processing_width: int = 640
     processing_height: int = 480
-    # MediaPipe labels hands as if the image were mirrored. True for a normal
-    # camera looking at the operator (same as cvzone flipType=True in 2025).
-    swap_handedness: bool = True
 
     # Gesture confirmation (seconds the gesture must be held)
     continuous_hold: float = 0.3
-    single_hold: float = 1.0  # land / takeoff: a wrong one ends the attempt
-    min_ground_time: float = 2.0  # s on a base before takeoff is accepted
+    single_hold: float = 1.0  # land / return: a wrong one costs the attempt
     frame_timeout: float = 0.3  # take_photo timeout; the drone holds meanwhile
     status_log_period: float = 1.0
+
+    # After each landing: stay on the base, then take off again automatically
+    ground_time: float = 3.0  # s on the base (touch must be visible to the judge)
 
     # Gesture velocities (camera frame)
     velocity_vertical: float = 0.2
     velocity_sideways: float = 0.2
     velocity_in_out: float = 0.2
-    velocity_yaw: float = 0.1  # rad/s
-    min_altitude: float = 0.6  # DESCER is ignored below this
-    max_altitude: float = 2.5  # SUBIR is ignored above this
+    velocity_yaw: float = 0.3  # rad/s
+    min_agl: float = 0.5  # DESCER stops this close to what is underneath
+    max_height: float = 2.8  # SUBIR stops here (above the takeoff surface)
 
     # Takeoff
     takeoff_altitude: float = 1.5
@@ -68,8 +75,8 @@ class Config:
     takeoff_precision: float = 0.2
     confirm_first_takeoff: bool = True  # wait for ENTER before the first takeoff
 
-    # Return to launch
-    rtl_altitude: float = 1.5
+    # Return to launch (above home; must clear the 1.54 m maze roof)
+    rtl_altitude: float = 2.2
 
     # Visualization for the judge: annotated frames published as
     # sensor_msgs/CompressedImage (view with rqt_image_view) and saved to disk.
@@ -87,27 +94,27 @@ class Config:
     expect_lidar: bool = True
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
-    # Camera: C920 facing backwards so the operator does not disturb cuVSLAM.
+    # Camera: C920 facing backwards (the D435i looks forward for cuVSLAM).
     image_source: str = "c920"
     camera_facing: str = "back"  # "front" | "back"
 
 
 @dataclass(frozen=True)
 class SITLConfig(Config):
-    """ArduPilot SITL + Gazebo (mapping_v2 arena).
+    """ArduPilot SITL + Gazebo (mapping_v2 arena) driven by the laptop webcam.
 
-    Gazebo has no operator, so recognition times out and the drone returns
-    home. To try gestures against the simulated drone use a real webcam:
-    ``camera:=webcam camera_facing:=front``.
+    Stand in front of the webcam as if it were the drone's back C920:
+    ``camera_facing`` stays "back", so FRENTE moves the simulated drone
+    towards the (virtual) operator at the arena centre, as on the real drone.
     """
 
     connection_string: str = "tcp:127.0.0.1:5762"
     expect_lidar: bool = False
-    image_source: str = "/front_camera/image"
-    camera_facing: str = "front"
+    image_source: str = "webcam:0"
     confirm_first_takeoff: bool = False
     confirm_approach: bool = False
-    recognize_timeout: float = 20.0
+    recognize_timeout: float = 120.0
+    saved_frames_dir: str = "/home/ros2_ws/src/cbr-2026/interaction/frames"
 
 
 CONFIG_PROFILES = {

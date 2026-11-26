@@ -57,7 +57,7 @@ def _make_drone(cfg: Config) -> VehicleDrone:
 
 
 class Initialize(State):
-    """Creates drone, camera, hand tracker and the judge visualization."""
+    """Creates drone, camera, gesture models and the judge visualization."""
 
     def __init__(self, config: Config) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
@@ -79,8 +79,8 @@ class Initialize(State):
             handler.open()
             blackboard.set("image_handler", handler)
 
-            recognizer = GestureRecognizer(cfg)
-            recognizer.start()
+            recognizer = GestureRecognizer(cfg, log=yasmin.YASMIN_LOG_INFO)
+            recognizer.start()  # builds the TensorRT engines on the first run
             blackboard.set("recognizer", recognizer)
 
             saver = None
@@ -106,7 +106,8 @@ class Initialize(State):
 
             yasmin.YASMIN_LOG_INFO(
                 f"Initialized: camera={cfg.image_source} ({cfg.camera_facing}), "
-                f"operator=({cfg.operator_x:.2f}, {cfg.operator_y:.2f}), bases={cfg.bases}"
+                f"approach left={cfg.approach_left:.2f} fwd={cfg.approach_forward:.2f} "
+                f"h={cfg.approach_height:.2f}, bases={cfg.bases}"
             )
             return SUCCEED
         except Exception as e:

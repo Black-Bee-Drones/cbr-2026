@@ -15,7 +15,7 @@
   <depend>ament_index_python</depend>
   <depend>launch</depend>
   <depend>launch_ros</depend>
-  <!-- mediapipe comes from pip (nectar-sdk[vision]), it has no rosdep key -->
+  <!-- torch, torchvision, tensorrt / onnxruntime: JetPack wheels or the nectar venv, no rosdep keys -->
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

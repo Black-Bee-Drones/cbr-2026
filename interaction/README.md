@@ -1,20 +1,13 @@
 # CBR 2026 - Phase 3: Human Interaction (hand gestures)
 
-New version of `cbr-2025/interaction/interaction/old` (two-hand finger gestures)
-on **nectar-sdk**, structured like `mapping_v2` (YASMIN state machine, frozen
-`Config` dataclass with profiles, CLI/launch overrides).
+YASMIN mission on **nectar-sdk**, structured like `mapping_v2`. The operator's
+two gloved hands are found by **RF-DETR Nano** and each crop is labelled by a
+**ViT-Small** pose classifier (both hands in one batch). The ordered pair of
+poses is the command. Both models run as **TensorRT** engines built on the
+machine itself (onnxruntime fallback).
 
-What changed from 2025:
-
-| 2025 (`old/`) | 2026 (`interaction`) |
-|---|---|
-| mirela-sdk `MavDrone` | nectar `VehicleDrone` (MAVLink, vision pose) |
-| cvzone `HandDetector` | nectar `HandTracker` (MediaPipe) + cvzone's finger rule |
-| `ImageHandler` callback commanding the drone | camera loop inside the state (`take_photo`) |
-| takeoff by gesture, no approach, no RTL | 2026 rules flow (below) |
-| IMX219 facing the operator | C920 facing **backwards** (keeps the operator out of cuVSLAM) |
-| gesture fired after 0.05 s | held 0.3 s (moves) / 1.0 s (land, takeoff) |
-| lost hands kept the last velocity | lost hands / unknown gesture = hover |
+Hardware: the D435i looks forward (cuVSLAM odometry), the C920 looks
+**backwards** at the operator, which keeps the operator out of VSLAM.
 
 ## Mission (FASE 3 rules)
 
@@ -30,108 +23,130 @@ stateDiagram-v2
     RECOGNIZE_OPERATOR --> GESTURE_CONTROL: SUCCEED
     RECOGNIZE_OPERATOR --> RETURN_TO_LAUNCH: ABORT
     GESTURE_CONTROL --> TAKEOFF_RTL: ALL_COMPLETE
-    GESTURE_CONTROL --> RETURN_TO_LAUNCH: ABORT
+    GESTURE_CONTROL --> RETURN_TO_LAUNCH: GO_HOME / ABORT
     TAKEOFF_RTL --> RETURN_TO_LAUNCH: SUCCEED
     TAKEOFF_RTL --> END: ABORT
     RETURN_TO_LAUNCH --> END
     END --> [*]
 ```
 
-1. **TAKEOFF**: autonomous (ENTER on the team computer first). The first
-   takeoff is the reference frame for the whole mission.
-2. **APPROACH_OPERATOR**: ENTER again ("inicializar a tarefa"), then flies to a
-   fixed point `operator_standoff` m from the arena centre, on the line from the
-   takeoff pad, and yaws so the camera faces the operator (tail first for the
-   back camera). It never steers on detections: human tracking is forbidden.
-3. **RECOGNIZE_OPERATOR**: hovers until both hands are seen for
+1. **INITIALIZE**: drone, camera and models. The first run on a machine builds
+   the TensorRT engines (seconds on the laptop, minutes on the Jetson).
+2. **TAKEOFF**: autonomous (ENTER on the team computer first). The drone
+   starts on the pad **looking south**. The first takeoff is the reference
+   frame for the whole mission.
+3. **APPROACH_OPERATOR**: ENTER again ("inicializar a tarefa"). The drone
+   climbs to `approach_height` (2.2 m above the takeoff surface, from the vision
+   pose, because lidar would read the maze roof), then slides `approach_left`
+   (3.0 m) to the left, over the Phase 4 maze. The operator at the centre X is
+   then right behind the drone, in the C920's view. It flies to a fixed point and
+   never steers on detections, because human tracking is forbidden.
+4. **RECOGNIZE_OPERATOR**: hovers until two valid hands are seen for
    `recognize_confirm_frames` frames and prints `OPERADOR RECONHECIDO` with the
-   hands, fingers and image position.
-4. **GESTURE_CONTROL**: every movement, landing and re-takeoff comes from the
-   operator. Each confirmed command is printed as `>>> COMANDO: <NOME>`. Every
-   `POUSAR` counts a base. On a base only `DECOLAR` is accepted (after
-   `min_ground_time`).
-5. After `bases` landings: autonomous **TAKEOFF_RTL** + **RETURN_TO_LAUNCH**
-   (doubles the score). Aborts while flying also go home; END lands the drone
-   if it is still armed. Ctrl+C lands too.
+   poses, confidences and image positions.
+5. **GESTURE_CONTROL**: every movement and landing comes from the operator.
+   Each confirmed command is printed as `>>> COMANDO: <NOME>`. `POUSAR` lands
+   and counts a base. After `ground_time` (3 s) the drone **takes off again by
+   itself**. `RETORNAR` flies home at any time.
+6. After `bases` landings: autonomous **TAKEOFF_RTL** + **RETURN_TO_LAUNCH** at
+   `rtl_altitude` (2.2 m, clears the maze). Aborts while flying also go home;
+   END lands the drone if it is still armed. Ctrl+C lands too.
 
 ## Gestures
 
-Same table as 2025. `1` = finger raised, order thumb, index, middle, ring,
-pinky; palms facing the camera. Directions are relative to the **camera**
-(`FRENTE` = towards the operator), so the operator sees the same behaviour as
-in 2025 even with the camera mounted backwards.
+The poses are `aberta fechada indicador l` (and `fundo` = not a hand). A pair is
+**(image-left hand, image-right hand)**. The image is not mirrored, so with the
+camera facing the operator the image-left hand is the operator's **right**
+hand. The table comes from `models/classes.json`.
 
-| Right hand | Left hand | Command | Drone |
+| Image-left | Image-right | Command | Drone (camera frame) |
 |---|---|---|---|
-| `00000` | `00000` | PARAR | hover |
-| `10000` | `10000` | POUSAR | land, count base (hold 1 s) |
-| `01001` | `01001` | DECOLAR | take off from a base (hold 1 s) |
-| `01000` | `01000` | SUBIR | up |
-| `11000` | `11000` | DESCER | down |
-| `01000` | `00000` | ESQUERDA | camera's left |
-| `00000` | `01000` | DIREITA | camera's right |
-| `01111` | `01111` | FRENTE | towards the operator |
-| `01110` | `01110` | TRAS | away from the operator |
-| `00001` | `00000` | GIRAR HORARIO | yaw clockwise |
-| `00000` | `00001` | GIRAR ANTI-HORARIO | yaw counter-clockwise |
+| aberta | aberta | PARAR | hover (immediate) |
+| indicador | indicador | SUBIR | up |
+| fechada | fechada | DESCER | down |
+| aberta | fechada | ESQUERDA | camera's left (operator's right) |
+| fechada | aberta | DIREITA | camera's right (operator's left) |
+| l + fechada (either order) | | FRENTE | towards the operator |
+| l + aberta (either order) | | TRAS | away from the operator |
+| indicador | fechada | GIRAR HORARIO | yaw clockwise |
+| fechada | indicador | GIRAR ANTI-HORARIO | yaw counter-clockwise |
+| l | l | POUSAR | land, count base, auto re-takeoff (hold 1 s) |
+| l + indicador (either order) | | RETORNAR A BASE | autonomous RTL (hold 1 s) |
 
-Anything else (or not exactly two hands) = hover. `SUBIR`/`DESCER` stop at
-`max_altitude`/`min_altitude`.
+Moves must be held `continuous_hold` (0.3 s). Anything else hovers: one hand,
+`fundo`, a classifier probability below `min_cls_conf`, or an unknown pair.
+`SUBIR` stops at `max_height` (above the takeoff surface) and `DESCER` stops at
+`min_agl` (above whatever is underneath).
 
-Handedness: MediaPipe labels hands as if the image were mirrored, so labels are
-swapped (`swap_handedness`, like cvzone's `flipType=True`). If both hands get
-the same label they are split by image position.
+## Models
+
+Copy `jetson-test/modelos_onnx/*` into `models/` (see `models/README.md`; the
+ONNX files are not in git). Config keys: `classifier` (`vit` | `mobilenet`),
+`inference_backend` (`auto` | `tensorrt` | `onnxruntime`), `fp16`,
+`min_det_conf` (0.45), `min_cls_conf` (0.5), `model_dir`, `engine_dir`.
+
+TensorRT 11 (laptop container) builds only strongly typed networks, so the
+engines there are FP32. That runs at about 32 ms per frame on the RTX 3050,
+detector and classifier together. TensorRT 10 (JetPack 6) honours `fp16`.
+The TensorRT and onnxruntime outputs agree on all 40 `jetson-test/imagens`.
 
 ## Judge visualization
 
 * Terminal: commands, recognition, landings and a status line every second.
-* `/interaction/image/compressed`: annotated frames (hand skeleton, fingers,
-  gesture, command, confirmation bar):
+* `/interaction/image/compressed`: annotated frames (hand boxes with pose,
+  gesture, command, confirmation bar, inference times):
   `ros2 run rqt_image_view rqt_image_view /interaction/image/compressed`
-* `~/ros2_ws/interaction_frames/`: the same frames saved to disk.
+* `saved_frames_dir`: the same frames saved to disk.
 
 ## Running
 
 ```bash
 # Real drone (C920 backwards, MAVLink on udp:127.0.0.1:14551)
 ros2 launch interaction interaction.launch.py
-ros2 launch interaction interaction.launch.py bases:=3          # two-drone mode
-ros2 launch interaction interaction.launch.py operator_x:=-3.0 operator_y:=3.5 standoff:=1.8
+ros2 launch interaction interaction.launch.py bases:=3                       # two-drone mode
+ros2 launch interaction interaction.launch.py approach_left:=2.8 approach_height:=2.4
 
 # Gestures only, no drone (prints the command and body velocity that would be sent)
 ros2 run interaction gesture_test --show
-ros2 run interaction gesture_test --camera webcam --camera-facing front --show
+ros2 run interaction gesture_test --camera webcam:0 --show
 ```
 
 Launch arguments: `config`, `confirm`, `bases`, `camera`, `camera_facing`,
-`operator_x`, `operator_y`, `standoff`, `altitude`, `takeoff_alt`. Everything
-else is in `interaction/config.py`.
+`approach_left`, `approach_forward`, `approach_height`, `classifier`, `backend`,
+`model_dir`, `takeoff_alt`. Everything else is in `interaction/config.py`.
 
-**Before flying in the real arena:** measure `operator_x/operator_y` (arena
-centre in the takeoff frame: x = takeoff heading, y = left). The default comes
-from the SITL layout (pad at the SW corner facing south).
+**Before flying in the real arena:** check `approach_left`, which depends on
+where the pad is relative to the centre X and the maze.
 
-### SITL (mapping_v2 arena)
+### SITL with the laptop webcam (mapping_v2 arena)
+
+The `sitl` profile reads `webcam:0` with `camera_facing=back`. Stand in front
+of the webcam as if it were the drone's back C920, so `FRENTE` moves the
+simulated drone towards the arena centre, as on the real drone.
 
 ```bash
 # Terminal 1 (nectar-sdk)
 make sim-start FIRMWARE=ardupilot ENV=indoor
 # Terminal 2
 nectar-activate && ros2 launch interaction sitl_gazebo.launch.py
-# Terminal 3: Gazebo has no operator, so recognition times out and it flies home
+# Terminal 3
 nectar-activate && ros2 launch interaction simulation.launch.py
-# ...or drive the simulated drone with your own hands on a webcam
-nectar-activate && ros2 launch interaction simulation.launch.py camera:=webcam camera_facing:=front
+# Terminal 4 (optional)
+ros2 run rqt_image_view rqt_image_view /interaction/image/compressed
 ```
 
-`sitl_gazebo.launch.py` reuses mapping_v2's arena, so build mapping_v2 too.
+`sitl_gazebo.launch.py` reuses mapping_v2's arena, so mapping_v2 must be built.
+`webcam_index:=N` selects `/dev/videoN`.
 
 ## Dependencies
 
-`nectar` (with `mediapipe`: `pip install nectar-sdk[vision]`), `yasmin`,
-`yasmin_ros`, `sensor_msgs`. The MediaPipe hand model is downloaded to
-`~/.cache/nectar/models/` on first use; set `hand_model_path` for offline
-machines (the Jetson at the competition).
+`nectar`, `yasmin`, `yasmin_ros`, `sensor_msgs`, plus `torch`, `torchvision`,
+`opencv` and `tensorrt` (JetPack) or `onnxruntime`. In the SDK container all of
+them are in `/home/ros2_ws/.venv`, so build with the venv's colcon:
+`nectar-activate && python3 -m colcon build --symlink-install --packages-select interaction`.
+The venv's setuptools **copies** the Python files into `install/` even with
+`--symlink-install`, so rebuild after editing them. The models are always read
+from `src/` (`models/`), never copied.
 
 ## Layout
 
@@ -143,15 +158,17 @@ interaction/
 ├── states/
 │   ├── basic_states.py    # Initialize, Takeoff, ReturnToLaunch, End
 │   ├── operator_states.py # ApproachOperator, RecognizeOperator
-│   ├── gesture_states.py  # GestureControl
+│   ├── gesture_states.py  # GestureControl (land + auto re-takeoff, RTL gesture)
 │   └── common.py
 └── utils/
-    ├── gestures.py        # table, finger rule, debouncer, velocities (no ROS)
-    ├── geometry.py        # standoff point / frames (no ROS)
-    ├── recognizer.py      # nectar HandTracker -> GestureReading
-    ├── overlay.py         # skeleton + HUD
+    ├── gestures.py        # pose-pair table, debouncer, velocities (no ROS)
+    ├── hand_models.py     # RF-DETR + classifier on TensorRT / onnxruntime
+    ├── recognizer.py      # frame -> GestureReading
+    ├── geometry.py
+    ├── overlay.py         # boxes + HUD
     ├── image_publisher.py
     ├── frame_saver.py
     └── camera.py
+models/                    # ONNX + classes.json (+ cached .engine files)
 test/test_gestures.py      # pytest, no ROS needed
 ```

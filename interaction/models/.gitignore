@@ -1,0 +1,5 @@
+# Large binaries: copy from jetson-test/modelos_onnx (see README.md).
+*.onnx
+*.engine
+*.tmp
+.write_test

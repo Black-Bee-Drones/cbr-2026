@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Gesture recognition without a drone: prints what GESTURE_CONTROL would do.
 
-    ros2 run interaction gesture_test                     # C920
-    ros2 run interaction gesture_test --camera webcam --show
-    ros2 run interaction gesture_test --camera /front_camera/image
+    ros2 run interaction gesture_test                          # C920
+    ros2 run interaction gesture_test --camera webcam:0 --show
+    ros2 run interaction gesture_test --camera webcam:0 --classifier mobilenet
 
 Uses the same recognizer, debouncer and velocity mapping as the mission, so
 the printed command and body velocity are exactly what would be sent.
@@ -39,6 +39,10 @@ def main() -> None:
     parser.add_argument("--config", default="default", choices=sorted(CONFIG_PROFILES))
     parser.add_argument("--camera", dest="image_source")
     parser.add_argument("--camera-facing", dest="camera_facing", choices=["front", "back"])
+    parser.add_argument("--classifier", choices=["vit", "mobilenet"])
+    parser.add_argument(
+        "--backend", dest="inference_backend", choices=["auto", "tensorrt", "onnxruntime"]
+    )
     parser.add_argument("--show", action="store_true", help="OpenCV window (q quits)")
     args = vars(parser.parse_args(remove_ros_args(sys.argv)[1:]))
     show = args.pop("show")

@@ -1,13 +1,14 @@
 """CBR 2026 arena on Nectar ArduPilot SITL (indoor vision, direct MAVLink).
 
 Reuses the arena model of mapping_v2 (build mapping_v2 too). Same spawn as
-mapping_v2: takeoff pad at (-3.0, -3.25) facing -Y; the operator stands at
-the arena centre (0, 0), i.e. Config.operator_x/y in the takeoff frame.
+mapping_v2: takeoff pad at (-3.0, -3.25) facing -Y (south); the operator
+stands at the arena centre (0, 0). The approach slides 3 m left (east) over
+the Phase 4 maze, leaving the operator behind the drone, in the back camera.
 
 Terminal 1 (nectar-sdk): make sim-start FIRMWARE=ardupilot ENV=indoor
 Terminal 2: nectar-activate && ros2 launch interaction sitl_gazebo.launch.py
 Terminal 3: nectar-activate && ros2 launch interaction simulation.launch.py
-  (add camera:=webcam camera_facing:=front to control it with your hands)
+  (the sitl profile reads the laptop webcam: control the drone with your hands)
 Viewer:     ros2 run rqt_image_view rqt_image_view /interaction/image/compressed
 """
 
