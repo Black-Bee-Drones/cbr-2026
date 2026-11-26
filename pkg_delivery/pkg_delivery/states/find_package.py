@@ -79,6 +79,10 @@ class FindPackage(State):
     ) -> bool:
         """Climb to the mapping altitude, then go to the lane start or resume point."""
         YASMIN_LOG_INFO(f"[FIND_PACKAGE] Climbing to {cfg.map_altitude} m")
+        if not drone.move_to(z=cfg.map_altitude, reference=MoveReference.TAKEOFF):
+            YASMIN_LOG_ERROR("[FIND_PACKAGE] Failed to reach the mapping altitude")
+            return False
+
         if not drone.move_to(
             z=cfg.map_altitude, yaw=cfg.map_yaw_deg, reference=MoveReference.TAKEOFF
         ):
