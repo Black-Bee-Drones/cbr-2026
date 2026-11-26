@@ -80,15 +80,21 @@ class DeliverPackage(State):
                     YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Approach failed")
                     return ABORT
 
+            drone.delay(1)
+
+            if not drone.do_servo(
+                aux_out=cfg.pwm_aux_out,
+                pwm_value=cfg.pwm_value_open,
+            ):
+                YASMIN_LOG_ERROR("[SERVO] Servo did not open")
+                return ABORT
+
             drone.delay(cfg.gripper_wait_time)
 
-            # if not drone.do_servo(
-            #     aux_out=cfg.pwm_aux_out,
-            #     pwm_value=cfg.pwm_value_open,
-            # ):
-            #     return ABORT
-            # drone.delay(cfg.gripper_wait_time)
-            # drone.do_servo(aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral)
+            if not drone.do_servo(
+                aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral
+            ):
+                YASMIN_LOG_ERROR("[SERVO] Servo neutral failed")
 
             used.append(index)
             blackboard.set("used_bases", used)

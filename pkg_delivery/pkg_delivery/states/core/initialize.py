@@ -72,19 +72,21 @@ class Initialize(State):
             blackboard.set("camera", camera)
 
             # Open now so the first PICKUP lands with the gripper ready to grab.
-            # if not drone.do_servo(
-            #     aux_out=self.config.pwm_aux_out,
-            #     pwm_value=self.config.pwm_value_open,
-            # ):
-            #     return ABORT
-            #
-            # drone.delay(self.config.gripper_wait_time)
-            #
-            # if not drone.do_servo(
-            #     self.config.pwm_aux_out,
-            #     self.config.pwm_value_neutral,
-            # ):
-            #     return ABORT
+            if not drone.do_servo(
+                aux_out=self.config.pwm_aux_out,
+                pwm_value=self.config.pwm_value_open,
+            ):
+                YASMIN_LOG_ERROR("[SERVO] Servo did not open")
+                return ABORT
+
+            drone.delay(self.config.gripper_wait_time)
+
+            if not drone.do_servo(
+                self.config.pwm_aux_out,
+                self.config.pwm_value_neutral,
+            ):
+                YASMIN_LOG_ERROR("[SERVO] Servo neutral failed")
+                return ABORT
 
             # Load both models in parallel to reduce startup time.
             with ThreadPoolExecutor(max_workers=1) as pool:

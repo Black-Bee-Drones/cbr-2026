@@ -53,14 +53,20 @@ class PickupPackage(State):
                     )
                     return ABORT
 
-            drone.delay(cfg.gripper_wait_time)
-            # if not drone.do_servo(
-            #     aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_close
-            # ):
-            #     YASMIN_LOG_ERROR("Servo did not open")
-            #     return ABORT
-            # drone.delay(cfg.gripper_wait_time)
-            # drone.do_servo(aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral)
+            drone.delay(1)
+            if not drone.do_servo(
+                aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_close
+            ):
+                YASMIN_LOG_ERROR("[SERVO] Servo did not close")
+                return ABORT
+
+            drone.delay(cfg.gripper_wait_time + 0.5)
+
+            if not drone.do_servo(
+                aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral
+            ):
+                YASMIN_LOG_ERROR("[SERVO] Servo neutral failed")
+
             YASMIN_LOG_INFO("[PICKUP_PACKAGE] Gripper closed")
 
             if not retakeoff(
