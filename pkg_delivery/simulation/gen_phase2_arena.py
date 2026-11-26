@@ -3,7 +3,7 @@
 
 Copied from mapping_v2/simulation/gen_cbr_arena.py (branch the-professor-is-back);
 only build() differs: the Phase 1 bases are replaced by 3 pickup bases with kits
-on the Phase 4 roof (along the FIND_PACKAGE lane, y = -3.25) and 3 empty
+on the Phase 4 roof (y = -2.25, 1 m left of the FIND_PACKAGE lane) and 3 empty
 delivery bases (Config: SITLConfig.base_1..3).
 
 Arena frame: floor centered at origin, extent ±4 m.
@@ -12,7 +12,7 @@ Arena frame: floor centered at origin, extent ±4 m.
     Local (u,v): u=x+2 ∈[0,6], v=y+4 ∈[0,2]  (Figuras 5–6 / Fig. 10)
 
 Phase 2 bases:
-  pickup (roof @1.54 m, with kit): x = 0.5, 2.0, 3.5 at y = -3.25
+  pickup (roof @1.54 m, with kit): x = -0.5, 1.0, 2.5 at y = -2.25
   delivery: floor (0.0, 0.5), floor (-2.5, 2.0), pedestal 1.0 m (3.0, -1.0)
 """
 
@@ -136,8 +136,8 @@ def pedestal(name: str, x: float, y: float, height: float = PEDESTAL_H) -> str:
 # edges and a yellow tape band wrapped across the middle.
 # Visual only, so the drone can land on the base in SITL (no gripper model).
 KIT_L, KIT_W, KIT_H = 0.195, 0.13, 0.08
-PICKUP_X = (0.5, 2.0, 3.5)
-PICKUP_Y = -3.25
+PICKUP_X = (-0.5, 1.0, 2.5)
+PICKUP_Y = -2.25
 KIT_YAW = (0.0, 0.5, -0.3)  # rad, kits may be in any orientation (rules)
 
 
