@@ -81,7 +81,13 @@ class PickupPackage(State):
 
             blackboard.set("carrying", True)
 
-            drone.move_to(yaw=-90, reference=MoveReference.TAKEOFF)
+            # DELIVER climbs with this yaw too, so a failed turn is not fatal.
+            if not drone.move_to(
+                yaw=cfg.deliver_yaw_deg, reference=MoveReference.TAKEOFF
+            ):
+                YASMIN_LOG_WARN(
+                    f"[PICKUP_PACKAGE] Turn to {cfg.deliver_yaw_deg:g} deg failed"
+                )
 
             return SUCCEED
 

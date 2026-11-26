@@ -27,7 +27,6 @@ from pkg_delivery.navigation.frames import (
     clamp,
     current_pose,
     takeoff_to_body,
-    wrap_angle,
 )
 
 Point3D = tuple[float, float, float]
@@ -101,7 +100,6 @@ def approach_and_land(
     blackboard.set("active_detector", detector)
 
     pid_forward, pid_left = _make_pid(cfg), _make_pid(cfg)
-    map_yaw = math.radians(cfg.map_yaw_deg)
     start = last_seen = last_log = last_vel_log = time.monotonic()
     centered = 0
     descending = False

@@ -8,13 +8,13 @@ from pkg_delivery.navigation.frames import home_from_drone
 
 
 class Takeoff(State):
-    """Take off facing the wall, then step back/left and turn to face away from the maze.
+    """Take off facing the wall, step aside in BODY, then turn to map_yaw_deg.
 
     1. takeoff(takeoff_height); the first takeoff pose is the mission reference
        (`takeoff_pose`, restored after every re-takeoff on a base).
-    2. move_to BODY (takeoff_offset_x, takeoff_offset_y, 0): 1 m back, 1 m left,
-       same height and yaw.
-    3. move_to BODY (0, 0, 0, yaw=map_yaw_deg): 90 degrees clockwise in place.
+    2. move_to BODY (takeoff_offset_x, takeoff_offset_y, 0): x forward, y left
+       (defaults 1 m forward, 1 m right), same height and yaw.
+    3. move_to BODY (0, 0, 0, yaw=map_yaw_deg): turn in place (default 0, none).
 
     Outcomes: SUCCEED, CANCEL (takeoff failed, still on the ground),
     ABORT (airborne but a move failed -> RTL).

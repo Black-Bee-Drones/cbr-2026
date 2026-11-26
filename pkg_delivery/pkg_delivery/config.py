@@ -74,10 +74,10 @@ class Config:
     # --- Takeoff (TAKEOFF state)
     takeoff_height: float = 1.5
     confirm_takeoff: bool = True  # wait for ENTER before the first takeoff
-    # After takeoff: BODY move (x back, y left), then turn in place.
+    # After takeoff: BODY move (x forward, y left), then turn in place.
     takeoff_offset_x: float = 1.0
     takeoff_offset_y: float = -1.0
-    map_yaw_deg: float = 0.0  # nectar yaw: degrees, CCW positive -> 90 deg clockwise
+    map_yaw_deg: float = 0.0  # takeoff-frame heading for the search, degrees CCW
     # Re-takeoff after landing on a base: altitude above that base.
     retakeoff_height: float = 1.0
     retakeoff_timeout: float = (

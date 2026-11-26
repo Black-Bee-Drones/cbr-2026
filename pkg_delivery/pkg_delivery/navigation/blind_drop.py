@@ -39,14 +39,14 @@ def blind_descend(
     """Descend over `base` (takeoff frame) until the lidar reads blind_drop_altitude.
 
     The horizontal position is held on the base with the vision pose (the VSLAM
-    camera is not the blocked one) and the mapping heading is kept. The drone
+    camera is not the blocked one) and Config.deliver_yaw_deg is held. The drone
     only descends while within blind_drop_xy_tolerance of the base, so the
     lidar reading is taken over the base surface and not the floor next to it.
     Returns True hovering at the drop altitude.
     """
     tag = "[BLIND DROP]"
     pid_forward, pid_left = _make_pid(cfg), _make_pid(cfg)
-    map_yaw = math.radians(cfg.map_yaw_deg)
+    deliver_yaw = math.radians(cfg.deliver_yaw_deg)
     start = last_ok = last_log = time.monotonic()
 
     try:
@@ -82,7 +82,7 @@ def blind_descend(
             forward, left = takeoff_to_body(base[0] - pose.x, base[1] - pose.y, pose)
             vx = pid_forward.update(-forward)
             vy = pid_left.update(-left)
-            vyaw = clamp(-cfg.yaw_kp * wrap_angle(pose.yaw - map_yaw), cfg.yaw_rate_max)
+            vyaw = clamp(-cfg.yaw_kp * wrap_angle(pose.yaw - deliver_yaw), cfg.yaw_rate_max)
             err = math.hypot(forward, left)
             vz = -cfg.descend_speed if err <= cfg.blind_drop_xy_tolerance else 0.0
 
