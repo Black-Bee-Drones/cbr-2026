@@ -57,7 +57,7 @@ class Config:
     stepper_home_pin: int | None = None
 
     # --- Detector
-    ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
+    ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano_tuned.pt"
     yolo_conf: float = 0.65
     # Min YOLO confidence for the delivery-base cross (DELIVER approach). Lower
     # than yolo_conf: with 0.65 some runs saw no cross at all and went to RTL.
