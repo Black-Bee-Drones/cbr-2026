@@ -88,6 +88,10 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--config", default="default", choices=sorted(CONFIG_PROFILES))
     parser.add_argument("--bases", type=int)
     parser.add_argument("--camera", dest="image_source")
+    parser.add_argument(
+        "--save", dest="save_images", action="store_true", default=None,
+        help="save every photo of the flight (raw/ and annotated/ under logs/)",
+    )
     parser.add_argument("--camera-facing", dest="camera_facing", choices=["front", "back"])
     parser.add_argument("--approach-left", dest="approach_left", type=float)
     parser.add_argument("--approach-forward", dest="approach_forward", type=float)

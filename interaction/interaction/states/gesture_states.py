@@ -39,6 +39,7 @@ from interaction.utils.gestures import (
     gesture_velocity,
     limit_vertical,
 )
+from interaction.utils.flight_log import FlightLog
 from interaction.utils.recognizer import GestureRecognizer
 
 ALL_COMPLETE = "ALL_COMPLETE"  # every base visited: autonomous takeoff + RTL
@@ -75,6 +76,7 @@ class GestureControl(State):
         recognizer: GestureRecognizer = blackboard.get("recognizer")
         home: LocalTarget = blackboard.get("home")
         landings: list = blackboard.get("landings")
+        flight: Optional[FlightLog] = blackboard.get("flight_log")
 
         speeds = Speeds(
             vertical=cfg.velocity_vertical,
@@ -100,6 +102,8 @@ class GestureControl(State):
                     continue
 
                 reading = recognizer.process(frame)
+                if flight is not None:
+                    flight.record(frame, reading)
                 now = time.time()
                 active = debouncer.update(reading.gesture, now)
                 height = read_height(drone, home)

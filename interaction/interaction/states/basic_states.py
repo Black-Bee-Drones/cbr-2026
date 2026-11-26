@@ -24,6 +24,7 @@ from interaction.states.common import (
     takeoff_keeping_home,
 )
 from interaction.utils.camera import make_camera
+from interaction.utils.flight_log import FlightLog
 from interaction.utils.frame_saver import FrameSaver
 from interaction.utils.image_publisher import ImagePublisher
 from interaction.utils.recognizer import GestureRecognizer
@@ -92,6 +93,7 @@ class Initialize(State):
                 )
                 saver.start()
             blackboard.set("frame_saver", saver)
+            blackboard.set("flight_log", None)  # created at the first takeoff
 
             publisher = None
             if cfg.publish_image:
@@ -138,6 +140,11 @@ class Takeoff(State):
                 )
                 if cfg.confirm_first_takeoff:
                     input("ENTER para decolar ")
+                if cfg.save_images and blackboard.get("flight_log") is None:
+                    blackboard.set(
+                        "flight_log",
+                        FlightLog(cfg.logs_dir, jpeg_quality=cfg.debug_jpeg_quality),
+                    )
 
             announce_info("Decolagem autonoma...")
             if not takeoff_keeping_home(drone, cfg, home):
@@ -201,6 +208,7 @@ class End(State):
             ("image_handler", "close"),
             ("recognizer", "close"),
             ("frame_saver", "stop"),
+            ("flight_log", "close"),  # waits for every queued photo
             ("image_publisher", "close"),
         ):
             obj = bb_get(blackboard, key)

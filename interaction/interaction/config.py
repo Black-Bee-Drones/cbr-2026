@@ -80,13 +80,20 @@ class Config:
 
     # Visualization for the judge: annotated frames published as
     # sensor_msgs/CompressedImage (view with rqt_image_view) and saved to disk.
-    publish_image: bool = True
+    # Off in the arena: the judge follows the commands in the terminal, and
+    # images over ROS use too much of the (unreliable) Wi-Fi.
+    publish_image: bool = False
     image_topic: str = "/interaction/image/compressed"
     publish_every_n: int = 2
     save_debug_frames: bool = True
     saved_frames_dir: str = "~/ros2_ws/interaction_frames"
     debug_every_n: int = 3
     debug_jpeg_quality: int = 80
+
+    # Every photo of the flight, raw + annotated (hand boxes only), and the
+    # hand detections as CSV (--save). Not published on ROS.
+    save_images: bool = False
+    logs_dir: str = "/home/jetson/ros2_ws/src/cbr-2026/interaction/logs"
 
     # Drone
     drone_type: str = "mavlink"
@@ -115,6 +122,7 @@ class SITLConfig(Config):
     confirm_approach: bool = False
     recognize_timeout: float = 120.0
     saved_frames_dir: str = "/home/ros2_ws/src/cbr-2026/interaction/frames"
+    logs_dir: str = "/home/ros2_ws/src/cbr-2026/interaction/logs"
 
 
 CONFIG_PROFILES = {

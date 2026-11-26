@@ -13,6 +13,7 @@ is then behind the drone, where the C920 looks.
 from __future__ import annotations
 
 import time
+from typing import Optional
 
 import yasmin
 from nectar.control import AltitudeSource, MoveReference, NavigationMethod
@@ -30,6 +31,7 @@ from interaction.states.common import (
     read_height,
     show,
 )
+from interaction.utils.flight_log import FlightLog
 from interaction.utils.recognizer import GestureRecognizer
 
 
@@ -92,6 +94,7 @@ class RecognizeOperator(State):
         cfg: Config = blackboard.get("config")
         handler: ImageHandler = blackboard.get("image_handler")
         recognizer: GestureRecognizer = blackboard.get("recognizer")
+        flight: Optional[FlightLog] = blackboard.get("flight_log")
 
         announce_info(
             f"Procurando operador (duas maos por {cfg.recognize_confirm_frames} frames)..."
@@ -107,6 +110,8 @@ class RecognizeOperator(State):
                     continue
 
                 reading = recognizer.process(frame)
+                if flight is not None:
+                    flight.record(frame, reading)
                 streak = streak + 1 if reading.valid_hands >= 2 else 0
                 height = read_height(drone, blackboard.get("home"))
                 show(
