@@ -1,8 +1,9 @@
 from traceback import format_exc
 
-from nectar.control import VehicleDrone
+from nectar.control import MavlinkDrone, MavrosDrone
 from yasmin import YASMIN_LOG_ERROR, Blackboard, State
 
+from pkg_delivery import Config
 from pkg_delivery.navigation.common import bb_get, hold
 
 END = "end"
@@ -15,7 +16,8 @@ class End(State):
         super().__init__(outcomes=[END])
 
     def execute(self, blackboard: Blackboard) -> str:
-        drone: VehicleDrone | None = bb_get(blackboard, "drone", None)
+        drone: MavlinkDrone | MavrosDrone | None = bb_get(blackboard, "drone", None)
+        cfg: Config | None = bb_get(blackboard, "config", None)
         if drone is not None:
             try:
                 if drone.is_armed:
@@ -31,12 +33,15 @@ class End(State):
             except Exception:
                 YASMIN_LOG_ERROR(f"[END] Debug saver stop failed:\n{format_exc()}")
 
-        stepper = bb_get(blackboard, "stepper")
-        if stepper is not None:
+        # INIT may abort before storing the config: skip the servo then.
+        if drone is not None and cfg is not None:
             try:
-                stepper.close()  # de-energize coils, release GPIO
+                if not drone.do_servo(
+                    aux_out=cfg.pwm_aux_out, pwm_value=cfg.pwm_value_neutral
+                ):
+                    YASMIN_LOG_ERROR("[END] Servo neutral failed")
             except Exception:
-                YASMIN_LOG_ERROR(f"[END] Stepper close failed:\n{format_exc()}")
+                YASMIN_LOG_ERROR(f"[END] Servo neutral failed:\n{format_exc()}")
 
         camera = bb_get(blackboard, "camera")
         if camera is not None:

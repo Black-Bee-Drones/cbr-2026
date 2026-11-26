@@ -63,6 +63,9 @@ class Initialize(State):
 
     def execute(self, blackboard: Blackboard) -> str:
         try:
+            # First, so END can still reach the drone and the servo settings
+            # if INIT aborts halfway.
+            blackboard.set("config", self.config)
             drone = self._make_drone()
             blackboard.set("drone", drone)
             camera = self._make_camera(self._vision_callback)
