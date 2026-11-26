@@ -68,8 +68,8 @@ hand. The table comes from `models/classes.json`.
 | fechada | aberta | DIREITA | camera's right (operator's left) |
 | l + fechada (either order) | | FRENTE | towards the operator |
 | l + aberta (either order) | | TRAS | away from the operator |
-| indicador | fechada | GIRAR HORARIO | yaw clockwise |
-| fechada | indicador | GIRAR ANTI-HORARIO | yaw counter-clockwise |
+| fechada | indicador | GIRAR HORARIO | yaw clockwise |
+| indicador | fechada | GIRAR ANTI-HORARIO | yaw counter-clockwise |
 | l | l | POUSAR | land, count base, auto re-takeoff (hold 1 s) |
 | l + indicador (either order) | | RETORNAR A BASE | autonomous RTL (hold 1 s) |
 

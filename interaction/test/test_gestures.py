@@ -67,7 +67,8 @@ def test_shipped_classes_json_matches():
         ("indicador", "l", Gesture.RETORNAR),
         ("l", "indicador", Gesture.RETORNAR),
         ("aberta", "aberta", Gesture.PARAR),
-        ("indicador", "fechada", Gesture.YAW_HORARIO),
+        ("indicador", "fechada", Gesture.YAW_ANTI_HORARIO),
+        ("fechada", "indicador", Gesture.YAW_HORARIO),
     ],
 )
 def test_classify_pairs_are_ordered_image_left_first(table, left, expected, right):
