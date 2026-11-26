@@ -43,7 +43,7 @@ class Config:
     # FOV is unchanged and the horizontal one is 2*atan(tan(43.30°/2) * 4/3).
     camera_fov_h: float = 55.79
     camera_fov_v: float = 43.31
-    camera_offset_x: float = -0.1  # meters forward of the drone center
+    camera_offset_x: float = -0.08  # meters forward of the drone center (8 cm behind)
     camera_offset_y: float = 0.0  # meters left of the drone center
 
     # --- Stepper
