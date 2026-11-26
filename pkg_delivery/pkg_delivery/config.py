@@ -36,7 +36,7 @@ class Config:
 
     camera_height: int = 480
     camera_height_center: float = camera_height / 2
-    camera_height_offset: int = -0.1
+    camera_height_offset: int = 0.1
 
     # C920: 78° diagonal at 16:9 (1920x1080 -> 70.42° x 43.30°). The 4:3
     # modes (640x480) crop the sides and keep the full height, so the vertical
@@ -89,6 +89,7 @@ class Config:
     map_altitude: float = 2.5  # takeoff frame
     # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
     map_lane_length: float = -4.0
+    map_lane_x: float = 1.0
     map_speed: float = 0.3
     map_waypoint_tolerance: float = 0.2
     map_lane_timeout_margin: float = 25.0  # s added to length / speed

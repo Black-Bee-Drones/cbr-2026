@@ -92,7 +92,7 @@ class FindPackage(State):
         if resume is None:
             YASMIN_LOG_INFO("[FIND_PACKAGE] Moving to takeoff x=0 (lane start)")
             ok = drone.move_to(
-                x=0.0,
+                x=cfg.map_lane_x,
                 z=cfg.map_altitude,
                 yaw=cfg.map_yaw_deg,
                 reference=MoveReference.TAKEOFF,
@@ -131,7 +131,7 @@ class FindPackage(State):
     ) -> str:
         lane_end_y = cfg.takeoff_offset_y + cfg.map_lane_length
         target = takeoff_target(
-            0.0, lane_end_y, cfg.map_altitude, cfg.map_yaw_deg, home
+            cfg.map_lane_x, lane_end_y, cfg.map_altitude, cfg.map_yaw_deg, home
         )
 
         pose = current_pose(drone, home)
