@@ -33,7 +33,8 @@ setup(
     entry_points={
         'console_scripts': [
             "mangalarga = pkg_delivery.mangalarga:mangalarga",
-            "bat = pkg_delivery.battery_telemetry.voltage_publisher:main"
+            "bat = pkg_delivery.battery_telemetry.voltage_publisher:main",
+            "approach_test = pkg_delivery.approach_test:main",
         ],
     }
 )
