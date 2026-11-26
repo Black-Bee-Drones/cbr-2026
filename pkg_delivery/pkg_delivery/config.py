@@ -254,8 +254,11 @@ class SITLConfig(Config):
     expect_lidar: bool = False
     blind_drop: bool = False  # the blind descent needs a lidar, SITL has none
     image_source: str = "/down_camera"
-    camera_fov_h: float = 87.0
-    camera_fov_v: float = 58.0
+    # nectar indoor template, down_rgb: horizontal_fov 1.047 rad at 640x480,
+    # pitched 90 deg under base_link at (0, 0, -0.04): image top = nose.
+    camera_fov_h: float = 60.0
+    camera_fov_v: float = 46.82  # 2*atan(tan(30 deg) * 480/640)
+    camera_offset_x: float = 0.0  # centered on base_link (real drone: -0.08)
     ai_model_source: str = "/home/mrangh/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano.pt"
     # The synthetic Gazebo kit (plain red box) scores 0.6-0.7 from 2 m above the
     # roof but drops to ~0.2 from 1.1 m, so the real 0.65 threshold loses it
