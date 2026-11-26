@@ -43,7 +43,7 @@ class Config:
     # FOV is unchanged and the horizontal one is 2*atan(tan(43.30°/2) * 4/3).
     camera_fov_h: float = 55.79
     camera_fov_v: float = 43.31
-    camera_offset_x: float = 0.0  # meters forward of the drone center
+    camera_offset_x: float = -0.1  # meters forward of the drone center
     camera_offset_y: float = 0.0  # meters left of the drone center
 
     # --- Stepper
@@ -86,7 +86,7 @@ class Config:
     takeoff_max_retries: int = 5
 
     # --- FIND_PACKAGE (continuous lane search, from mapping_v2)
-    map_altitude: float = 1.5  # takeoff frame
+    map_altitude: float = 2.5  # takeoff frame
     # Lane along takeoff +y (body backwards after the yaw), from y=takeoff_offset_y.
     map_lane_length: float = -4.0
     map_speed: float = 0.3
