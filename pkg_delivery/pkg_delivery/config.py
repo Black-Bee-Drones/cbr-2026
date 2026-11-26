@@ -171,6 +171,9 @@ class Config:
     blind_drop_altitude: float = 0.5
     blind_drop_xy_tolerance: float = 0.25  # m from the base center to keep descending
     blind_drop_timeout: float = 40.0
+    # True (--blind-drop-land): with blind_drop, skip the lidar descent and
+    # drone.land() straight over the configured base, release landed, re-takeoff.
+    blind_drop_land: bool = False
 
     pkg_catch_servo_aux_out: int = 1  # Aux output channel for the catch servo.
     pkg_catch_servo_pwm: int = 1500  # PWM value to close the gripper.

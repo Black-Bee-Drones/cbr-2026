@@ -6,7 +6,9 @@ are known in advance (Config.base_1..3).
 
 With Config.blind_drop (--blind-drop, for a camera blocked by the carried
 package) the drop is blind instead: stay on the configured base position, descend on
-the lidar to blind_drop_altitude, release while hovering and climb back.
+the lidar to blind_drop_altitude, release while hovering and climb back. With
+Config.blind_drop_land (--blind-drop-land) it lands on the base position instead,
+releases on the ground and re-takes off.
 """
 
 from __future__ import annotations
@@ -69,7 +71,13 @@ class DeliverPackage(State):
             hold(drone)
 
             blind = cfg.blind_drop
-            if blind:
+            hover_drop = blind and not cfg.blind_drop_land
+            if blind and cfg.blind_drop_land:
+                YASMIN_LOG_INFO("[DELIVER_PACKAGE] Blind drop: landing on the base")
+                if not drone.land():
+                    YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Land command failed")
+                    return ABORT
+            elif blind:
                 YASMIN_LOG_INFO("[DELIVER_PACKAGE] Blind lidar drop")
                 if not blind_descend(drone, cfg, blackboard.get("takeoff_pose"), base):
                     YASMIN_LOG_ERROR("[DELIVER_PACKAGE] Blind descent failed")
@@ -104,7 +112,7 @@ class DeliverPackage(State):
                 f"{cfg.packages_to_deliver} at base {index + 1}\033[0;0m"
             )
 
-            if blind:
+            if hover_drop:
                 # Still airborne over the base: climb back to the transit altitude.
                 if not drone.move_to(
                     x=base[0],

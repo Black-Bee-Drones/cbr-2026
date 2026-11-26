@@ -99,6 +99,13 @@ def build_parser() -> argparse.ArgumentParser:
         f"{_defaults('blind_drop')}",
     )
     parser.add_argument(
+        "--blind-drop-land",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="With --blind-drop, land on the configured base instead of releasing "
+        f"in a hover. {_defaults('blind_drop_land')}",
+    )
+    parser.add_argument(
         "--log-detections",
         "--log_detections",
         dest="log_detections",
