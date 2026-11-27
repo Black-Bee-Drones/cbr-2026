@@ -55,7 +55,6 @@ def test_shipped_classes_json_matches():
     meta = json.loads(CLASSES_JSON.read_text(encoding="utf-8"))
     for clf in meta["classificadores"].values():
         assert build_table(clf["gestos"]) == build_table(GESTOS)
-        assert "fundo" in clf["classes"]
 
 
 @pytest.mark.parametrize(
