@@ -21,17 +21,23 @@ class Config:
     """
 
     # Mission
-    bases: int = 6  # landing goal shown in the terminal (3 with two drones); never triggers RTL
+    bases: int = (
+        6  # landing goal shown in the terminal (3 with two drones); never triggers RTL
+    )
 
     # Approach (rules: on a team-computer command the drone approaches the
     # operator at the arena centre). Fixed point, never steered by detections
     # (human tracking is forbidden). Climb first, then slide LEFT over the
     # Phase 4 maze (1.54 m tall): with the left camera the operator at the
     # centre is then right behind the drone, in the camera view.
-    approach_left: float = 3.0  # m to the RIGHT of the takeoff heading (takeoff frame -y)
+    approach_left: float = (
+        3.0  # m to the RIGHT of the takeoff heading (takeoff frame -y)
+    )
     approach_forward: float = 0.0  # m BACKWARDS (takeoff frame -x)
-    approach_height: float = 2.2  # m above the takeoff surface
-    approach_yaw: float = -90.0  # deg relative to the takeoff heading (0 = keep looking north)
+    approach_height: float = 1.7  # m above the takeoff surface
+    approach_yaw: float = (
+        -90.0
+    )  # deg relative to the takeoff heading (0 = keep looking north)
     approach_precision: float = 0.2
     approach_timeout: float = 40.0
     confirm_approach: bool = True  # wait for ENTER ("comando do computador da equipe")
@@ -47,7 +53,9 @@ class Config:
     inference_backend: str = "auto"  # "auto" | "tensorrt" | "onnxruntime"
     fp16: bool = True  # TensorRT engines in FP16 when the TensorRT version supports it
     min_det_conf: float = 0.45  # RF-DETR hand score
-    min_cls_conf: float = 0.5  # classifier probability; below it the hand counts as unknown
+    min_cls_conf: float = (
+        0.5  # classifier probability; below it the hand counts as unknown
+    )
     processing_width: int = 640
     processing_height: int = 480
 
