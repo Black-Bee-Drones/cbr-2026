@@ -77,7 +77,7 @@ class Config:
     max_height: float = 2.8  # SUBIR stops here (above the takeoff surface)
 
     # Takeoff
-    takeoff_altitude: float = 1.6
+    takeoff_altitude: float = 1.0
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
     takeoff_precision: float = 0.2
@@ -120,7 +120,9 @@ class Config:
 
 def realsense_overrides(cfg: Config) -> dict:
     """--realsense: D435i as the image source, looking forward, no approach yaw."""
-    return dict(image_source=cfg.realsense_topic, camera_facing="front", approach_yaw=0.0)
+    return dict(
+        image_source=cfg.realsense_topic, camera_facing="front", approach_yaw=0.0
+    )
 
 
 @dataclass(frozen=True)
