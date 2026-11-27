@@ -73,6 +73,14 @@ GESTURE_LABELS: dict[Gesture, str] = {
 
 PosePair = tuple[str, str]  # (image-left pose, image-right pose)
 
+# (cos, sin) do angulo da camera em relacao ao nariz do drone
+_CAMERA_MOUNT = {
+    "front": (1.0, 0.0),
+    "left": (0.0, 1.0),    # camera olha para a esquerda do drone
+    "back": (-1.0, 0.0),
+    "right": (0.0, -1.0),
+}
+
 
 def build_table(gestos: Mapping[str, Sequence[Sequence[str]]]) -> dict[PosePair, Gesture]:
     """``classes.json`` "gestos" -> {(image-left pose, image-right pose): Gesture}."""
@@ -171,12 +179,9 @@ def gesture_velocity(gesture: Gesture, speeds: Speeds) -> tuple[float, float, fl
 
 
 def camera_to_body(vx: float, vy: float, facing: str) -> tuple[float, float]:
-    """Camera-frame horizontal velocity -> body FLU (what move_velocity expects)."""
-    if facing == "front":
-        return vx, vy
-    if facing == "back":
-        return 0.0 - vx, 0.0 - vy  # 0.0 - x avoids printing -0.00
-    raise ValueError(f"camera_facing must be 'front' or 'back', got {facing!r}")
+    """Velocidade no referencial da camera (frente, esquerda) -> corpo (frente, esquerda)."""
+    c, s = _CAMERA_MOUNT[facing]
+    return vx * c - vy * s, vx * s + vy * c
 
 
 def limit_vertical(

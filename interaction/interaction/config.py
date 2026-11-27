@@ -31,7 +31,7 @@ class Config:
     approach_left: float = 3.0  # m, takeoff frame +y
     approach_forward: float = 0.0  # m, takeoff frame +x
     approach_height: float = 2.2  # m above the takeoff surface
-    approach_yaw: float = 0.0  # deg relative to the takeoff heading (0 = keep looking south)
+    approach_yaw: float = -90.0  # deg relative to the takeoff heading (0 = keep looking south)
     approach_precision: float = 0.2
     approach_timeout: float = 40.0
     confirm_approach: bool = True  # wait for ENTER ("comando do computador da equipe")
@@ -69,7 +69,7 @@ class Config:
     max_height: float = 2.8  # SUBIR stops here (above the takeoff surface)
 
     # Takeoff
-    takeoff_altitude: float = 1.5
+    takeoff_altitude: float = 1.6
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
     takeoff_precision: float = 0.2
@@ -103,7 +103,7 @@ class Config:
 
     # Camera: C920 facing backwards (the D435i looks forward for cuVSLAM).
     image_source: str = "c920"
-    camera_facing: str = "back"  # "front" | "back"
+    camera_facing: str = "left"  # "front" | "back" | "left"
 
 
 @dataclass(frozen=True)

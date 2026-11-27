@@ -67,8 +67,10 @@ class Initialize(State):
     def execute(self, blackboard: Blackboard) -> str:
         cfg = self.config
         try:
-            if cfg.camera_facing not in ("front", "back"):
-                raise ValueError(f"camera_facing must be 'front' or 'back': {cfg.camera_facing}")
+            if cfg.camera_facing not in ("front", "back", "left", "right"):
+                raise ValueError(
+                    f"camera_facing must be 'front', 'back', 'left' or 'right': {cfg.camera_facing}"
+                )
 
             blackboard.set("config", cfg)
             blackboard.set("home", None)  # LocalTarget of the first takeoff

@@ -34,9 +34,11 @@ from interaction.states.common import (
 from interaction.utils.flight_log import FlightLog
 from interaction.utils.recognizer import GestureRecognizer
 
+TAKEOFF_FLIP = -1
+
 
 class ApproachOperator(State):
-    """Climbs to ``approach_height``, then flies ``approach_left`` m to the left."""
+    """Sobe a ``approach_height``, gira ``approach_yaw`` e desliza ate o ponto."""
 
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
@@ -45,12 +47,12 @@ class ApproachOperator(State):
         drone: VehicleDrone = blackboard.get("drone")
         cfg: Config = blackboard.get("config")
 
-        def move(x: float, y: float, label: str) -> None:
+        def move(x: float, y: float, yaw: float, label: str) -> None:
             ok = drone.move_to(
                 x=x,
                 y=y,
                 z=cfg.approach_height,
-                yaw=cfg.approach_yaw,
+                yaw=yaw,
                 reference=MoveReference.TAKEOFF,
                 altitude_source=AltitudeSource.VISION,  # lidar would read the maze roof
                 method=NavigationMethod.PID,
@@ -67,12 +69,18 @@ class ApproachOperator(State):
                 input("ENTER para iniciar a tarefa (aproximar do operador) ")
 
             announce_info(
-                f"Aproximando do operador: subir a {cfg.approach_height:.2f} m, depois "
-                f"{cfg.approach_left:.2f} m a esquerda / {cfg.approach_forward:.2f} m a frente "
-                f"(yaw {cfg.approach_yaw:+.0f} deg, camera {cfg.camera_facing})"
+                f"Aproximando do operador: subir a {cfg.approach_height:.2f} m, girar "
+                f"{cfg.approach_yaw:+.0f} deg, depois {cfg.approach_left:.2f} m a esquerda / "
+                f"{cfg.approach_forward:.2f} m a frente (camera {cfg.camera_facing})"
             )
-            move(0.0, 0.0, "climb")
-            move(cfg.approach_forward, cfg.approach_left, "slide")
+            move(0.0, 0.0, 0.0, "climb")                   # sobe mantendo o yaw do takeoff
+            move(0.0, 0.0, cfg.approach_yaw, "turn")       # gira no lugar (-90 = direita)
+            move(
+                TAKEOFF_FLIP * cfg.approach_forward,
+                TAKEOFF_FLIP * cfg.approach_left,
+                cfg.approach_yaw,
+                "slide",
+            )
             return SUCCEED
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"Approach failed: {e}")
