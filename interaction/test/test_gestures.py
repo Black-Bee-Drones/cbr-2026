@@ -148,6 +148,11 @@ def test_camera_to_body():
     # back camera: towards the operator = drone moves backwards
     assert camera_to_body(0.4, 0.3, "back") == (-0.4, -0.3)
     assert camera_to_body(0.0, 0.0, "back") == (0.0, 0.0)
+    # left camera: towards the operator = drone moves left
+    assert camera_to_body(0.4, 0.3, "left") == (-0.3, 0.4)
+    assert camera_to_body(0.4, 0.3, "right") == (0.3, -0.4)
+    for facing in ("front", "back", "left", "right"):
+        assert str(camera_to_body(0.0, 0.0, facing)) == "(0.0, 0.0)"
     with pytest.raises(ValueError):
         camera_to_body(0.0, 0.0, "down")
 
@@ -164,14 +169,14 @@ def test_limit_vertical():
     assert limit_vertical(0.0, None, None, 0.5, 2.8) == 0.0
 
 
-def test_world_to_takeoff_south_facing_pad():
-    # SITL pad (-3, -3.25) facing south (-90 deg): east is the drone's left
-    x, y = world_to_takeoff(0.0, -3.25, -3.0, -3.25, -math.pi / 2)
+def test_world_to_takeoff_north_facing_pad():
+    # SITL pad (-3, -3.25) facing north (+90 deg): east is the drone's right
+    x, y = world_to_takeoff(0.0, -3.25, -3.0, -3.25, math.pi / 2)
     assert x == pytest.approx(0.0, abs=1e-9)
-    assert y == pytest.approx(3.0)
-    # arena centre is 3.25 m behind and 3 m left of the pad
-    x, y = world_to_takeoff(0.0, 0.0, -3.0, -3.25, -math.pi / 2)
-    assert (x, y) == pytest.approx((-3.25, 3.0))
+    assert y == pytest.approx(-3.0)
+    # arena centre is 3.25 m ahead and 3 m right of the pad
+    x, y = world_to_takeoff(0.0, 0.0, -3.0, -3.25, math.pi / 2)
+    assert (x, y) == pytest.approx((3.25, -3.0))
 
 
 def test_pick_two_hands_drops_duplicates_and_sorts_left_first():

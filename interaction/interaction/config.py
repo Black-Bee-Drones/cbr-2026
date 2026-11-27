@@ -10,7 +10,7 @@ class Config:
     Frames:
     * takeoff frame: origin and heading of the FIRST takeoff, x forward,
       y left, yaw CCW (same as mapping_v2). The drone starts on the pad
-      looking SOUTH, so takeoff-frame +y (left) is EAST.
+      looking NORTH, so takeoff-frame -y (right) is EAST.
     * body frame: FLU (x forward, y left, z up), what move_velocity expects.
     * camera frame: +x where the camera looks, +y the camera's left. Gesture
       directions are defined here (see utils/gestures.py).
@@ -21,17 +21,17 @@ class Config:
     """
 
     # Mission
-    bases: int = 6  # landings before the automatic RTL (3 when flying two drones)
+    bases: int = 6  # landing goal shown in the terminal (3 with two drones); never triggers RTL
 
     # Approach (rules: on a team-computer command the drone approaches the
     # operator at the arena centre). Fixed point, never steered by detections
     # (human tracking is forbidden). Climb first, then slide LEFT over the
-    # Phase 4 maze (1.54 m tall): with the back camera the operator at the
+    # Phase 4 maze (1.54 m tall): with the left camera the operator at the
     # centre is then right behind the drone, in the camera view.
-    approach_left: float = 3.0  # m, takeoff frame +y
-    approach_forward: float = 0.0  # m, takeoff frame +x
+    approach_left: float = 3.0  # m to the RIGHT of the takeoff heading (takeoff frame -y)
+    approach_forward: float = 0.0  # m BACKWARDS (takeoff frame -x)
     approach_height: float = 2.2  # m above the takeoff surface
-    approach_yaw: float = -90.0  # deg relative to the takeoff heading (0 = keep looking south)
+    approach_yaw: float = -90.0  # deg relative to the takeoff heading (0 = keep looking north)
     approach_precision: float = 0.2
     approach_timeout: float = 40.0
     confirm_approach: bool = True  # wait for ENTER ("comando do computador da equipe")
@@ -101,17 +101,17 @@ class Config:
     expect_lidar: bool = True
     vision_pose_topic: str = "/visual_slam/tracking/vo_pose_covariance"
 
-    # Camera: C920 facing backwards (the D435i looks forward for cuVSLAM).
+    # Camera: C920 facing left (the D435i looks forward for cuVSLAM).
     image_source: str = "c920"
-    camera_facing: str = "left"  # "front" | "back" | "left"
+    camera_facing: str = "left"  # "front" | "back" | "left" | "right"
 
 
 @dataclass(frozen=True)
 class SITLConfig(Config):
     """ArduPilot SITL + Gazebo (mapping_v2 arena) driven by the laptop webcam.
 
-    Stand in front of the webcam as if it were the drone's back C920:
-    ``camera_facing`` stays "back", so FRENTE moves the simulated drone
+    Stand in front of the webcam as if it were the drone's left C920:
+    ``camera_facing`` stays "left", so FRENTE moves the simulated drone
     towards the (virtual) operator at the arena centre, as on the real drone.
     """
 

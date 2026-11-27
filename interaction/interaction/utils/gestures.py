@@ -9,8 +9,8 @@ mirrored, so with the camera facing the operator the image-left hand is the
 operator's RIGHT hand.
 
 Directions are expressed in the CAMERA frame: +x is where the camera looks
-(towards the operator), +y is the camera's left. With the camera mounted
-backwards the velocities are flipped before being sent to the drone (see
+(towards the operator), +y is the camera's left. The velocities are rotated to
+the drone's body frame according to where the camera is mounted (see
 ``camera_to_body``).
 """
 from __future__ import annotations
@@ -180,8 +180,13 @@ def gesture_velocity(gesture: Gesture, speeds: Speeds) -> tuple[float, float, fl
 
 def camera_to_body(vx: float, vy: float, facing: str) -> tuple[float, float]:
     """Velocidade no referencial da camera (frente, esquerda) -> corpo (frente, esquerda)."""
+    if facing not in _CAMERA_MOUNT:
+        raise ValueError(
+            f"camera_facing must be one of {sorted(_CAMERA_MOUNT)}, got {facing!r}"
+        )
     c, s = _CAMERA_MOUNT[facing]
-    return vx * c - vy * s, vx * s + vy * c
+    # + 0.0 turns -0.0 into 0.0, so the terminal never prints -0.00
+    return vx * c - vy * s + 0.0, vx * s + vy * c + 0.0
 
 
 def limit_vertical(

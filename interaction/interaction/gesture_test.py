@@ -38,7 +38,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="gesture_test")
     parser.add_argument("--config", default="default", choices=sorted(CONFIG_PROFILES))
     parser.add_argument("--camera", dest="image_source")
-    parser.add_argument("--camera-facing", dest="camera_facing", choices=["front", "back"])
+    parser.add_argument(
+        "--camera-facing", dest="camera_facing", choices=["front", "back", "left", "right"]
+    )
     parser.add_argument("--classifier", choices=["vit", "mobilenet"])
     parser.add_argument(
         "--backend", dest="inference_backend", choices=["auto", "tensorrt", "onnxruntime"]

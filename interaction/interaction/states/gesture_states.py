@@ -2,7 +2,8 @@
 
 The camera loop runs inside the state (take_photo, like mapping_v2), so the
 drone is commanded from a single thread. After each POUSAR the drone waits
-``ground_time`` on the base and takes off again by itself.
+``ground_time`` on the base and takes off again by itself. The mission only
+returns home on the RETORNAR gesture (or on a failure).
 """
 from __future__ import annotations
 
@@ -42,7 +43,6 @@ from interaction.utils.gestures import (
 from interaction.utils.flight_log import FlightLog
 from interaction.utils.recognizer import GestureRecognizer
 
-ALL_COMPLETE = "ALL_COMPLETE"  # every base visited: autonomous takeoff + RTL
 GO_HOME = "GO_HOME"  # operator asked to return (airborne): RTL
 
 
@@ -58,16 +58,16 @@ def cheat_sheet(recognizer: GestureRecognizer) -> str:
 
 
 class GestureControl(State):
-    """Executes the operator's gestures until ``bases`` landings are done.
+    """Executes the operator's gestures until the operator asks to return.
 
     Continuous gestures are re-sent every frame once confirmed; while a new
     gesture is being confirmed, or no valid gesture is seen, the drone hovers.
-    POUSAR lands, counts a base and re-takes off after ``ground_time``.
-    RETORNAR goes home.
+    POUSAR lands, counts a base and re-takes off after ``ground_time``, also
+    after the last of the ``bases``. Only RETORNAR sends the drone home.
     """
 
     def __init__(self) -> None:
-        super().__init__(outcomes=[ALL_COMPLETE, GO_HOME, ABORT])
+        super().__init__(outcomes=[GO_HOME, ABORT])
 
     def execute(self, blackboard: Blackboard) -> str:
         drone: VehicleDrone = blackboard.get("drone")
@@ -197,14 +197,12 @@ class GestureControl(State):
         announce(f"POUSO {len(landings)}/{cfg.bases} em ({xy[0]:.2f}, {xy[1]:.2f})")
         drone.delay(cfg.ground_time)
 
-        if len(landings) >= cfg.bases:
-            announce_info("Todas as bases visitadas")
-            return ALL_COMPLETE  # TAKEOFF_RTL takes off and flies home
-
         announce_info(f"Decolagem automatica da base {len(landings)}")
         if not takeoff_keeping_home(drone, cfg, home):
             yasmin.YASMIN_LOG_ERROR("Takeoff from base failed")
             return ABORT
         blackboard.set("airborne", True)
         announce(f"CONTROLE POR GESTOS ATIVO ({len(landings)}/{cfg.bases} bases)")
+        if len(landings) >= cfg.bases:
+            announce_info("Todas as bases visitadas: aguardando o gesto RETORNAR A BASE")
         return None

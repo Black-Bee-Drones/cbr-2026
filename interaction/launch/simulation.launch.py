@@ -29,8 +29,8 @@ def _launch_setup(context, *args, **kwargs):
     if LaunchConfiguration("webcam").perform(context).lower() in ("true", "1"):
         index = LaunchConfiguration("webcam_index").perform(context)
         forwarded["camera"] = f"webcam:{index}"
-        # camera_facing stays the config default ("back"): stand in front of the
-        # webcam as if it were the drone's back C920.
+        # camera_facing stays the config default ("left"): stand in front of the
+        # webcam as if it were the drone's left C920.
 
     return [
         IncludeLaunchDescription(

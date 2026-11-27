@@ -4,11 +4,13 @@ from typing import Optional
 
 import yasmin
 from nectar.control import (
+    AltitudeSource,
     DroneFactory,
     MavlinkConfig,
     MavrosConfig,
     PoseSource,
     VehicleDrone,
+    MoveReference
 )
 from nectar.control.vehicle.types import LocalTarget, Vec3
 from yasmin import Blackboard, State
@@ -110,7 +112,7 @@ class Initialize(State):
 
             yasmin.YASMIN_LOG_INFO(
                 f"Initialized: camera={cfg.image_source} ({cfg.camera_facing}), "
-                f"approach left={cfg.approach_left:.2f} fwd={cfg.approach_forward:.2f} "
+                f"approach right={cfg.approach_left:.2f} back={cfg.approach_forward:.2f} "
                 f"h={cfg.approach_height:.2f}, bases={cfg.bases}"
             )
             return SUCCEED
@@ -184,7 +186,17 @@ class ReturnToLaunch(State):
         announce(f"RETORNANDO PARA A BASE DE DECOLAGEM ({len(landings)}/{cfg.bases} bases)")
         try:
             hold(drone)
-            drone.rtl(altitude=cfg.rtl_altitude, land=True)
+            # Climb by the vision height (same reference as approach_height). rtl(altitude=...)
+            # would measure it with the lidar, from whatever is underneath: over the
+            # maze roof the drone would climb far above rtl_altitude.
+            drone.move_to(
+                z=cfg.rtl_altitude,
+                reference=MoveReference.TAKEOFF,
+                altitude_source=AltitudeSource.VISION,
+            )
+            drone.rtl(altitude=None, land=False)
+            drone.move_to(x=0, y=0, z=0, yaw=0, reference=MoveReference.TAKEOFF)
+            drone.land()
             blackboard.set("airborne", False)
             return SUCCEED
         except Exception as e:

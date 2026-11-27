@@ -6,8 +6,8 @@ two gloved hands are found by **RF-DETR Nano** and each crop is labelled by a
 poses is the command. Both models run as **TensorRT** engines built on the
 machine itself (onnxruntime fallback).
 
-Hardware: the D435i looks forward (cuVSLAM odometry), the C920 looks
-**backwards** at the operator, which keeps the operator out of VSLAM.
+Hardware: the D435i looks forward (cuVSLAM odometry), the C920 looks to the
+**left** at the operator, which keeps the operator out of VSLAM.
 
 ## Mission (FASE 3 rules)
 
@@ -22,10 +22,7 @@ stateDiagram-v2
     APPROACH_OPERATOR --> RETURN_TO_LAUNCH: ABORT
     RECOGNIZE_OPERATOR --> GESTURE_CONTROL: SUCCEED
     RECOGNIZE_OPERATOR --> RETURN_TO_LAUNCH: ABORT
-    GESTURE_CONTROL --> TAKEOFF_RTL: ALL_COMPLETE
     GESTURE_CONTROL --> RETURN_TO_LAUNCH: GO_HOME / ABORT
-    TAKEOFF_RTL --> RETURN_TO_LAUNCH: SUCCEED
-    TAKEOFF_RTL --> END: ABORT
     RETURN_TO_LAUNCH --> END
     END --> [*]
 ```
@@ -33,14 +30,16 @@ stateDiagram-v2
 1. **INITIALIZE**: drone, camera and models. The first run on a machine builds
    the TensorRT engines (seconds on the laptop, minutes on the Jetson).
 2. **TAKEOFF**: autonomous (ENTER on the team computer first). The drone
-   starts on the pad **looking south**. The first takeoff is the reference
+   starts on the pad **looking north**. The first takeoff is the reference
    frame for the whole mission.
 3. **APPROACH_OPERATOR**: ENTER again ("inicializar a tarefa"). The drone
    climbs to `approach_height` (2.2 m above the takeoff surface, from the vision
-   pose, because lidar would read the maze roof), then slides `approach_left`
-   (3.0 m) to the left, over the Phase 4 maze. The operator at the centre X is
-   then right behind the drone, in the C920's view. It flies to a fixed point and
-   never steers on detections, because human tracking is forbidden.
+   pose, because lidar would read the maze roof), turns `approach_yaw` (90 deg
+   to the right) and moves `approach_left` (3.0 m) **to the right** of the
+   takeoff heading, over the Phase 4 maze. The operator at the centre X is then
+   on the drone's left, in the C920's view. It flies to a fixed point and never
+   steers on detections, because human tracking is forbidden. `approach_left`
+   and `approach_forward` are mirrored: positive means right and backwards.
 4. **RECOGNIZE_OPERATOR**: hovers until two valid hands are seen for
    `recognize_confirm_frames` frames and prints `OPERADOR RECONHECIDO` with the
    poses, confidences and image positions.
@@ -48,9 +47,11 @@ stateDiagram-v2
    Each confirmed command is printed as `>>> COMANDO: <NOME>`. `POUSAR` lands
    and counts a base. After `ground_time` (3 s) the drone **takes off again by
    itself**. `RETORNAR` flies home at any time.
-6. After `bases` landings: autonomous **TAKEOFF_RTL** + **RETURN_TO_LAUNCH** at
-   `rtl_altitude` (2.2 m, clears the maze). Aborts while flying also go home;
-   END lands the drone if it is still armed. Ctrl+C lands too.
+6. **RETURN_TO_LAUNCH** at `rtl_altitude` (2.2 m, clears the maze) happens only
+   on the `RETORNAR` gesture. Completing `bases` landings does not trigger it:
+   the drone takes off again and keeps following gestures. Failures (aborts)
+   while flying still go home; END lands the drone if it is still armed. Ctrl+C
+   lands too.
 
 ## Gestures
 
@@ -101,7 +102,7 @@ The TensorRT and onnxruntime outputs agree on all 40 `jetson-test/imagens`.
 ## Running
 
 ```bash
-# Real drone (C920 backwards, MAVLink on udp:127.0.0.1:14551)
+# Real drone (C920 facing left, MAVLink on udp:127.0.0.1:14551)
 ros2 launch interaction interaction.launch.py
 ros2 launch interaction interaction.launch.py bases:=3                       # two-drone mode
 ros2 launch interaction interaction.launch.py approach_left:=2.8 approach_height:=2.4
@@ -120,8 +121,8 @@ where the pad is relative to the centre X and the maze.
 
 ### SITL with the laptop webcam (mapping_v2 arena)
 
-The `sitl` profile reads `webcam:0` with `camera_facing=back`. Stand in front
-of the webcam as if it were the drone's back C920, so `FRENTE` moves the
+The `sitl` profile reads `webcam:0` with `camera_facing=left`. Stand in front
+of the webcam as if it were the drone's left C920, so `FRENTE` moves the
 simulated drone towards the arena centre, as on the real drone.
 
 ```bash
@@ -158,7 +159,7 @@ interaction/
 ├── states/
 │   ├── basic_states.py    # Initialize, Takeoff, ReturnToLaunch, End
 │   ├── operator_states.py # ApproachOperator, RecognizeOperator
-│   ├── gesture_states.py  # GestureControl (land + auto re-takeoff, RTL gesture)
+│   ├── gesture_states.py  # GestureControl (land + auto re-takeoff, RTL gesture only)
 │   └── common.py
 └── utils/
     ├── gestures.py        # pose-pair table, debouncer, velocities (no ROS)

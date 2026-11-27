@@ -6,9 +6,10 @@ recognize the operator and show it in the terminal. Human tracking (detect and
 follow) is forbidden, so the approach flies to a fixed point and never steers
 on the detections.
 
-Plan: the drone takes off from the SW pad looking south, climbs above the
-Phase 4 maze, then slides LEFT (east) over it. The operator at the centre X
-is then behind the drone, where the C920 looks.
+Plan: the drone takes off from the SW pad looking north, climbs above the
+Phase 4 maze, turns 90 deg right and moves RIGHT of the takeoff heading (east)
+over it. The operator at the centre X is then on the drone's left, where the
+C920 looks.
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ from interaction.states.common import (
 from interaction.utils.flight_log import FlightLog
 from interaction.utils.recognizer import GestureRecognizer
 
+# approach_left / approach_forward are sent mirrored: a positive approach_left
+# moves to the RIGHT of the takeoff heading, a positive approach_forward moves back.
 TAKEOFF_FLIP = -1
 
 
@@ -68,19 +71,19 @@ class ApproachOperator(State):
                 hold(drone)
                 input("ENTER para iniciar a tarefa (aproximar do operador) ")
 
+            # takeoff frame: x forward, y left
+            x = TAKEOFF_FLIP * cfg.approach_forward
+            y = TAKEOFF_FLIP * cfg.approach_left
+            side = "esquerda" if y > 0 else "direita"
+            ahead = "a frente" if x >= 0 else "atras"
             announce_info(
                 f"Aproximando do operador: subir a {cfg.approach_height:.2f} m, girar "
-                f"{cfg.approach_yaw:+.0f} deg, depois {cfg.approach_left:.2f} m a esquerda / "
-                f"{cfg.approach_forward:.2f} m a frente (camera {cfg.camera_facing})"
+                f"{cfg.approach_yaw:+.0f} deg, depois {abs(y):.2f} m a {side} / "
+                f"{abs(x):.2f} m {ahead} da decolagem (camera {cfg.camera_facing})"
             )
             move(0.0, 0.0, 0.0, "climb")                   # sobe mantendo o yaw do takeoff
             move(0.0, 0.0, cfg.approach_yaw, "turn")       # gira no lugar (-90 = direita)
-            move(
-                TAKEOFF_FLIP * cfg.approach_forward,
-                TAKEOFF_FLIP * cfg.approach_left,
-                cfg.approach_yaw,
-                "slide",
-            )
+            move(x, y, cfg.approach_yaw, "slide")
             return SUCCEED
         except Exception as e:
             yasmin.YASMIN_LOG_ERROR(f"Approach failed: {e}")

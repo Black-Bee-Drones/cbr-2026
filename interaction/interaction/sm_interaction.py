@@ -2,8 +2,8 @@
 """CBR 2026 Phase 3: human-robot interaction by hand gestures.
 
 INITIALIZE -> TAKEOFF -> APPROACH_OPERATOR -> RECOGNIZE_OPERATOR -> GESTURE_CONTROL
-  --ALL_COMPLETE--> TAKEOFF_RTL -> RETURN_TO_LAUNCH -> END
   --GO_HOME (RETORNAR gesture)--> RETURN_TO_LAUNCH -> END
+The number of landings never triggers the return by itself.
 Any abort while flying goes to RETURN_TO_LAUNCH (it skips if the drone is on
 the ground); END lands the drone if it is still armed.
 """
@@ -24,7 +24,6 @@ from yasmin_ros.yasmin_node import YasminNode
 
 from interaction.config import CONFIG_PROFILES, Config
 from interaction.states import (
-    ALL_COMPLETE,
     GO_HOME,
     ApproachOperator,
     End,
@@ -65,15 +64,9 @@ class CBRPhase3StateMachine(StateMachine):
             "GESTURE_CONTROL",
             GestureControl(),
             transitions={
-                ALL_COMPLETE: "TAKEOFF_RTL",
                 GO_HOME: "RETURN_TO_LAUNCH",
                 ABORT: "RETURN_TO_LAUNCH",
             },
-        )
-        self.add_state(
-            "TAKEOFF_RTL",
-            Takeoff(),
-            transitions={SUCCEED: "RETURN_TO_LAUNCH", ABORT: "END"},
         )
         self.add_state(
             "RETURN_TO_LAUNCH",
@@ -92,7 +85,9 @@ def parse_config(argv: list[str]) -> Config:
         "--save", dest="save_images", action="store_true", default=None,
         help="save every photo of the flight (raw/ and annotated/ under logs/)",
     )
-    parser.add_argument("--camera-facing", dest="camera_facing", choices=["front", "back"])
+    parser.add_argument(
+        "--camera-facing", dest="camera_facing", choices=["front", "back", "left", "right"]
+    )
     parser.add_argument("--approach-left", dest="approach_left", type=float)
     parser.add_argument("--approach-forward", dest="approach_forward", type=float)
     parser.add_argument("--approach-height", dest="approach_height", type=float)

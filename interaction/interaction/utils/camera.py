@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 
 def make_camera(cfg: Config) -> ImageHandler:
-    """ROS topic (starts with '/'), the back C920, 'webcam[:index]' or a nectar key."""
+    """ROS topic (starts with '/'), the C920, 'webcam[:index]' or a nectar key."""
     if cfg.image_source.startswith("webcam"):
         _, _, index = cfg.image_source.partition(":")
         return ImageHandler(
