@@ -15,8 +15,8 @@ from typing import Literal
 # advance; fill these in at the arena. Z is the base surface height relative to
 # the takeoff frame (floor = -0.5 because the takeoff pad is 0.5 m high).
 BASE_1 = (5.4, -1.9, 0.0)
-BASE_2 = (3.4, -3.9, 0.0)
-BASE_3 = (4.4, -5.9, 0.0)
+BASE_2 = (4.4, -5.9, 0.0)
+BASE_3 = (3.4, -3.9, 0.0)
 
 
 @dataclass
@@ -31,12 +31,8 @@ class Config:
 
     # --- Camera
     camera_width: int = 640
-    camera_width_center: float = camera_width / 2
-    camera_width_offset: int = 0
 
     camera_height: int = 480
-    camera_height_center: float = camera_height / 2
-    camera_height_offset: int = 0.1
 
     # C920: 78° diagonal at 16:9 (1920x1080 -> 70.42° x 43.30°). The 4:3
     # modes (640x480) crop the sides and keep the full height, so the vertical
