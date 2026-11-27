@@ -4,6 +4,7 @@
     ros2 run interaction gesture_test                          # C920
     ros2 run interaction gesture_test --camera webcam:0 --show
     ros2 run interaction gesture_test --camera webcam:0 --classifier mobilenet
+    ros2 run interaction gesture_test --save                   # raw/ + annotated/ in logs/
 
 Uses the same recognizer, debouncer and velocity mapping as the mission, so
 the printed command and body velocity are exactly what would be sent.
@@ -22,6 +23,7 @@ from rclpy.utilities import remove_ros_args
 
 from interaction.config import CONFIG_PROFILES
 from interaction.utils.camera import make_camera
+from interaction.utils.flight_log import FlightLog
 from interaction.utils.gestures import (
     GESTURE_LABELS,
     SINGLE_ACTIONS,
@@ -46,6 +48,10 @@ def main() -> None:
         "--backend", dest="inference_backend", choices=["auto", "tensorrt", "onnxruntime"]
     )
     parser.add_argument("--show", action="store_true", help="OpenCV window (q quits)")
+    parser.add_argument(
+        "--save", dest="save_images", action="store_true", default=None,
+        help="save every photo (raw/ and annotated/ under logs/), as sm_interaction --save",
+    )
     args = vars(parser.parse_args(remove_ros_args(sys.argv)[1:]))
     show = args.pop("show")
     profile = CONFIG_PROFILES[args.pop("config")]
@@ -59,15 +65,20 @@ def main() -> None:
     )
     debouncer = GestureDebouncer(cfg.continuous_hold, cfg.single_hold)
     last = None
+    flight = None
     try:
         handler.open()
         recognizer.start()
+        if cfg.save_images:
+            flight = FlightLog(cfg.logs_dir, jpeg_quality=cfg.debug_jpeg_quality)
         print(f"camera={cfg.image_source} facing={cfg.camera_facing}; Ctrl+C to quit")
         while rclpy.ok():
             frame = handler.take_photo(timeout_sec=1.0)
             if frame is None:
                 continue
             reading = recognizer.process(frame)
+            if flight is not None:
+                flight.record(frame, reading)
             active = debouncer.update(reading.gesture, time.time())
             if active is not None and active != last:
                 vx, vy, vz, vyaw = gesture_velocity(active, speeds)
@@ -98,6 +109,8 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        if flight is not None:
+            flight.close()  # waits for every queued photo
         recognizer.close()
         handler.close()
         if show:
