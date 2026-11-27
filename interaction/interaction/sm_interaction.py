@@ -22,7 +22,7 @@ from yasmin_ros import set_ros_loggers
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 from yasmin_ros.yasmin_node import YasminNode
 
-from interaction.config import CONFIG_PROFILES, Config
+from interaction.config import CONFIG_PROFILES, Config, realsense_overrides
 from interaction.states import (
     GO_HOME,
     ApproachOperator,
@@ -82,6 +82,10 @@ def parse_config(argv: list[str]) -> Config:
     parser.add_argument("--bases", type=int)
     parser.add_argument("--camera", dest="image_source")
     parser.add_argument(
+        "--realsense", action="store_true",
+        help="detect with the forward D435i (camera_facing=front) and skip the approach yaw",
+    )
+    parser.add_argument(
         "--save", dest="save_images", action="store_true", default=None,
         help="save every photo of the flight (raw/ and annotated/ under logs/)",
     )
@@ -107,7 +111,9 @@ def parse_config(argv: list[str]) -> Config:
 
     profile = CONFIG_PROFILES[args.pop("config")]
     confirm = args.pop("confirm")
-    overrides = {k: v for k, v in args.items() if v is not None}
+    realsense = args.pop("realsense")
+    overrides = realsense_overrides(profile()) if realsense else {}
+    overrides.update({k: v for k, v in args.items() if v is not None})
     if confirm is not None:
         overrides.update(confirm_first_takeoff=confirm, confirm_approach=confirm)
     return dataclasses.replace(profile(), **overrides)

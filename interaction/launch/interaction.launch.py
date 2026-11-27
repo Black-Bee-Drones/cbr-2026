@@ -29,6 +29,8 @@ def _launch_setup(context, *args, **kwargs):
         cli.append("--confirm")
     elif confirm in ("false", "0"):
         cli.append("--no-confirm")
+    if LaunchConfiguration("realsense").perform(context).lower() in ("true", "1"):
+        cli.append("--realsense")
 
     return [
         Node(
@@ -51,6 +53,11 @@ def generate_launch_description():
                 default_value="",
                 description="true/false: wait for ENTER before takeoff and approach "
                 "(empty = config default)",
+            ),
+            DeclareLaunchArgument(
+                "realsense",
+                default_value="false",
+                description="true: detect with the forward D435i and skip the approach yaw",
             ),
         ]
         + [DeclareLaunchArgument(arg, default_value="") for arg in _OPTIONAL_ARGS]

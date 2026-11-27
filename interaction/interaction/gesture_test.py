@@ -21,7 +21,7 @@ import nectar
 import rclpy
 from rclpy.utilities import remove_ros_args
 
-from interaction.config import CONFIG_PROFILES
+from interaction.config import CONFIG_PROFILES, realsense_overrides
 from interaction.utils.camera import make_camera
 from interaction.utils.flight_log import FlightLog
 from interaction.utils.gestures import (
@@ -41,6 +41,9 @@ def main() -> None:
     parser.add_argument("--config", default="default", choices=sorted(CONFIG_PROFILES))
     parser.add_argument("--camera", dest="image_source")
     parser.add_argument(
+        "--realsense", action="store_true", help="forward D435i (camera_facing=front)"
+    )
+    parser.add_argument(
         "--camera-facing", dest="camera_facing", choices=["front", "back", "left", "right"]
     )
     parser.add_argument("--classifier", choices=["vit", "mobilenet"])
@@ -55,7 +58,9 @@ def main() -> None:
     args = vars(parser.parse_args(remove_ros_args(sys.argv)[1:]))
     show = args.pop("show")
     profile = CONFIG_PROFILES[args.pop("config")]
-    cfg = dataclasses.replace(profile(), **{k: v for k, v in args.items() if v is not None})
+    overrides = realsense_overrides(profile()) if args.pop("realsense") else {}
+    overrides.update({k: v for k, v in args.items() if v is not None})
+    cfg = dataclasses.replace(profile(), **overrides)
 
     rclpy.init()
     handler = make_camera(cfg)

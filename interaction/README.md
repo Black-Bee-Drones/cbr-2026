@@ -106,6 +106,7 @@ The TensorRT and onnxruntime outputs agree on all 40 `jetson-test/imagens`.
 ros2 launch interaction interaction.launch.py
 ros2 launch interaction interaction.launch.py bases:=3                       # two-drone mode
 ros2 launch interaction interaction.launch.py approach_left:=2.8 approach_height:=2.4
+ros2 launch interaction interaction.launch.py realsense:=true                # detect with the D435i
 
 # Gestures only, no drone (prints the command and body velocity that would be sent)
 ros2 run interaction gesture_test --show
@@ -114,7 +115,14 @@ ros2 run interaction gesture_test --camera webcam:0 --show
 
 Launch arguments: `config`, `confirm`, `bases`, `camera`, `camera_facing`,
 `approach_left`, `approach_forward`, `approach_height`, `classifier`, `backend`,
-`model_dir`, `takeoff_alt`. Everything else is in `interaction/config.py`.
+`model_dir`, `takeoff_alt`, `realsense`. Everything else is in `interaction/config.py`.
+
+`realsense:=true` (`--realsense` on `sm_interaction` / `gesture_test`) detects
+with the forward D435i RGB (`/camera/color/image_raw`, published by the cuVSLAM
+realsense node) instead of the left C920: `camera_facing=front` and
+`approach_yaw=0`, so the drone does not turn after the climb and the D435i
+already looks at +x, towards the operator. Explicit `camera`/`camera_facing`
+still override it.
 
 **Before flying in the real arena:** check `approach_left`, which depends on
 where the pad is relative to the centre X and the maze.

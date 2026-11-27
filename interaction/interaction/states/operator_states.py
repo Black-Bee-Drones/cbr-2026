@@ -76,13 +76,16 @@ class ApproachOperator(State):
             y = TAKEOFF_FLIP * cfg.approach_left
             side = "esquerda" if y > 0 else "direita"
             ahead = "a frente" if x >= 0 else "atras"
+            turn = abs(cfg.approach_yaw) > 1e-3  # --realsense: no yaw, D435i already at +x
             announce_info(
-                f"Aproximando do operador: subir a {cfg.approach_height:.2f} m, girar "
-                f"{cfg.approach_yaw:+.0f} deg, depois {abs(y):.2f} m a {side} / "
+                f"Aproximando do operador: subir a {cfg.approach_height:.2f} m, "
+                + (f"girar {cfg.approach_yaw:+.0f} deg, " if turn else "sem girar, ")
+                + f"depois {abs(y):.2f} m a {side} / "
                 f"{abs(x):.2f} m {ahead} da decolagem (camera {cfg.camera_facing})"
             )
             move(0.0, 0.0, 0.0, "climb")                   # sobe mantendo o yaw do takeoff
-            move(0.0, 0.0, cfg.approach_yaw, "turn")       # gira no lugar (-90 = direita)
+            if turn:
+                move(0.0, 0.0, cfg.approach_yaw, "turn")   # gira no lugar (-90 = direita)
             move(x, y, cfg.approach_yaw, "slide")
             return SUCCEED
         except Exception as e:

@@ -113,6 +113,15 @@ class Config:
     image_source: str = "c920"
     camera_facing: str = "left"  # "front" | "back" | "left" | "right"
 
+    # --realsense: detect with the D435i RGB instead (looks forward, +x). The
+    # realsense node already owns the device for cuVSLAM, so read its topic.
+    realsense_topic: str = "/camera/color/image_raw"
+
+
+def realsense_overrides(cfg: Config) -> dict:
+    """--realsense: D435i as the image source, looking forward, no approach yaw."""
+    return dict(image_source=cfg.realsense_topic, camera_facing="front", approach_yaw=0.0)
+
 
 @dataclass(frozen=True)
 class SITLConfig(Config):
