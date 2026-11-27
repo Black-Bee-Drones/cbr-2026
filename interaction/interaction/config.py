@@ -83,9 +83,6 @@ class Config:
     takeoff_precision: float = 0.2
     confirm_first_takeoff: bool = True  # wait for ENTER before the first takeoff
 
-    # Return to launch (above home; must clear the 1.54 m maze roof)
-    rtl_altitude: float = 2.2
-
     # Visualization for the judge: annotated frames published as
     # sensor_msgs/CompressedImage (view with rqt_image_view) and saved to disk.
     # Off in the arena: the judge follows the commands in the terminal, and

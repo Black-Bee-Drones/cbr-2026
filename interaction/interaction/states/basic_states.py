@@ -4,7 +4,6 @@ from typing import Optional
 
 import yasmin
 from nectar.control import (
-    AltitudeSource,
     DroneFactory,
     MavlinkConfig,
     MavrosConfig,
@@ -186,16 +185,9 @@ class ReturnToLaunch(State):
         announce(f"RETORNANDO PARA A BASE DE DECOLAGEM ({len(landings)}/{cfg.bases} bases)")
         try:
             hold(drone)
-            # Climb by the vision height (same reference as approach_height). rtl(altitude=...)
-            # would measure it with the lidar, from whatever is underneath: over the
-            # maze roof the drone would climb far above rtl_altitude.
-            drone.move_to(
-                z=cfg.rtl_altitude,
-                reference=MoveReference.TAKEOFF,
-                altitude_source=AltitudeSource.VISION,
-            )
+            # Flies home at the current altitude: no climb/descent before or after.
             drone.rtl(altitude=None, land=False)
-            drone.move_to(x=0, y=0, z=0, yaw=0, reference=MoveReference.TAKEOFF)
+            drone.move_to(x=0, y=0, z=None, yaw=0, reference=MoveReference.TAKEOFF)
             drone.land()
             blackboard.set("airborne", False)
             return SUCCEED

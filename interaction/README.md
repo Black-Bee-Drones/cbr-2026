@@ -47,7 +47,8 @@ stateDiagram-v2
    Each confirmed command is printed as `>>> COMANDO: <NOME>`. `POUSAR` lands
    and counts a base. After `ground_time` (3 s) the drone **takes off again by
    itself**. `RETORNAR` flies home at any time.
-6. **RETURN_TO_LAUNCH** at `rtl_altitude` (2.2 m, clears the maze) happens only
+6. **RETURN_TO_LAUNCH** flies home at the current altitude (no climb or
+   descent before the transit) and lands on the pad. It happens only
    on the `RETORNAR` gesture. Completing `bases` landings does not trigger it:
    the drone takes off again and keeps following gestures. Failures (aborts)
    while flying still go home; END lands the drone if it is still armed. Ctrl+C
