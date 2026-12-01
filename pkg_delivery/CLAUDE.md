@@ -171,8 +171,9 @@ class MeuEstado(State):
   aliases simples (`Point3D = tuple[float, float, float]`).
 - **Formatação**: black (88 colunas, aspas duplas) e imports ordenados (stdlib,
   terceiros, `pkg_delivery`).
-- **Idioma**: código, logs e comentários em **inglês**. Documentos (`*.md`) em
-  português.
+- **Idioma**: código, logs e comentários em **inglês**. O `README.md` fica em
+  inglês, com a versão em português em `README.pt-BR.md`. Mudou um, atualize o
+  outro (os dois têm link um para o outro no topo).
 - **Config**: campo novo vai na seção certa do `Config`, com unidade e motivo no
   comentário. Valide no `__post_init__` se um valor errado pode derrubar o drone. Se
   o valor é ajustado na arena, exponha em `cli.py` (`_OPTIONS`). Se o SITL precisa
@@ -243,8 +244,6 @@ explicitamente.
 - `VoltageMonitor` sobe no `INIT`, mas ainda não influencia nenhuma decisão.
 - `utils/mapping_utils.py` ainda tem comentários em português. Traduza quando mexer
   nele.
-- Os logs MAVLink (`mav.parm`, `mav.tlog*`) na raiz do repositório não deveriam ser
-  versionados.
 - Mudou a arena? Edite `simulation/gen_phase2_arena.py`, regenere o
   `model.sdf` e atualize as bases do `SITLConfig` (a conversão mundo → takeoff está
   no comentário dele).
