@@ -4,9 +4,8 @@ A guide for anyone working on this package, whether a person or a Claude Code se
 If you are human, this file works for you too: the commands below can be copied and
 run as they are.
 
-What the mission does and how to run it is in the [`README.md`](README.md). The
-strategy is in [`../strategy_reasoning.md`](../strategy_reasoning.md). This file covers
-**how the code is organized and how to write new code here**.
+What the mission does and how to run it is in the [`README.md`](README.md). This
+file covers **how the code is organized and how to write new code here**.
 
 ---
 

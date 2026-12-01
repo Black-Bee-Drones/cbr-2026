@@ -9,8 +9,7 @@ voltar para a base de decolagem.
 Pacote ROS 2 (`ament_python`) construído sobre o **nectar** (controle do drone,
 câmera, YOLO) e o **YASMIN** (máquina de estados).
 
-> As regras estão em `../Regras-Flying-Robots-League-CBR-2026-Portugues.pdf` e a
-> análise de pontuação está em [`../strategy_reasoning.md`](../strategy_reasoning.md).
+> As regras estão em `../Regras-Flying-Robots-League-CBR-2026-Portugues.pdf`.
 
 ---
 

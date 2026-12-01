@@ -9,8 +9,7 @@ the takeoff base.
 ROS 2 package (`ament_python`) built on **nectar** (drone control, camera, YOLO) and
 **YASMIN** (state machine).
 
-> The rules are in `../Regras-Flying-Robots-League-CBR-2026-Portugues.pdf` and the
-> scoring analysis is in [`../strategy_reasoning.md`](../strategy_reasoning.md).
+> The rules are in `../Regras-Flying-Robots-League-CBR-2026-Portugues.pdf`.
 
 ---
 
