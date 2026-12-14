@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from mapping.config import package_src_dir
+
 
 @dataclass(frozen=True)
 class Config:
@@ -31,7 +33,7 @@ class Config:
 
     duplicate_radius: float = 1.2
 
-    model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/mapping/share/models/best.pt"
+    model_source: str = str(package_src_dir() / "share" / "models" / "best.pt")
     yolo_conf: float = 0.65
     yolo_imgsz: int = 640
 
@@ -41,7 +43,7 @@ class Config:
 
     max_lost_frames: int = 10
 
-    saved_frames_dir = "/home/jetson/ros2_ws/mapping_frames"
+    saved_frames_dir = "~/ros2_ws/mapping_frames"
 
     centering_vel_min: float = 0.1
     centering_vel_max: float = 0.21

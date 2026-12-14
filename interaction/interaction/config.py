@@ -1,6 +1,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+
+
+def package_src_dir(package: str = "interaction") -> Path:
+    """Source folder of the package (``<ws>/src/.../interaction``), on any machine.
+
+    Run from ``src/`` (or through a symlink install) this file sits inside it.
+    The venv's setuptools copies the Python files into ``install/``, so then
+    the workspace ``src/`` is searched from the package's install prefix.
+    """
+    here = Path(__file__).resolve().parents[1]
+    if (here / "package.xml").is_file():
+        return here
+    try:
+        from ament_index_python.packages import get_package_prefix
+
+        ws = Path(get_package_prefix(package)).resolve().parents[1]
+        for pattern in ("{}", "*/{}", "*/*/{}"):
+            for path in sorted((ws / "src").glob(pattern.format(package))):
+                if (path / "package.xml").is_file():
+                    return path
+    except Exception:
+        pass
+    return here
+
 
 
 @dataclass(frozen=True)
@@ -98,7 +123,7 @@ class Config:
     # Every photo of the flight, raw + annotated (hand boxes only), and the
     # hand detections as CSV (--save). Not published on ROS.
     save_images: bool = False
-    logs_dir: str = "/home/jetson/ros2_ws/src/cbr-2026/interaction/logs"
+    logs_dir: str = str(package_src_dir() / "logs")
 
     # Drone
     drone_type: str = "mavlink"
@@ -137,8 +162,8 @@ class SITLConfig(Config):
     confirm_first_takeoff: bool = False
     confirm_approach: bool = False
     recognize_timeout: float = 120.0
-    saved_frames_dir: str = "/home/ros2_ws/src/cbr-2026/interaction/frames"
-    logs_dir: str = "/home/ros2_ws/src/cbr-2026/interaction/logs"
+    # Inside src/, so on the SITL container the frames survive on the bind mount.
+    saved_frames_dir: str = str(package_src_dir() / "frames")
 
 
 CONFIG_PROFILES = {

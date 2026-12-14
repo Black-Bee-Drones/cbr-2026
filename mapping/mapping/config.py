@@ -1,6 +1,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+
+
+def package_src_dir(package: str = "mapping") -> Path:
+    """Source folder of the package (``<ws>/src/.../mapping``), on any machine.
+
+    Run from ``src/`` (or through a symlink install) this file sits inside it.
+    The venv's setuptools copies the Python files into ``install/``, so then
+    the workspace ``src/`` is searched from the package's install prefix.
+    """
+    here = Path(__file__).resolve().parents[1]
+    if (here / "package.xml").is_file():
+        return here
+    try:
+        from ament_index_python.packages import get_package_prefix
+
+        ws = Path(get_package_prefix(package)).resolve().parents[1]
+        for pattern in ("{}", "*/{}", "*/*/{}"):
+            for path in sorted((ws / "src").glob(pattern.format(package))):
+                if (path / "package.xml").is_file():
+                    return path
+    except Exception:
+        pass
+    return here
+
 
 
 @dataclass(frozen=True)
@@ -43,7 +68,7 @@ class Config:
 
     duplicate_radius: float = 1.2
 
-    model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/mapping/share/models/best.pt"
+    model_source: str = str(package_src_dir() / "share" / "models" / "best.pt")
     yolo_conf: float = 0.65
     yolo_imgsz: int = 640
 
@@ -53,7 +78,7 @@ class Config:
 
     max_lost_frames: int = 10
 
-    saved_frames_dir = "/home/jetson/ros2_ws/mapping_frames"
+    saved_frames_dir = "~/ros2_ws/mapping_frames"
 
     centering_vel_min: float = 0.1
     centering_vel_max: float = 0.21

@@ -9,7 +9,31 @@ Frames used everywhere in this package:
 
 from dataclasses import dataclass
 from math import isfinite
+from pathlib import Path
 from typing import Literal
+
+
+def package_src_dir(package: str = "pkg_delivery") -> Path:
+    """Source folder of the package (``<ws>/src/.../pkg_delivery``), on any machine.
+
+    Run from ``src/`` (or through a symlink install) this file sits inside it.
+    The venv's setuptools copies the Python files into ``install/``, so then
+    the workspace ``src/`` is searched from the package's install prefix.
+    """
+    here = Path(__file__).resolve().parents[1]
+    if (here / "package.xml").is_file():
+        return here
+    try:
+        from ament_index_python.packages import get_package_prefix
+
+        ws = Path(get_package_prefix(package)).resolve().parents[1]
+        for pattern in ("{}", "*/{}", "*/*/{}"):
+            for path in sorted((ws / "src").glob(pattern.format(package))):
+                if (path / "package.xml").is_file():
+                    return path
+    except Exception:
+        pass
+    return here
 
 # Delivery base positions in the takeoff frame (meters). The rules give them in
 # advance; fill these in at the arena. Z is the base surface height relative to
@@ -53,7 +77,9 @@ class Config:
     stepper_home_pin: int | None = None
 
     # --- Detector
-    ai_model_source: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano_tuned.pt"
+    ai_model_source: str = str(
+        package_src_dir() / "pkg_delivery" / "ai_model" / "model_obb_nano_tuned.pt"
+    )
     yolo_conf: float = 0.65
     # "auto" (CUDA if present) or "cpu". nectar's Detector ignores its device
     # arg at inference, so "cpu" hides the GPU from torch instead.
@@ -179,7 +205,8 @@ class Config:
     # detection frames with the controller overlay and a CSV per state entry.
     # See pkg_delivery/detection_log/detection_logger.py.
     log_detections: bool = False
-    detections_dir: str = "/home/jetson/ros2_ws/src/cbr-2026/pkg_delivery/detections"
+    # Inside src/, so on the SITL container the log survives on the bind mount.
+    detections_dir: str = str(package_src_dir() / "detections")
 
     # --- RTL
     rtl_height: float = 2.0  # transit altitude, above the maze roof
@@ -261,7 +288,6 @@ class SITLConfig(Config):
     camera_fov_h: float = 60.0
     camera_fov_v: float = 46.82  # 2*atan(tan(30 deg) * 480/640)
     camera_offset_x: float = 0.0  # centered on base_link (real drone: -0.08)
-    ai_model_source: str = "/home/mrangh/ros2_ws/src/cbr-2026/pkg_delivery/pkg_delivery/ai_model/model_obb_nano_tuned.pt"
     # The dev laptop's MX130 is sm_50; the installed torch (cu132) only ships
     # sm_75+ kernels -> "no kernel image is available for execution".
     ai_device: str = "cpu"
@@ -287,8 +313,6 @@ class SITLConfig(Config):
     # The sim roof is 1.0 m above the takeoff frame; at the real-test 1.5 m the
     # kit fills the frame from 0.5 m and YOLO doesn't detect it.
     map_altitude: float = 3.0
-    # Under the bind-mounted src/ so the log survives the container.
-    detections_dir: str = "/home/ros2_ws/src/cbr-2026/pkg_delivery/detections"
     center_tolerance: float = 0.10
     center_confirm_frames: int = 5
     # Gazebo delivery bases (gen_phase2_arena.py), world (wx, wy, wz) converted

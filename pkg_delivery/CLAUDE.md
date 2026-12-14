@@ -232,9 +232,8 @@ validated after running it in SITL. If you couldn't run it, say so explicitly.
 
 ## 5. Caveats and known debt
 
-- `ai_model_source` and `detections_dir` are **absolute paths** (the Jetson in
-  `default`, the dev machine in `sitl`). Check them before running on another
-  machine.
+- `ai_model_source` and `detections_dir` are resolved from the package's `src/`
+  folder (`package_src_dir()` in `config.py`), so they work on any machine.
 - `SITLConfig` uses low confidences (0.1) and a high `landing_altitude`, because the
   synthetic Gazebo kit is weak. **Don't carry these values over to the real drone.**
 - `pickup_yaw_sign` comes from the geometry and hasn't been verified in flight yet.
