@@ -216,6 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+interaction/frames/
 pkg_delivery/detections/
+interaction/logs/
 *.tlog*
 mav*.parm
