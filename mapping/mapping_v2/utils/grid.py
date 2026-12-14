@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
-from mapping.custom_types import Waypoint
-from mapping.config import Config as cfg
+from mapping_v2_v2.custom_types import Waypoint
+from mapping_v2_v2.config import Config as cfg
 
 class Grid:
     """

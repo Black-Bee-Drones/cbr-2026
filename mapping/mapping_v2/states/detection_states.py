@@ -10,10 +10,10 @@ from nectar.vision import ImageHandler
 from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
-from mapping import FrameSaver
-from mapping.config import Config
-from mapping.custom_types import XY, VisitedBase
-from mapping.utils.detection_functions import (
+from mapping_v2 import FrameSaver
+from mapping_v2.config import Config
+from mapping_v2.custom_types import XY, VisitedBase
+from mapping_v2.utils.detection_functions import (
     pixel_to_takeoff_frame, ppm, draw_telemetry_overlay, is_duplicate, detection_to_takeoff
     )
 
@@ -113,7 +113,7 @@ class CenterOnDetection(State):
                     base.center[0] - cfg.image_center_x,
                     base.center[1] - cfg.image_center_y,
                 )
-            
+
             if dist < best_dist:
                 best_dist = dist
                 best = base.center

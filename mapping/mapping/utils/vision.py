@@ -6,8 +6,8 @@ from typing import Sequence
 
 from nectar.control.vehicle.types import LocalTarget
 
-from mapping_v3.config import Config
-from mapping_v3.custom_types import DetectionDict, Point2, XY, TakeoffPose
+from mapping.config import Config
+from mapping.custom_types import DetectionDict, Point2, XY, TakeoffPose
 
 
 def meters_per_pixel(altitude: float, cfg: Config) -> tuple[float, float]:

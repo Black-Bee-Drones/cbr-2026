@@ -3,8 +3,8 @@ from __future__ import annotations
 import math
 from typing import List, Optional, Sequence, Tuple
 
-from mapping.config import Config
-from mapping.custom_types import DetectionDict, Point2, XY
+from mapping_v2.config import Config
+from mapping_v2.custom_types import DetectionDict, Point2, XY
 
 
 def meters_per_pixel(altitude: float, cfg: Config) -> Tuple[float, float]:

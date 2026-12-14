@@ -8,10 +8,10 @@ from typing import Any, Optional, Sequence
 
 import numpy as np
 
-from mapping_v3.config import Config
-from mapping_v3.custom_types import DetectionDict
-from mapping_v3.utils.frame_sink import DEFAULT_SAVE_ROOT, get_or_create_sink
-from mapping_v3.utils.overlay import draw_capture, draw_center_p1, draw_center_p2
+from mapping.config import Config
+from mapping.custom_types import DetectionDict
+from mapping.utils.frame_sink import DEFAULT_SAVE_ROOT, get_or_create_sink
+from mapping.utils.overlay import draw_capture, draw_center_p1, draw_center_p2
 
 
 def init_debug_root(cfg: Config) -> Optional[Path]:

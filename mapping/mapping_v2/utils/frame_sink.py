@@ -12,7 +12,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
 
-MISSION_FRAME_TOPIC = "/mapping/mission/image/compressed"
+MISSION_FRAME_TOPIC = "/mapping_v2/mission/image/compressed"
 DEFAULT_SAVE_ROOT = Path.home() / "cbr2026"
 
 

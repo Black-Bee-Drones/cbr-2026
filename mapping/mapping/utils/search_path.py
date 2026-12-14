@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from mapping_v3.custom_types import XY
+from mapping.custom_types import XY
 
 
 class SearchPath:

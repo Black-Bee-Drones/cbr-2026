@@ -9,7 +9,7 @@ from yasmin_ros import set_ros_loggers
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 from yasmin_ros.yasmin_node import YasminNode
 
-from mapping.states import (
+from mapping_v2.states import (
     CaptureAndDetect,
     CenterOnDetection,
     End,

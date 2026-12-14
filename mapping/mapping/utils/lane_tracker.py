@@ -11,7 +11,7 @@ from nectar.control import AltitudeSource, PIDController
 from nectar.control.vehicle.navigator import YAW_THRESHOLD
 from nectar.utils.position_utils import PositionUtils
 
-from mapping_v3.config import Config
+from mapping.config import Config
 
 if TYPE_CHECKING:
     from nectar.control.pid.config import PositionPIDConfig
@@ -49,14 +49,14 @@ class GroundReference:
         now = time.monotonic()
         dt = 0.0 if self._t is None else min(now - self._t, 0.2)
         self._t = now
-        
+
         if lidar is not None and not (math.isfinite(lidar) and lidar > 0.05):
             lidar = None
         if vision_z is not None and not math.isfinite(vision_z):
             vision_z = None
-            
+
         expected = accepted = h = None
-        
+
         if vision_z is not None:
             if self.offset is None:
                 if lidar is not None:
@@ -78,7 +78,7 @@ class GroundReference:
             lidar=lidar, vision=vision_z, expected=expected,
             offset=self.offset, h=h, accepted=accepted,
         )
-        
+
         return h
 
 
@@ -135,7 +135,7 @@ class LaneTracker:
                 f"exp={f(g['expected'])} off={f(g['offset'])} "
                 f"h={f(g['h'])} ok={g['accepted']}"
             )
-            
+
         if h is not None:  # filter aplied if necessary
             dz = self._cfg.search_alt - h
         dyaw = PositionUtils.compute_yaw_error(target.yaw, current.yaw, YAW_THRESHOLD)

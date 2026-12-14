@@ -13,11 +13,11 @@ from nectar.vision import ImageHandler
 from yasmin import Blackboard, State
 from yasmin_ros.basic_outcomes import ABORT, SUCCEED
 
-from mapping.config import Config
-from mapping.custom_types import XYZ, VisitedBase, Waypoint
-from mapping.utils.grid import Grid
-from mapping.utils.pose import drone_xy_takeoff
-from mapping.utils.detection_functions import is_duplicate, detection_to_takeoff, confirm_detections
+from mapping_v2.config import Config
+from mapping_v2.custom_types import XYZ, VisitedBase, Waypoint
+from mapping_v2.utils.grid import Grid
+from mapping_v2.utils.pose import drone_xy_takeoff
+from mapping_v2.utils.detection_functions import is_duplicate, detection_to_takeoff, confirm_detections
 
 
 class NavigateToWaypoint(State):
