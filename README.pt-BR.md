@@ -53,8 +53,8 @@ Todas as fases usam a mesma base:
 | Branch | Conteúdo |
 |---|---|
 | `main` | Fases já mergeadas. |
-| `feat/phase-1-mapping` | Desenvolvimento da Fase 1 (mergeada). |
-| `feat/phase-2-delivery` | Desenvolvimento da Fase 2 (mergeada). |
-| `feat/phase-3-interaction` | Desenvolvimento da Fase 3 (mergeada). |
-| `feat/phase-3-interaction-dual-camera` | Experimento da Fase 3 com duas câmeras (não vai ser mergeada). |
-| `feat/phase-4-maze` | Esqueleto do pacote da Fase 4 (não vai ser mergeada). |
+| `feat/phase-1-mapping` | Desenvolvimento da Fase 1. |
+| `feat/phase-2-delivery` | Desenvolvimento da Fase 2. |
+| `feat/phase-3-interaction` | Desenvolvimento da Fase 3. |
+| `feat/phase-3-interaction-dual-camera` | Experimento da Fase 3 com duas câmeras. |
+| `feat/phase-4-maze` | Esqueleto do pacote da Fase 4. |
