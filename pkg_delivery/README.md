@@ -176,15 +176,6 @@ only what changes in Gazebo, with the reason for each change in a comment. To cr
 new profile (for another arena, for example), inherit from `Config` and register the
 class in `CONFIG_PROFILES`.
 
----
-
-## Tests
-
-```bash
-cd ~/ros2_ws
-colcon test --packages-select pkg_delivery && colcon test-result --verbose
-```
-
 The tests are only the standard ament linters (flake8, pep257, copyright). To validate
 behavior, use SITL and `approach_test` (a bench test with the motors off: the drone is
 moved by hand and the gripper is real).
