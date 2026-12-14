@@ -20,9 +20,8 @@ has its own README with how to build, run and simulate it.
 | 2 — Package Transport | [`pkg_delivery/`](pkg_delivery/) | Pick up the 3 first-aid kits on the Phase 4 roof, deliver each one to an empty base and return. | [English](pkg_delivery/README.md) · [Português](pkg_delivery/README.pt-BR.md) |
 | 3 — Human Interaction | [`interaction/`](interaction/) | Approach the operator and fly only by their hand gestures. | [English](interaction/README.md) · [Português](interaction/README.pt-BR.md) |
 
-Phase 3 is still on the `feat/phase-3-interaction` branch, so its links work once it
-is merged into `main`. Phase 4 (maze) only has an empty package skeleton on
-`feat/phase-4-maze` and is not part of `main`.
+Phase 4 (maze) only has an empty package skeleton on `feat/phase-4-maze` and is not
+part of `main`.
 
 ---
 
@@ -55,6 +54,6 @@ All phases share the same setup:
 | `main` | Merged phases. |
 | `feat/phase-1-mapping` | Phase 1 development (merged). |
 | `feat/phase-2-delivery` | Phase 2 development (merged). |
-| `feat/phase-3-interaction` | Phase 3 development. |
+| `feat/phase-3-interaction` | Phase 3 development (merged). |
 | `feat/phase-3-interaction-dual-camera` | Phase 3 experiment with two cameras (will not be merged). |
 | `feat/phase-4-maze` | Phase 4 package skeleton (will not be merged). |
