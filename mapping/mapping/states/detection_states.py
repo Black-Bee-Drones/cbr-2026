@@ -14,8 +14,12 @@ from mapping import FrameSaver
 from mapping.config import Config
 from mapping.custom_types import XY, VisitedBase
 from mapping.utils.detection_functions import (
-    pixel_to_takeoff_frame, ppm, draw_telemetry_overlay, is_duplicate, detection_to_takeoff
-    )
+    detection_to_takeoff,
+    draw_telemetry_overlay,
+    is_duplicate,
+    pixel_to_takeoff_frame,
+    ppm,
+)
 
 
 class CenterOnDetection(State):
@@ -23,6 +27,7 @@ class CenterOnDetection(State):
     Drone descends while centering on the base that was first
     marked on the CaptureAndDetect state.
     """
+
     def __init__(self) -> None:
         super().__init__(outcomes=[SUCCEED, ABORT])
         self._saver: FrameSaver | None = None
@@ -89,12 +94,12 @@ class CenterOnDetection(State):
         result: DetectionResult,
     ) -> tuple:  # Returns a tuple of x and y of the closest detection
         visited = blackboard.get("visited_bases")
-        alt = drone.get_altitude(source=AltitudeSource.VISION)
+        alt = drone.get_altitude(source=AltitudeSource.LIDAR)
         drone_x, drone_y = drone.position.position.x, drone.position.position.y
 
         best = None
         best_est = None
-        best_dist = float("inf") #Infinite number
+        best_dist = float("inf")  # Infinite number
 
         for base in result.filter_by_class("base"):
             est = detection_to_takeoff(base, drone_x, drone_y, alt, cfg)
@@ -113,7 +118,7 @@ class CenterOnDetection(State):
                     base.center[0] - cfg.image_center_x,
                     base.center[1] - cfg.image_center_y,
                 )
-            
+
             if dist < best_dist:
                 best_dist = dist
                 best = base.center
@@ -163,8 +168,9 @@ class CenterOnDetection(State):
             erro_y_pixel = target_y - h // 2
 
             erro_x = (
-                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
-                #offset because the camera is not centered in the drone
+                (erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width))
+                + cfg.image_offset_x
+                # offset because the camera is not centered in the drone
             )
 
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
@@ -206,6 +212,7 @@ class CenterOnDetection(State):
                 and abs(erro_y) <= cfg.center_threshold
             ):
                 yasmin.YASMIN_LOG_INFO("Phase 1 successfull, changing into phase 2...")
+                drone.delay(0.8)
                 return True
 
         drone.move_velocity(0.0, 0.0, 0.0, 0.0)
@@ -231,11 +238,16 @@ class CenterOnDetection(State):
             frame = handler.take_photo()
             result = detector.detect(frame)
 
-            if (len(result) == 0 and alt>cfg.landing_altitude): #NOTE: When the drone loses detection (Melhorar aq)
+            if (
+                len(result) == 0 and alt > cfg.landing_altitude
+            ):  # NOTE: When the drone loses detection (Melhorar aq)
                 yasmin.YASMIN_LOG_ERROR("LOST DETECTION IN PHASE 1...")
                 drone.move_velocity(
-                    vx=output_x, vy=output_y, vz=output_z, vyaw=0.0
-                    #Should continue to the direction of the base
+                    vx=output_x,
+                    vy=output_y,
+                    vz=output_z,
+                    vyaw=0.0,
+                    # Should continue to the direction of the base
                 )
                 continue
 
@@ -255,8 +267,8 @@ class CenterOnDetection(State):
             erro_y_pixel = target_y - h // 2
 
             erro_x = (
-                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width) + cfg.image_offset_x
-            )
+                erro_x_pixel / ppm(alt, cfg.camera_fov_h, cfg.camera_width)
+            ) + cfg.image_offset_x
             erro_y = erro_y_pixel / ppm(alt, cfg.camera_fov_v, cfg.camera_height)
             erro_z = drone.get_altitude() - cfg.landing_altitude
 
@@ -357,7 +369,7 @@ class LandAndWait(State):
                 return ABORT
             drone_x = position.position.x
             drone_y = position.position.y
-            altitude = drone.get_altitude(source=AltitudeSource.LIDAR)
+            altitude = drone.get_altitude(source=AltitudeSource.VISION)
             yaw = position.yaw
             drone_pose = (drone_x, drone_y)
 

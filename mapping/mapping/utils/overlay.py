@@ -9,8 +9,8 @@ from typing import Any, Iterable, Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
-from mapping.config import Config
-from mapping.custom_types import DetectionDict
+from mapping_v3.config import Config
+from mapping_v3.custom_types import DetectionDict
 
 COLOR_AIM = (255, 220, 0)
 COLOR_ERR = (0, 210, 255)

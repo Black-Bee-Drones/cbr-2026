@@ -12,22 +12,34 @@ class Config:
     grid_spacing: float = 1.25
     grid_start_offset: tuple[float, float] = (-0.75, 0.5)
 
-    controler_p_xy = 0.41
+    controler_p_xy = 0.31
     controler_i_xy = 0.0
     controler_d_xy = 0.0
     controler_output_limits_xy = (-0.44, 0.44)
     controler_integral_limits = (-0.10, 0.10)
 
-    search_alt: float = 2.4
+    search_alt: float = 2.7
     center_alt: float = 1.4
     altitude_tolerance: float = 0.1
     position_tolerance: float = 0.14
     search_timeout: float = 60.0
-    takeoff_altitude: float = 2.4
+    takeoff_altitude: float = 1.9
     takeoff_timeout: float = 40.0
     takeoff_max_retries: int = 5
     takeoff_precision: float = 0.2
     landing_altitude: float = 0.8
+
+    pose_lost_timeout: float = 3.0
+
+    search_speed: float = 0.3  # m/s in lane
+    waypoint_tolerance: float = 0.3
+    waypoint_timeout_margin: float = 5.0
+    resume_precision: float = 0.2
+    resume_timeout: float = 20.0
+    expect_lidar: bool = True
+    lidar_filter: float = 0.25  # max diff between lidar value and vision_z source
+    lidar_offset_rate: float = 0.05 #m/s
+    lidar_hold_max: float = 4.0 #s
 
     duplicate_radius: float = 1.2
 

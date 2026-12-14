@@ -7,8 +7,8 @@ import yasmin
 from collections.abc import Sequence
 from typing import Optional
 
-from mapping.config import Config
-from mapping.custom_types import XY, VisitedBase
+from mapping_v3.config import Config
+from mapping_v3.custom_types import XY, VisitedBase
 from nectar.ai import Detection, DetectionResult, Detector
 from nectar.vision import ImageHandler
 

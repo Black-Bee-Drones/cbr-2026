@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from mapping.scripts.frames_to_video import main
+from mapping_v3.scripts.frames_to_video import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

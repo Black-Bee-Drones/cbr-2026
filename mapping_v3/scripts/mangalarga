@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-if [[ -n "${VIRTUAL_ENV:-}" && -x "${VIRTUAL_ENV}/bin/python" ]]; then
-  exec "${VIRTUAL_ENV}/bin/python" -m mapping.mangalarga "$@"
-fi
-exec python3 -m mapping.mangalarga "$@"

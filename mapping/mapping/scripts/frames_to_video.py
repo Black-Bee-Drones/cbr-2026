@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from mapping.utils.video_export import export_try_video
+from mapping_v3.utils.video_export import export_try_video
 
 
 def main(argv: list[str] | None = None) -> int:
