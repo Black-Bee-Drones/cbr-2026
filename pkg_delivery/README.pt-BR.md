@@ -175,15 +175,6 @@ muda no Gazebo, com o motivo de cada mudança em comentário. Para criar um perf
 novo (por exemplo, para outra arena), herde do `Config` e registre a classe em
 `CONFIG_PROFILES`.
 
----
-
-## Testes
-
-```bash
-cd ~/ros2_ws
-colcon test --packages-select pkg_delivery && colcon test-result --verbose
-```
-
 Os testes são só os linters padrão do ament (flake8, pep257, copyright). Para validar
 comportamento, use o SITL e o `approach_test` (bancada com os motores desligados: o
 drone é movido com a mão e a garra é real).
