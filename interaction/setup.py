@@ -7,7 +7,7 @@ package_name = "interaction"
 setup(
     name=package_name,
     version="0.1.0",
-    packages=find_packages(exclude=["test"]),
+    packages=find_packages(exclude=["test", "simulation"]),
     data_files=[
         (
             "share/ament_index/resource_index/packages",
@@ -15,6 +15,11 @@ setup(
         ),
         ("share/" + package_name, ["package.xml"]),
         ("share/" + package_name + "/launch", glob("launch/*.launch.py")),
+        ("share/" + package_name + "/simulation", glob("simulation/*.sdf")),
+        (
+            "share/" + package_name + "/simulation/models/cbr_arena",
+            glob("simulation/models/cbr_arena/*"),
+        ),
     ],
     install_requires=["setuptools"],
     zip_safe=True,

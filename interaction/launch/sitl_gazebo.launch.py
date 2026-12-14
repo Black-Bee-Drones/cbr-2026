@@ -1,7 +1,7 @@
 """CBR 2026 arena on Nectar ArduPilot SITL (indoor vision, direct MAVLink).
 
-Reuses the arena model of mapping_v2 (build mapping_v2 too). Same spawn as
-mapping_v2: takeoff pad at (-3.0, -3.25) facing +Y (north); the operator
+Arena model in simulation/ (model://cbr_arena). Takeoff pad at
+(-3.0, -3.25) facing +Y (north); the operator
 stands at the arena centre (0, 0). The approach turns 90 deg right and moves
 3 m east over the Phase 4 maze, leaving the operator on the drone's left, in
 the left camera.
@@ -26,7 +26,7 @@ _DEFAULT_SPAWN = "-3.0 -3.25 0.70 0 0 90"
 
 def generate_launch_description():
     models_dir = os.path.join(
-        get_package_share_directory("mapping_v2"), "simulation", "models"
+        get_package_share_directory("interaction"), "simulation", "models"
     )
     nectar_share = get_package_share_directory("nectar")
 

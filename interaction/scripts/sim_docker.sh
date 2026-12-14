@@ -43,10 +43,10 @@ up() {
         set -e
         apt-get update -qq && apt-get install -y -qq ros-jazzy-yasmin ros-jazzy-yasmin-ros >/dev/null
         source /opt/ros/jazzy/setup.bash && source $WS/.venv/bin/activate
-        cd $WS && colcon build --symlink-install --packages-select interaction mapping_v2
+        cd $WS && colcon build --symlink-install --packages-select interaction
         # Entry points get a /usr/bin/python3 shebang that cannot see the venv
         # (mediapipe, geopy): point them at the venv python.
-        sed -i '1s|.*|#!$WS/.venv/bin/python|' install/*/lib/*/sm_interaction install/*/lib/*/gesture_test install/*/lib/*/mangalarga
+        sed -i '1s|.*|#!$WS/.venv/bin/python|' install/*/lib/*/sm_interaction install/*/lib/*/gesture_test
     "
     echo "ready: run '$0 shell' in each terminal"
 }

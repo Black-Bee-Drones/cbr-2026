@@ -124,7 +124,7 @@ def realsense_overrides(cfg: Config) -> dict:
 
 @dataclass(frozen=True)
 class SITLConfig(Config):
-    """ArduPilot SITL + Gazebo (mapping_v2 arena) driven by the laptop webcam.
+    """ArduPilot SITL + Gazebo (simulation/ arena) driven by the laptop webcam.
 
     Stand in front of the webcam as if it were the drone's left C920:
     ``camera_facing`` stays "left", so FRENTE moves the simulated drone
